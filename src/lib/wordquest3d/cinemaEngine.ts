@@ -207,7 +207,7 @@ function createRealisticGroundPBRMaps(
             ? { base: "#394238", mid: "#4c5749", moss: "#5c6848", wet: "#262c24" }
             : islandId === "legendary_island"
               ? { base: "#22263c", mid: "#303656", moss: "#3e4666", wet: "#151828" }
-              : { base: "#1d2721", mid: "#28382c", moss: "#344c33", wet: "#141a16" };
+              : { base: "#2d5a27", mid: "#3e7035", moss: "#568e4a", wet: "#1e401b" };
 
   ctx.fillStyle = palette.base;
   ctx.fillRect(0, 0, size, size);
@@ -582,11 +582,7 @@ export function buildCinemaWorld(
     uSunIntensity: { value: cfg.vfxMode === "lava_embers" ? 0.28 : 0.2 },
   };
 
-  const backdropGeom = cfg.isEquirectangular
-    ? reg.trackGeometry(new THREE.SphereGeometry(125, 64, 36))
-    : reg.trackGeometry(
-        new THREE.CylinderGeometry(82, 82, 68, 64, 16, true, Math.PI * 0.35, Math.PI * 1.3),
-      );
+  const backdropGeom = reg.trackGeometry(new THREE.SphereGeometry(140, 64, 32));
 
   const backdropMat = reg.trackMaterial(
     new THREE.ShaderMaterial({
@@ -612,13 +608,11 @@ export function buildCinemaWorld(
 
         void main() {
           vec2 cropSize = uUvCrop.zw - uUvCrop.xy;
-          vec2 baseUv = uUvCrop.xy + vUv * cropSize;
-          vec2 shiftedUv = clamp(baseUv + uParallax * 0.015, uUvCrop.xy, uUvCrop.zw);
-          vec4 texCol = texture2D(uMap, shiftedUv);
-          float shaft = pow(max(0.0, sin(vUv.x * 8.0 + vUv.y * 3.0 - uTime * 0.3)), 6.0);
+          float uCoord = fract(vUv.x * 2.0 + uParallax.x * 0.012);
+          float vCoord = clamp(uUvCrop.y + vUv.y * cropSize.y + uParallax.y * 0.008, uUvCrop.y, uUvCrop.w);
+          vec4 texCol = texture2D(uMap, vec2(uCoord, vCoord));
+          float shaft = pow(max(0.0, sin(vUv.x * 10.0 + vUv.y * 4.0 - uTime * 0.2)), 5.0);
           vec3 col = texCol.rgb + uRimTint * shaft * uSunIntensity * smoothstep(0.15, 0.85, vUv.y);
-          float edgeFade = smoothstep(0.0, 0.1, vUv.x) * smoothstep(1.0, 0.9, vUv.x);
-          col *= mix(0.65, 1.0, edgeFade);
           gl_FragColor = vec4(col, 1.0);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
@@ -627,13 +621,13 @@ export function buildCinemaWorld(
     }),
   );
   const backdropMesh = new THREE.Mesh(backdropGeom, backdropMat);
-  if (!cfg.isEquirectangular) {
-    backdropMesh.position.set(0, 14, 6);
-  }
+  backdropMesh.position.set(0, 10, 0);
   scene.add(backdropMesh);
 
   new THREE.TextureLoader().load(cfg.backdropUrl, (loaded) => {
     loaded.colorSpace = THREE.SRGBColorSpace;
+    loaded.wrapS = THREE.RepeatWrapping;
+    loaded.wrapT = THREE.ClampToEdgeWrapping;
     loaded.anisotropy = aniso;
     extraTextures.push(loaded);
     backdropUniforms.uMap.value = loaded;
@@ -1076,77 +1070,144 @@ export function buildCinemaWorld(
 
   const sceneryProps: CinemaWorldHandles["sceneryProps"] = [];
 
-  // ---- 5A. DISTANT 3D FLOATING SKY ISLANDS (AUTHENTIC 3D SPATIAL PARALLAX) ----
-  const distantIslandConfigs = [
-    { rad: 82, angle: 0.35, y: 15, scale: 1.1, hasTower: true },
-    { rad: 105, angle: 1.25, y: 22, scale: 1.4, hasTower: true },
-    { rad: 75, angle: 2.15, y: 10, scale: 0.85, hasTower: false },
-    { rad: 92, angle: -0.65, y: 18, scale: 1.25, hasTower: true },
-    { rad: 110, angle: -1.75, y: 26, scale: 1.5, hasTower: false },
+  // ---- 5A. CINEMATIC INTERACTIVE STAGE FEATURES (MATCHING REFERENCE POSTER) ----
+  // 1. The Grand Ancient Rune Portal Arch at the road's destination (Picture 17)
+  const portalArchGroup = new THREE.Group();
+  const portalZ = -20.5;
+  const portalGy = groundHeightAt(bp.islandId, 0, portalZ, new Set());
+  portalArchGroup.position.set(0, portalGy, portalZ);
+
+  // Carved stone portal pillars & lintel
+  const archPillarGeo = reg.trackGeometry(new THREE.CylinderGeometry(0.55, 0.72, 5.8, 8));
+  for (const pSide of [-1, 1] as const) {
+    const archPillar = new THREE.Mesh(archPillarGeo, stoneMat);
+    archPillar.position.set(pSide * 2.8, 2.9, 0);
+    archPillar.castShadow = true;
+    portalArchGroup.add(archPillar);
+
+    const pillarCap = new THREE.Mesh(
+      reg.trackGeometry(new THREE.BoxGeometry(1.4, 0.35, 1.4)),
+      stoneMat,
+    );
+    pillarCap.position.set(pSide * 2.8, 5.8, 0);
+    portalArchGroup.add(pillarCap);
+  }
+
+  const archLintel = new THREE.Mesh(
+    reg.trackGeometry(new THREE.BoxGeometry(6.6, 0.7, 1.2)),
+    stoneMat,
+  );
+  archLintel.position.set(0, 6.2, 0);
+  archLintel.castShadow = true;
+  portalArchGroup.add(archLintel);
+
+  // Swirling Celestial Cosmic Vortex inside portal
+  const portalCoreMat = reg.trackMaterial(
+    new THREE.MeshBasicMaterial({
+      color: bp.islandId === "dragons_challenge" ? "#ea580c" : "#38bdf8",
+      transparent: true,
+      opacity: 0.85,
+      side: THREE.DoubleSide,
+    }),
+  );
+  const portalEnergyCurtain = new THREE.Mesh(
+    reg.trackGeometry(new THREE.PlaneGeometry(4.4, 5.2)),
+    portalCoreMat,
+  );
+  portalEnergyCurtain.position.set(0, 2.9, 0);
+  portalArchGroup.add(portalEnergyCurtain);
+
+  const portalPointLight = new THREE.PointLight(
+    bp.islandId === "dragons_challenge" ? "#ff7820" : "#38bdf8",
+    1.8,
+    14,
+  );
+  portalPointLight.position.set(0, 3.2, 1.2);
+  portalArchGroup.add(portalPointLight);
+
+  scene.add(portalArchGroup);
+
+  // 2. Glowing Crystal Clusters & Point Lights lining the path (Pictures 5, 7, 12, 13, 17)
+  const crystalSpans = [
+    { x: -3.2, z: 11.5, col: "#38bdf8", emissive: "#0284c7" },
+    { x: 3.4, z: 4.2, col: "#a855f7", emissive: "#7e22ce" },
+    { x: -3.5, z: -4.5, col: "#34d399", emissive: "#059669" },
+    { x: 3.2, z: -12.8, col: "#38bdf8", emissive: "#0369a1" },
   ];
+  for (let ci = 0; ci < crystalSpans.length; ci++) {
+    const cData = crystalSpans[ci]!;
+    const cGy = groundHeightAt(bp.islandId, cData.x, cData.z, new Set());
+    const cGroup = new THREE.Group();
+    cGroup.position.set(cData.x, cGy, cData.z);
 
-  for (let di = 0; di < distantIslandConfigs.length; di++) {
-    const dcfg = distantIslandConfigs[di]!;
-    const dGroup = new THREE.Group();
-    const dix = Math.cos(dcfg.angle) * dcfg.rad;
-    const diz = Math.sin(dcfg.angle) * dcfg.rad;
-    dGroup.position.set(dix, dcfg.y, diz);
-    dGroup.scale.setScalar(dcfg.scale);
-
-    const dRock = new THREE.Mesh(
-      reg.trackGeometry(new THREE.CylinderGeometry(5.2, 0.8, 7.5, 9, 1)),
-      cliffMat,
+    const cMat = reg.trackMaterial(
+      new THREE.MeshStandardMaterial({
+        color: cData.col,
+        emissive: cData.emissive,
+        emissiveIntensity: 0.95,
+        roughness: 0.15,
+        metalness: 0.2,
+      }),
     );
-    dRock.position.y = -3.75;
-    dGroup.add(dRock);
-
-    const dCap = new THREE.Mesh(
-      reg.trackGeometry(new THREE.CylinderGeometry(5.4, 5.0, 0.6, 9)),
-      groundMat,
-    );
-    dCap.position.y = 0.3;
-    dGroup.add(dCap);
-
-    if (dcfg.hasTower) {
-      const dTower = new THREE.Mesh(
-        reg.trackGeometry(new THREE.CylinderGeometry(1.2, 1.4, 4.2, 8)),
-        stoneMat,
+    for (let s = 0; s < 4; s++) {
+      const sH = 1.4 + (s % 3) * 0.6;
+      const shard = new THREE.Mesh(
+        reg.trackGeometry(new THREE.CylinderGeometry(0, 0.22, sH, 6)),
+        cMat,
       );
-      dTower.position.set(0.6, 2.4, -0.4);
-      dGroup.add(dTower);
-      const dRoof = new THREE.Mesh(
-        reg.trackGeometry(new THREE.ConeGeometry(1.6, 2.2, 8)),
-        roofMat,
-      );
-      dRoof.position.set(0.6, 5.2, -0.4);
-      dGroup.add(dRoof);
-    } else {
-      const dPine = new THREE.Mesh(
-        reg.trackGeometry(new THREE.ConeGeometry(1.8, 3.8, 7)),
-        pineFoliageMat,
-      );
-      dPine.position.set(-0.4, 2.1, 0.2);
-      dGroup.add(dPine);
+      shard.position.set(Math.cos(s * 1.6) * 0.35, sH * 0.5, Math.sin(s * 1.6) * 0.35);
+      shard.rotation.z = Math.cos(s * 1.6) * 0.2;
+      shard.rotation.x = Math.sin(s * 1.6) * 0.2;
+      cGroup.add(shard);
     }
+    const cLight = new THREE.PointLight(cData.col, 0.9, 7);
+    cLight.position.set(0, 1.2, 0);
+    cGroup.add(cLight);
+    scene.add(cGroup);
+  }
 
-    const dWf = new THREE.Mesh(
-      reg.trackGeometry(new THREE.PlaneGeometry(1.2, 8.5)),
+  // 3. Floating Golden Treasure Coins spinning along the path (Picture 17)
+  const coinMat = reg.trackMaterial(
+    new THREE.MeshStandardMaterial({
+      color: "#facc15",
+      emissive: "#ca8a04",
+      emissiveIntensity: 0.55,
+      roughness: 0.28,
+      metalness: 0.85,
+    }),
+  );
+  const coinGeo = reg.trackGeometry(new THREE.CylinderGeometry(0.32, 0.32, 0.08, 16));
+  coinGeo.rotateX(Math.PI / 2);
+  const coinSpans = [13.5, 6.0, -2.5, -10.5];
+  for (let cni = 0; cni < coinSpans.length; cni++) {
+    const cz = coinSpans[cni]!;
+    const cgy = groundHeightAt(bp.islandId, 0, cz, new Set());
+    const coinGroup = new THREE.Group();
+    coinGroup.position.set(0, cgy + 0.75, cz);
+
+    const coinMesh = new THREE.Mesh(coinGeo, coinMat);
+    coinGroup.add(coinMesh);
+
+    // Glowing halo ring around coin
+    const coinHalo = new THREE.Mesh(
+      reg.trackGeometry(new THREE.RingGeometry(0.38, 0.52, 16)),
       reg.trackMaterial(
         new THREE.MeshBasicMaterial({
-          color: bp.islandId === "dragons_challenge" ? "#fb923c" : "#7dd3fc",
+          color: "#fef08a",
           transparent: true,
-          opacity: 0.72,
+          opacity: 0.6,
+          side: THREE.DoubleSide,
+          depthWrite: false,
         }),
       ),
     );
-    dWf.position.set(3.8, -4.5, 0);
-    dGroup.add(dWf);
+    coinGroup.add(coinHalo);
 
-    scene.add(dGroup);
+    scene.add(coinGroup);
     sceneryProps.push({
-      group: dGroup,
-      phase: di * 1.6,
-      swayAmp: 0.03,
+      group: coinGroup,
+      phase: cni * 1.5,
+      swayAmp: 0.08,
     });
   }
 

@@ -450,14 +450,14 @@ export function createRealisticExplorerFox3D(
   quality: QualityProfile,
   anisotropy = 4,
 ): ExplorerFox3DRig {
-  const orangeMaps = createCinemaFurMaps(reg, "#c95018", "#f38b46", "#5e1e08", anisotropy, 2.2);
-  const creamMaps = createCinemaFurMaps(reg, "#ede7de", "#ffffff", "#cfc2b2", anisotropy, 2);
+  const orangeMaps = createCinemaFurMaps(reg, "#ea580c", "#fb923c", "#7c2d12", anisotropy, 2.2);
+  const creamMaps = createCinemaFurMaps(reg, "#fffbeb", "#ffffff", "#fef3c7", anisotropy, 2);
   const bootMaps = createWovenFabricMaps(reg, "#2f343c", "#525864", anisotropy);
   const scarfMaps = createWovenFabricMaps(reg, "#1c8ae0", "#5bb5ff", anisotropy);
-  const packMaps = createWovenFabricMaps(reg, "#c73429", "#ee6455", anisotropy);
+  const packMaps = createWovenFabricMaps(reg, "#b91c1c", "#ef4444", anisotropy);
 
-  const orangeFurMat = createFurMat(reg, quality, orangeMaps, "#ffcba4", 0.82);
-  const creamFurMat = createFurMat(reg, quality, creamMaps, "#fff8ee", 0.88);
+  const orangeFurMat = createFurMat(reg, quality, orangeMaps, "#ffedd5", 0.8);
+  const creamFurMat = createFurMat(reg, quality, creamMaps, "#ffffff", 0.85);
   const earInnerMat = reg.trackMaterial(
     new THREE.MeshStandardMaterial({ color: "#dcb8a2", roughness: 0.9, metalness: 0 }),
   );
@@ -586,34 +586,78 @@ export function createRealisticExplorerFox3D(
   const chestRuff = new THREE.Mesh(chestRuffGeo, creamFurMat);
   bodyPivot.add(chestRuff);
 
-  // Cerulean Blue Padded Adventure Collar / Scarf
+  // Royal Blue Contoured Explorer Collar + Gold Trail Medallion + Flowing Red Scarf (Reference Poster)
   const scarfGroup = new THREE.Group();
-  scarfGroup.position.set(0, 0.24, 0.29);
-  scarfGroup.rotation.x = 0.42;
+  scarfGroup.position.set(0, 0.23, 0.28);
+  scarfGroup.rotation.x = 0.38;
+
+  // Sleek contoured neck collar
   const collarMain = new THREE.Mesh(
-    reg.trackGeometry(new THREE.TorusGeometry(0.185, 0.072, 16, 28)),
+    reg.trackGeometry(new THREE.TorusGeometry(0.145, 0.034, 14, 28)),
     scarfMat,
   );
   collarMain.rotation.x = Math.PI / 2;
-  collarMain.scale.set(1.06, 1.14, 1.05);
+  collarMain.scale.set(1.02, 0.72, 1.08);
   scarfGroup.add(collarMain);
 
-  const collarFold = new THREE.Mesh(
-    reg.trackGeometry(new THREE.TorusGeometry(0.165, 0.055, 14, 24)),
-    scarfMat,
+  // Gold Brooch Medallion at center of collar
+  const collarBrooch = new THREE.Mesh(
+    createExtrudedRoundedRectGeo(reg, 0.052, 0.052, 0.018, 0.008),
+    goldTrimMat,
   );
-  collarFold.rotation.x = Math.PI / 2 + 0.12;
-  collarFold.position.set(0, -0.048, 0.025);
-  scarfGroup.add(collarFold);
+  collarBrooch.position.set(0, -0.015, 0.165);
+  collarBrooch.rotation.x = -0.3;
+  scarfGroup.add(collarBrooch);
 
-  // Small pale woven badge tag on left front of blue scarf (exact detail from reference!)
-  const scarfTag = new THREE.Mesh(
-    createExtrudedRoundedRectGeo(reg, 0.085, 0.038, 0.016, 0.006),
-    creamFurMat,
+  // Red Adventure Scarf fluttering behind Lexi's shoulder in the breeze (Signature reference detail)
+  const redScarfMat = reg.trackMaterial(
+    new THREE.MeshStandardMaterial({
+      color: "#dc2626",
+      roughness: 0.62,
+      metalness: 0.04,
+      side: THREE.DoubleSide,
+    }),
   );
-  scarfTag.position.set(-0.14, -0.015, 0.175);
-  scarfTag.rotation.y = -0.65;
-  scarfGroup.add(scarfTag);
+  const scarfKnot = new THREE.Mesh(
+    reg.trackGeometry(new THREE.SphereGeometry(0.042, 10, 10)),
+    redScarfMat,
+  );
+  scarfKnot.position.set(0.065, 0.02, -0.05);
+  scarfGroup.add(scarfKnot);
+
+  const scarfTailGeo1 = createTaperedSplineTubeGeo(
+    reg,
+    [
+      new THREE.Vector3(0.065, 0.02, -0.05),
+      new THREE.Vector3(0.12, 0.07, -0.2),
+      new THREE.Vector3(0.16, 0.11, -0.38),
+      new THREE.Vector3(0.2, 0.08, -0.54),
+    ],
+    [0.034, 0.038, 0.03, 0.01],
+    8,
+    14,
+    1.6,
+    0.35,
+  );
+  const scarfTail1 = new THREE.Mesh(scarfTailGeo1, redScarfMat);
+  scarfGroup.add(scarfTail1);
+
+  const scarfTailGeo2 = createTaperedSplineTubeGeo(
+    reg,
+    [
+      new THREE.Vector3(0.045, -0.01, -0.05),
+      new THREE.Vector3(0.09, 0.03, -0.16),
+      new THREE.Vector3(0.13, 0.04, -0.3),
+      new THREE.Vector3(0.15, 0.01, -0.42),
+    ],
+    [0.028, 0.032, 0.024, 0.008],
+    8,
+    12,
+    1.5,
+    0.35,
+  );
+  const scarfTail2 = new THREE.Mesh(scarfTailGeo2, redScarfMat);
+  scarfGroup.add(scarfTail2);
   bodyPivot.add(scarfGroup);
 
   // Charcoal Grey Tactical Chest Harness + Buckles

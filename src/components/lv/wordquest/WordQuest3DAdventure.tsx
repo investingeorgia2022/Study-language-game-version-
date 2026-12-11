@@ -471,9 +471,8 @@ export function WordQuest3DAdventure({
 
       const reg = createCinemaDisposableRegistry();
       const scene = new THREE.Scene();
-      const cfg = getCinemaIslandConfig(islandId);
-      scene.background = new THREE.Color(cfg.skyTop);
-      scene.fog = new THREE.FogExp2(cfg.skyHorizon, 0.011);
+      scene.background = new THREE.Color(cfg.skyHorizon);
+      scene.fog = new THREE.Fog(cfg.skyHorizon, 70, 220);
 
       const camera = new THREE.PerspectiveCamera(46, width / height, 0.2, 260);
 
@@ -512,8 +511,8 @@ export function WordQuest3DAdventure({
           composer.addPass(bokehPass);
 
           const vignettePass = new ShaderPass(VignetteShader);
-          vignettePass.uniforms["offset"].value = 1.05;
-          vignettePass.uniforms["darkness"].value = 1.05;
+          vignettePass.uniforms["offset"].value = 1.15;
+          vignettePass.uniforms["darkness"].value = 0.35;
           composer.addPass(vignettePass);
 
           fxaaPass = new ShaderPass(FXAAShader);
@@ -1256,111 +1255,113 @@ export function WordQuest3DAdventure({
         </div>
       ) : null}
 
-      {/* TOP FANTASY GAMEPLAY HUD (Cinema Hero Medallion + Hearts + Treasure Cluster + Quality Toggle) */}
-      <div className="pointer-events-none absolute inset-x-3 top-3 z-20 flex flex-wrap items-start justify-between gap-2">
-        {/* Top-Left Hero Medallion & Island Switcher */}
-        <div className="pointer-events-auto flex flex-wrap items-center gap-2">
-          <div className="flex items-center gap-2 rounded-full border border-amber-400/50 bg-slate-950/88 py-1 pl-1 pr-3 shadow-xl">
-            <div className="h-10 w-10 shrink-0 overflow-hidden rounded-full border-2 border-amber-400 shadow-inner">
-              <LexiCinemaMedallion />
-            </div>
-            <div className="space-y-0.5">
-              <div
-                aria-label={t("მოთამაშის სიცოცხლე")}
-                className="flex items-center gap-1"
-              >
-                {Array.from({ length: hud.maxHearts }).map((_, idx) => (
-                  <Heart
-                    key={idx}
-                    className={cn(
-                      "h-4 w-4 drop-shadow",
-                      idx < hud.hearts
-                        ? "fill-rose-500 text-rose-300"
-                        : "fill-slate-800 text-slate-600",
-                    )}
-                  />
-                ))}
-              </div>
-              <div className="text-[10px] font-bold tracking-wide text-amber-200 tabular-nums">
-                Lv.{playerLevel} · {playerXp} XP
-              </div>
-            </div>
+      {/* TOP FANTASY GAMEPLAY HUD — Ultra-compact single-tier symmetrical luxury layout */}
+      <div className="pointer-events-none absolute inset-x-2 top-2 z-20 flex items-center justify-between gap-1 sm:inset-x-3 sm:top-2.5">
+        {/* Left Wing: Hero Avatar + Hearts + Level (Compact Capsule) */}
+        <div className="pointer-events-auto flex h-7 items-center gap-1.5 rounded-full border border-amber-400/40 bg-slate-950/85 px-1.5 shadow-md backdrop-blur-md">
+          <div className="h-5 w-5 shrink-0 overflow-hidden rounded-full border border-amber-400/80 shadow-inner">
+            <LexiCinemaMedallion />
           </div>
-
-          <button
-            type="button"
-            data-testid="wq3d-island-switcher-btn"
-            onClick={() => setIslandDrawerOpen((v) => !v)}
-            className="press flex min-h-10 items-center gap-2 rounded-2xl border border-amber-400/45 bg-slate-950/88 px-3 py-1.5 text-xs font-bold text-slate-100 shadow-lg hover:border-amber-300"
+          <div
+            aria-label={t("მოთამაშის სიცოცხლე")}
+            className="flex items-center gap-0.5"
           >
-            <span className="text-base">{islandDef.emblem}</span>
-            <span>{t(islandDef.nameKey)}</span>
-            <MapPin className="h-3.5 w-3.5 text-amber-400" />
-          </button>
+            {Array.from({ length: hud.maxHearts }).map((_, idx) => (
+              <Heart
+                key={idx}
+                className={cn(
+                  "h-2.5 w-2.5 drop-shadow",
+                  idx < hud.hearts
+                    ? "fill-rose-500 text-rose-300"
+                    : "fill-slate-800 text-slate-600",
+                )}
+              />
+            ))}
+          </div>
+          <span className="text-[10px] font-bold tracking-wide text-amber-200 tabular-nums">
+            Lv.{playerLevel}
+          </span>
         </div>
 
-        {/* Top-Right Treasure Counters & Quality / Cinema Intro / Camera / Sound Controls */}
-        <div className="pointer-events-auto flex flex-wrap items-center gap-2">
-          <div className="flex items-center gap-2.5 rounded-2xl border border-amber-400/35 bg-slate-950/88 px-3 py-1.5 text-xs font-bold text-slate-100 shadow-lg tabular-nums">
-            <span className="inline-flex items-center gap-1 text-amber-300">
-              <Coins className="h-4 w-4 text-amber-400" />
+        {/* Center: Slim Island Indicator & Switcher */}
+        <button
+          type="button"
+          data-testid="wq3d-island-switcher-btn"
+          onClick={() => setIslandDrawerOpen((v) => !v)}
+          className="press pointer-events-auto flex h-7 items-center gap-1 rounded-full border border-amber-400/40 bg-slate-950/85 px-2 text-[10px] sm:text-[11px] font-bold text-slate-100 shadow-md backdrop-blur-md hover:border-amber-300"
+        >
+          <span className="text-xs">{islandDef.emblem}</span>
+          <span className="max-w-[80px] truncate sm:max-w-[160px]">{t(islandDef.nameKey)}</span>
+          <MapPin className="h-2.5 w-2.5 text-amber-400 shrink-0" />
+        </button>
+
+        {/* Right Wing: Treasures + Quality + Sound + Quick Tools */}
+        <div className="pointer-events-auto flex items-center gap-1">
+          {/* Treasure Counters Capsule */}
+          <div className="flex h-7 items-center gap-1.5 rounded-full border border-amber-400/35 bg-slate-950/85 px-2 text-[10px] font-bold text-slate-100 shadow-md backdrop-blur-md tabular-nums">
+            <span className="inline-flex items-center gap-0.5 text-amber-300">
+              <Coins className="h-2.5 w-2.5 text-amber-400" />
               {hud.coins}
             </span>
-            <span className="inline-flex items-center gap-1 text-yellow-200">
-              <Star className="h-4 w-4 fill-amber-400 text-amber-400" />
+            <span className="inline-flex items-center gap-0.5 text-yellow-200">
+              <Star className="h-2.5 w-2.5 fill-amber-400 text-amber-400" />
               {totalStars}
             </span>
-            <span className="inline-flex items-center gap-1 text-sky-300">
-              <Gem className="h-3.5 w-3.5" />
-              {hud.crystals}
-            </span>
-            {hud.keys > 0 ? (
-              <span className="inline-flex items-center gap-1 text-yellow-300">
-                <KeyRound className="h-3.5 w-3.5" />
-                {hud.keys}
+            {hud.crystals > 0 ? (
+              <span className="hidden xs:inline-flex items-center gap-0.5 text-sky-300">
+                <Gem className="h-2.5 w-2.5" />
+                {hud.crystals}
               </span>
             ) : null}
           </div>
 
+          {/* Quality Preset Toggle */}
           <button
             type="button"
             data-testid="wq3d-quality-btn"
             onClick={cycleQualityTier}
             title={t("3D გრაფიკის ხარისხი")}
             aria-label={`${t("3D გრაფიკის ხარისხი")}: ${qualityLabel}`}
-            className="press flex h-10 items-center gap-1.5 rounded-2xl border border-amber-400/30 bg-slate-950/88 px-2.5 text-[11px] font-bold text-amber-200 hover:border-amber-400/60"
+            className="press flex h-7 items-center gap-1 rounded-full border border-amber-400/30 bg-slate-950/85 px-2 text-[9px] font-bold text-amber-200 shadow-md backdrop-blur-md hover:border-amber-400/60"
           >
-            <SlidersHorizontal className="h-3.5 w-3.5 text-amber-400" />
+            <SlidersHorizontal className="h-2.5 w-2.5 text-amber-400" />
             <span>{qualityLabel}</span>
           </button>
 
+          {/* Quick Sound Toggle */}
+          <button
+            type="button"
+            onClick={onToggleSound}
+            aria-label={t("ხმოვანი ეფექტები")}
+            className="grid h-7 w-7 place-items-center rounded-full border border-white/15 bg-slate-950/85 text-slate-200 shadow-md backdrop-blur-md hover:border-amber-400/50"
+          >
+            {soundEnabled ? (
+              <Volume2 className="h-3 w-3 text-emerald-400" />
+            ) : (
+              <VolumeX className="h-3 w-3 text-slate-400" />
+            )}
+          </button>
+
+          {/* Replay Cinematic Intro (Icon only on larger screens) */}
           <button
             type="button"
             onClick={replayCinemaIntro}
             title={t("კინო შესავალი")}
             aria-label={t("კინო შესავალი")}
-            className="grid h-10 w-10 place-items-center rounded-2xl border border-white/15 bg-slate-950/88 text-amber-300 hover:border-amber-400/50"
+            className="hidden sm:grid h-7 w-7 place-items-center rounded-full border border-white/15 bg-slate-950/85 text-amber-300 shadow-md backdrop-blur-md hover:border-amber-400/50"
           >
-            <Clapperboard className="h-4 w-4" />
+            <Clapperboard className="h-3 w-3" />
           </button>
 
+          {/* Reset Camera & Position (Icon only on larger screens) */}
           <button
             type="button"
             onClick={resetCameraAndPlayer}
             title={t("კამერის და პოზიციის განულება")}
             aria-label={t("კამერის და პოზიციის განულება")}
-            className="grid h-10 w-10 place-items-center rounded-2xl border border-white/15 bg-slate-950/88 text-slate-200 hover:border-amber-400/50"
+            className="hidden sm:grid h-7 w-7 place-items-center rounded-full border border-white/15 bg-slate-950/85 text-slate-200 shadow-md backdrop-blur-md hover:border-amber-400/50"
           >
-            <RotateCcw className="h-4 w-4" />
-          </button>
-
-          <button
-            type="button"
-            onClick={onToggleSound}
-            aria-label={t("ხმოვანი ეფექტები")}
-            className="grid h-10 w-10 place-items-center rounded-2xl border border-white/15 bg-slate-950/88 text-slate-200 hover:border-amber-400/50"
-          >
-            {soundEnabled ? <Volume2 className="h-4 w-4 text-emerald-400" /> : <VolumeX className="h-4 w-4 text-slate-400" />}
+            <RotateCcw className="h-3 w-3" />
           </button>
         </div>
       </div>

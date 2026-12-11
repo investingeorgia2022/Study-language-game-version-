@@ -2374,6 +2374,12 @@ export const EN: Record<string, string> = {
   "ავტო": "Auto",
   "3D გრაფიკის ხარისხი": "3D Graphics Quality",
   "გაგრძელება 3D-ში": "Continue in 3D",
+  "გაგრძელება სტუმრის რეჟიმით": "Continue as Guest",
+  "Cinema 3D სამყაროები": "Cinema 3D Worlds",
+  "აირჩიე სცენა და შედი პირდაპირ 3D თავგადასავალში": "Choose a scene and enter directly into the 3D adventure",
+  "ღრუბლოვანი ავტორიზაცია ამ გარემოში გამორთულია — შეგიძლია გააგრძელო სტუმრის რეჟიმით.": "Cloud authentication is disabled in this environment — you can continue in guest mode.",
+  "Cinema 3D სამყარო იტვირთება...": "Cinema 3D world is loading...",
+  "კინო შესავალი": "Cinematic Intro",
 };
 
 
