@@ -1,0 +1,22 @@
+{
+  "name": "LinguaVision",
+  "short_name": "LinguaVision",
+  "description": "Learn Georgian, English, and Hebrew across all 6 directions with word-by-word reading translations, A1–B1 lessons, and AI voice practice.",
+  "lang": "ka",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#0d0d1c",
+  "theme_color": "#0d0d1c",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "share_target": {
+    "action": "/api/share-target",
+    "method": "POST",
+    "enctype": "multipart/form-data",
+    "params": { "title": "title", "text": "text", "files": [{ "name": "image", "accept": ["image/png", "image/jpeg", "image/webp"] }] }
+  }
+}

@@ -1,0 +1,1 @@
+CREATE INDEX exchange_reports_match_id_idx ON public.exchange_reports (match_id);

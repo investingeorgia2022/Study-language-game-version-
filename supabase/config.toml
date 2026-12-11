@@ -1,0 +1,51 @@
+# LinguaVision standalone Supabase project configuration (PostgreSQL 17)
+# Replace project_id or use `supabase link --project-ref <NEW_PROJECT_REF>` when connecting a new project.
+project_id = "linguavision"
+
+[api]
+enabled = true
+port = 54321
+schemas = ["public", "graphql_public"]
+extra_search_path = ["public", "extensions"]
+max_rows = 1000
+
+[db]
+port = 54322
+shadow_port = 54320
+major_version = 17
+
+[studio]
+enabled = true
+port = 54323
+
+[storage]
+enabled = true
+file_size_limit = "15MiB"
+
+[storage.buckets.exchange-audio]
+public = false
+file_size_limit = "10MiB"
+allowed_mime_types = ["audio/webm", "audio/ogg", "audio/mp4", "audio/mpeg", "audio/wav"]
+
+[storage.buckets.life-sources]
+public = false
+file_size_limit = "15MiB"
+
+[auth]
+enabled = true
+site_url = "http://localhost:3000"
+additional_redirect_urls = [
+  "http://localhost:3000/auth",
+  "http://localhost:3000/reset-password",
+  "http://127.0.0.1:3000/auth",
+  "http://127.0.0.1:3000/reset-password"
+]
+jwt_expiry = 3600
+enable_refresh_token_rotation = true
+refresh_token_reuse_interval = 10
+enable_signup = true
+enable_anonymous_sign_ins = false
+
+[auth.email]
+enable_signup = true
+enable_confirmations = true

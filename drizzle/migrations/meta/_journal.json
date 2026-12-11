@@ -1,0 +1,55 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1796519971108,
+      "tag": "0000_exchange_module",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796519980486,
+      "tag": "0001_index_exchange_reports_match_id",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796519984198,
+      "tag": "0002_revoke_trigger_function_execute",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796519998795,
+      "tag": "0003_reading_circles",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796575695452,
+      "tag": "0004_apply_imported_schema",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796640000000,
+      "tag": "0005_life_to_lesson",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796900000000,
+      "tag": "0009_human_ai_learning_loop",
+      "breakpoints": true
+    }
+  ]
+}

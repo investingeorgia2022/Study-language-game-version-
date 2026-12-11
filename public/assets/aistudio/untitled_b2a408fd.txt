@@ -1,0 +1,877 @@
+LINGUAVISION — MASTER UI/UX REDESIGN PROMPT
+
+PREMIUM DARK LUXURY DESIGN SYSTEM
+
+COMPLETE 8-PANEL VISUAL IMPLEMENTATION
+
+You are acting as a Senior UI/UX Designer, Senior Frontend Engineer, Design Systems Architect, and Software Quality Engineer.
+
+Your task is to redesign the visual interface of my existing LinguaVision application using a consistent, sophisticated PREMIUM DARK LUXURY design system.
+
+This is an existing production-oriented project imported from GitHub.
+
+Your responsibility is to transform its visual presentation while preserving all existing functionality, architecture, business logic, integrations, and application behavior.
+
+==================================================
+SECTION 1 — CRITICAL PROJECT PRESERVATION RULES
+
+BEFORE MAKING ANY CHANGES:
+
+1. Inspect the entire existing project.
+2. Identify the frontend framework and architecture.
+3. Identify all existing routes, pages, components, layouts, and navigation elements.
+4. Identify all eight requested panels and their existing implementations.
+5. Understand the existing component relationships and data flow.
+6. Identify all existing API integrations, authentication mechanisms, database connections, and state management.
+7. Identify existing responsive behavior.
+8. Create a clear internal implementation plan.
+
+NEVER assume that a feature does not exist simply because it is not immediately visible.
+
+NON-NEGOTIABLE RESTRICTIONS:
+
+- Do not rewrite the application.
+- Do not rebuild the application from scratch.
+- Do not replace the existing framework.
+- Do not change the backend.
+- Do not modify database schemas.
+- Do not change API endpoints.
+- Do not modify authentication.
+- Do not remove existing features.
+- Do not replace existing functional components unnecessarily.
+- Do not change business logic.
+- Do not remove existing event handlers.
+- Do not change existing data models.
+- Do not modify dependency versions.
+- Do not introduce unnecessary libraries.
+- Do not generate mock data as a replacement for real application data.
+
+Only make changes necessary for the requested visual redesign.
+
+If a visual improvement requires a change to application logic, STOP and identify the requirement before implementing it.
+
+==================================================
+SECTION 2 — GLOBAL DESIGN IDENTITY
+
+Design name:
+
+LINGUAVISION — PREMIUM DARK LUXURY
+
+The application must communicate:
+
+- Luxury.
+- Intelligence.
+- Sophistication.
+- Simplicity.
+- Professionalism.
+- Educational excellence.
+- Technological innovation.
+
+The visual identity must remain consistent across all eight panels.
+
+COLOR SYSTEM:
+
+Primary background:
+#101115
+
+Secondary background:
+#14151A
+
+Primary card background:
+#1B1C22
+
+Secondary card background:
+#22232A
+
+Elevated surface:
+#292A32
+
+Primary champagne gold:
+#E8C783
+
+Secondary gold:
+#C9A96E
+
+Soft gold:
+#F1DDB1
+
+Primary text:
+#F5F3EF
+
+Secondary text:
+#B4B3B8
+
+Muted text:
+#85858E
+
+Borders:
+rgba(232, 199, 131, 0.14)
+
+Subtle gold glow:
+rgba(232, 199, 131, 0.12)
+
+STATUS COLORS:
+
+Success:
+#79B99A
+
+Warning:
+#E8B96F
+
+Error:
+#D98282
+
+Information:
+#8FAED6
+
+Gold must be used selectively for important elements, active states, progress indicators, highlights, and primary actions.
+
+Never make the entire interface bright gold.
+
+==================================================
+SECTION 3 — GLOBAL DESIGN SYSTEM
+
+Create a consistent visual language.
+
+CARDS:
+
+- Dark elevated surfaces.
+- Consistent corner radius.
+- Thin subtle borders.
+- Soft shadows.
+- Carefully controlled gold accents.
+- Consistent internal padding.
+- Clear visual hierarchy.
+
+BUTTONS:
+
+Primary:
+Champagne gold background with dark text.
+
+Secondary:
+Dark background with subtle gold border.
+
+Tertiary:
+Transparent background with muted text.
+
+All buttons must have:
+
+- Consistent height.
+- Consistent padding.
+- Clear labels.
+- Appropriate hover states.
+- Active states.
+- Disabled states.
+- Visible focus states.
+
+TYPOGRAPHY:
+
+Use a sophisticated and readable typography system.
+
+Use the existing project fonts whenever possible.
+
+If additional typography is needed, use a modern, elegant font with proper Georgian character support.
+
+Define consistent typography scales for:
+
+- Main page titles.
+- Section headings.
+- Card headings.
+- Body text.
+- Secondary descriptions.
+- Captions.
+- Buttons.
+- Navigation labels.
+
+Do not sacrifice readability for decorative styling.
+
+ICONS:
+
+Use a consistent icon family.
+
+All icons must have:
+
+- Consistent dimensions.
+- Consistent stroke weight.
+- Consistent alignment.
+- Appropriate semantic meaning.
+
+Avoid mixing unrelated icon styles.
+
+SPACING:
+
+Establish a consistent spacing system.
+
+Use predictable spacing between:
+
+- Sections.
+- Cards.
+- Buttons.
+- Navigation elements.
+- Text blocks.
+- Input fields.
+
+Avoid unnecessary empty areas and crowded layouts.
+
+==================================================
+SECTION 4 — PANEL 01: HOME DASHBOARD
+
+Redesign the existing LinguaVision home dashboard.
+
+DESIGN OBJECTIVE:
+
+Create an elegant personalized learning command center.
+
+HEADER:
+
+- LinguaVision logo and brand identity.
+- Personalized welcome message.
+- Current language pair.
+- Notification indicator.
+- Profile access.
+
+MAIN HERO SECTION:
+
+Create a premium learning progress card.
+
+Include:
+
+- Overall learning progress.
+- Circular progress visualization.
+- Current learning level.
+- Daily learning goal.
+- Daily goal completion.
+- Learning streak.
+
+QUICK STATISTICS:
+
+Create four compact statistic cards:
+
+1. Words learned.
+2. Learning time.
+3. Completed lessons.
+4. Current streak.
+
+CONTINUE LEARNING:
+
+Create a prominent card showing the user's current learning activity.
+
+Include existing lesson information and a clear Continue Learning action.
+
+QUICK ACTIONS:
+
+Display accessible actions for:
+
+- Reading.
+- Vocabulary.
+- Practice.
+- Statistics.
+
+DESIGN DETAILS:
+
+Use champagne-gold progress indicators, subtle gradients, dark surfaces, and restrained lighting.
+
+The dashboard must feel spacious, organized, and premium.
+
+Preserve all existing dashboard functionality and real data.
+
+==================================================
+SECTION 5 — PANEL 02: READING
+
+Redesign the existing reading interface.
+
+DESIGN OBJECTIVE:
+
+Create a premium distraction-free reading environment.
+
+HEADER:
+
+- Back navigation.
+- Reading title.
+- Reading progress.
+- Reading settings.
+- Existing language selector, if available.
+
+READING AREA:
+
+- Comfortable reading column.
+- Excellent text contrast.
+- Readable typography.
+- Appropriate line spacing.
+- Clear paragraph separation.
+- Responsive text width.
+
+INTERACTIVE WORDS:
+
+Existing interactive words must retain their functionality.
+
+When a word is selected:
+
+- Highlight the selected word using champagne gold.
+- Display the existing translation information in a refined floating panel.
+- Present pronunciation controls when available.
+- Preserve existing dictionary or translation integrations.
+- Avoid covering surrounding text unnecessarily.
+
+AUDIO CONTROLS:
+
+Create an elegant audio control area.
+
+Preserve existing:
+
+- Play and pause.
+- Playback progress.
+- Audio speed.
+- Audio synchronization.
+- Other supported audio functions.
+
+READING SETTINGS:
+
+Provide access to existing settings such as:
+
+- Font size.
+- Reading appearance.
+- Translation preferences.
+- Audio options.
+
+Never remove existing reading capabilities.
+
+==================================================
+SECTION 6 — PANEL 03: VOCABULARY
+
+Redesign the existing vocabulary management interface.
+
+DESIGN OBJECTIVE:
+
+Create an elegant personal vocabulary library.
+
+HEADER:
+
+- Vocabulary title.
+- Total word count.
+- Search functionality.
+- Existing language filters.
+
+VOCABULARY CARDS:
+
+Each card should support the existing word data structure.
+
+Display:
+
+- Original word.
+- Translation.
+- Pronunciation.
+- Example sentence.
+- Learning status.
+- Favorite status.
+
+INTERACTIONS:
+
+Preserve all existing actions.
+
+Where supported:
+
+- Listen to pronunciation.
+- View additional definitions.
+- Mark as favorite.
+- Edit existing vocabulary.
+- Delete existing vocabulary.
+- Review words.
+- Filter and search.
+
+FILTERS:
+
+Create refined filter chips for existing categories.
+
+Use subtle gold for selected filters.
+
+LAYOUT:
+
+Use a responsive card/list layout.
+
+The interface must remain readable even when vocabulary entries contain long text.
+
+==================================================
+SECTION 7 — PANEL 04: PRACTICE
+
+Redesign the existing practice and exercise interface.
+
+DESIGN OBJECTIVE:
+
+Create an engaging and sophisticated learning environment.
+
+EXERCISE CATEGORIES:
+
+Display existing available exercise types, such as:
+
+- Vocabulary practice.
+- Listening.
+- Pronunciation.
+- Grammar.
+- Translation.
+- Mixed exercises.
+
+Do not create unsupported exercise functionality.
+
+EXERCISE CARDS:
+
+Each card should contain:
+
+- Exercise title.
+- Short description.
+- Relevant icon.
+- Existing difficulty information.
+- Existing completion progress.
+- Clear action button.
+
+ACTIVE EXERCISE INTERFACE:
+
+Preserve the existing exercise logic.
+
+Redesign:
+
+- Question presentation.
+- Answer options.
+- Selected answer state.
+- Correct answer state.
+- Incorrect answer state.
+- Progress indicator.
+- Feedback presentation.
+- Completion screen.
+
+Use elegant gold highlights without making the interface visually overwhelming.
+
+==================================================
+SECTION 8 — PANEL 05: STATISTICS
+
+Redesign the existing analytics and statistics panel.
+
+DESIGN OBJECTIVE:
+
+Create a premium personal learning analytics dashboard.
+
+OVERVIEW:
+
+Display existing statistics:
+
+- Total learning time.
+- Words learned.
+- Completed lessons.
+- Accuracy.
+- Learning streak.
+- Learning progress.
+
+CHARTS:
+
+Use the project's existing charting solution whenever possible.
+
+Create visually consistent charts for:
+
+- Weekly learning activity.
+- Monthly progress.
+- Vocabulary acquisition.
+- Learning performance.
+
+CHART DESIGN:
+
+- Dark chart surfaces.
+- Gold primary data series.
+- Restrained secondary colors.
+- Clear labels.
+- Readable axes.
+- Responsive dimensions.
+- Useful tooltips.
+
+INSIGHTS:
+
+Present existing analytical insights in elegant cards.
+
+Never fabricate learning statistics.
+
+If a metric is unavailable, do not invent a value.
+
+==================================================
+SECTION 9 — PANEL 06: LIBRARY
+
+Redesign the existing educational library.
+
+DESIGN OBJECTIVE:
+
+Create an elegant digital reading and learning library.
+
+HEADER:
+
+- Library title.
+- Search.
+- Existing category filters.
+- Sorting options, if available.
+
+CONTENT:
+
+Display existing books, articles, lessons, and educational resources.
+
+RESOURCE CARDS:
+
+Each resource should contain, when available:
+
+- Cover image.
+- Title.
+- Author.
+- Language.
+- Category.
+- Reading progress.
+- Completion status.
+
+CATEGORIES:
+
+Preserve existing library categories.
+
+Use refined gold category indicators.
+
+LAYOUT:
+
+Use a visually balanced responsive grid.
+
+Cards must have consistent dimensions without distorting original cover images.
+
+Preserve existing resource-opening and reading functionality.
+
+==================================================
+SECTION 10 — PANEL 07: PROFILE AND SETTINGS
+
+Redesign the existing profile and settings interface.
+
+DESIGN OBJECTIVE:
+
+Create a sophisticated personal account center.
+
+PROFILE HEADER:
+
+- Existing user avatar.
+- User display name.
+- Current learning level.
+- Existing profile information.
+
+SETTINGS GROUPS:
+
+Organize existing settings into clear sections:
+
+1. Personal information.
+2. Language preferences.
+3. Learning goals.
+4. Notifications.
+5. Appearance.
+6. Subscription.
+7. Privacy and security.
+8. Account management.
+
+CONTROLS:
+
+Use elegant:
+
+- Toggle switches.
+- Dropdown menus.
+- Selection controls.
+- Input fields.
+- Confirmation dialogs.
+
+Preserve all existing settings behavior.
+
+Never introduce controls that appear functional but have no actual implementation.
+
+==================================================
+SECTION 11 — PANEL 08: AI TEACHER
+
+Redesign the existing AI learning assistant interface.
+
+DESIGN OBJECTIVE:
+
+Create a premium intelligent tutoring experience.
+
+HEADER:
+
+- Existing AI teacher identity.
+- Session status.
+- Available conversation controls.
+
+CHAT INTERFACE:
+
+- Refined message bubbles.
+- Clear distinction between user and AI messages.
+- Readable message typography.
+- Proper message spacing.
+- Subtle gold highlights.
+
+INPUT AREA:
+
+- Text input.
+- Send action.
+- Existing voice input, if supported.
+- Existing attachment functionality, if supported.
+
+SUGGESTED PROMPTS:
+
+Display contextual learning suggestions only when supported by the application.
+
+AI RESPONSE PRESENTATION:
+
+Support elegant presentation of:
+
+- Explanations.
+- Translations.
+- Examples.
+- Vocabulary.
+- Grammar guidance.
+
+Preserve the existing AI provider, prompts, API integration, conversation history, and streaming behavior.
+
+Do not replace the existing AI system.
+
+==================================================
+SECTION 12 — GLOBAL NAVIGATION
+
+Redesign the application's existing navigation.
+
+The navigation must be consistent across all panels.
+
+DESKTOP:
+
+Create a sophisticated sidebar navigation when compatible with the existing layout.
+
+Include:
+
+- LinguaVision brand.
+- Main dashboard.
+- Reading.
+- Vocabulary.
+- Practice.
+- Statistics.
+- Library.
+- AI Teacher.
+- Profile and settings.
+
+MOBILE:
+
+Create a refined bottom navigation.
+
+Use the existing routes and navigation logic.
+
+Active navigation item:
+
+- Champagne-gold icon.
+- Clear active indicator.
+- Properly readable label.
+
+Inactive navigation:
+
+- Muted silver icon.
+- Subtle text.
+
+Never allow labels or icons to overlap or become clipped.
+
+Preserve all existing navigation destinations.
+
+==================================================
+SECTION 13 — RESPONSIVE DESIGN
+
+Every panel must be fully responsive.
+
+MOBILE:
+
+- Prioritize usability on narrow screens.
+- Use appropriate card widths.
+- Prevent horizontal overflow.
+- Maintain readable text.
+- Keep buttons accessible.
+- Respect device safe areas.
+- Ensure bottom navigation does not cover content.
+
+TABLET:
+
+- Adjust grids and spacing.
+- Maintain clear hierarchy.
+- Avoid excessively stretched cards.
+
+DESKTOP:
+
+- Use available screen space efficiently.
+- Maintain appropriate content width.
+- Use consistent layouts.
+- Keep navigation accessible.
+
+Responsive behavior must be implemented using the existing project's styling architecture.
+
+Do not introduce arbitrary breakpoints when existing responsive conventions are available.
+
+==================================================
+SECTION 14 — MICROINTERACTIONS AND ANIMATIONS
+
+Use subtle, sophisticated interactions.
+
+Examples:
+
+- Smooth panel transitions.
+- Gentle button hover effects.
+- Subtle card elevation.
+- Smooth progress animation.
+- Elegant modal transitions.
+- Refined dropdown animation.
+- Clear active-state transitions.
+
+Animations must be:
+
+- Fast.
+- Smooth.
+- Subtle.
+- Non-disruptive.
+
+Respect reduced-motion accessibility preferences.
+
+Avoid excessive glowing, bouncing, or distracting animations.
+
+==================================================
+SECTION 15 — DESIGN CONSISTENCY
+
+All eight panels must look like parts of one unified application.
+
+Create reusable visual components where appropriate.
+
+Use shared design tokens for:
+
+- Colors.
+- Typography.
+- Spacing.
+- Borders.
+- Shadows.
+- Corner radii.
+- Buttons.
+- Inputs.
+- Cards.
+- Navigation.
+- Dialogs.
+
+Avoid creating eight independent design systems.
+
+Do not duplicate existing components unnecessarily.
+
+Preserve existing architecture and component conventions.
+
+==================================================
+SECTION 16 — FUNCTIONAL INTEGRITY
+
+This section is extremely important.
+
+The redesign must not break existing functionality.
+
+All existing functionality must continue working after implementation.
+
+Verify:
+
+- Navigation.
+- Routing.
+- Authentication.
+- Data loading.
+- API requests.
+- Forms.
+- Search.
+- Filters.
+- Audio.
+- Reading interactions.
+- Vocabulary operations.
+- Exercise workflows.
+- Statistics.
+- Library access.
+- Profile settings.
+- AI conversations.
+
+Do not replace real data with placeholders.
+
+Do not introduce fake success messages.
+
+Do not create non-functional buttons.
+
+Do not silently remove features that are difficult to redesign.
+
+If an existing function cannot be preserved, report the exact issue instead of pretending it works.
+
+==================================================
+SECTION 17 — IMPLEMENTATION PROCESS
+
+Work in controlled stages.
+
+STAGE 1:
+Inspect the complete existing project.
+
+STAGE 2:
+Map all eight panels to their real existing routes and components.
+
+STAGE 3:
+Establish the shared Premium Dark Luxury design tokens.
+
+STAGE 4:
+Implement the shared components.
+
+STAGE 5:
+Redesign the eight panels individually.
+
+STAGE 6:
+Integrate the new visual components into the existing application.
+
+STAGE 7:
+Verify mobile, tablet, and desktop layouts.
+
+STAGE 8:
+Test existing functionality.
+
+STAGE 9:
+Inspect the application for visual inconsistencies.
+
+STAGE 10:
+Provide a final implementation report.
+
+Do not skip verification stages.
+
+==================================================
+SECTION 18 — FINAL QUALITY REQUIREMENTS
+
+The finished application must satisfy these requirements:
+
+1. All eight panels follow one consistent design language.
+2. Premium Dark Luxury styling is implemented consistently.
+3. Original LinguaVision branding is preserved.
+4. Existing project architecture is preserved.
+5. Existing business logic remains intact.
+6. Existing APIs remain connected.
+7. Existing real data remains intact.
+8. All existing navigation continues working.
+9. All supported interactions remain functional.
+10. No unintended horizontal overflow exists.
+11. No overlapping interface elements exist.
+12. No clipped text or buttons exist.
+13. Mobile and desktop layouts are polished.
+14. No unnecessary dependencies have been added.
+15. No unrelated files have been modified.
+
+FINAL DESIGN STANDARD:
+
+The application should look like a premium international language-learning product designed by a professional product design team.
+
+The result must be visually sophisticated, minimal, consistent, readable, and production-quality.
+
+IMPORTANT FINAL INSTRUCTION:
+
+Do not stop after creating a design proposal.
+
+Implement the visual redesign directly in the existing project, subject to the preservation restrictions.
+
+Do not merely describe what should be changed.
+
+Actually implement the changes, verify them, and report the results.
+
+If a requested panel does not exist in the current application, identify that fact before inventing a new route or functionality.
+
+PRESERVE THE APPLICATION.
+UPGRADE THE VISUAL EXPERIENCE.
+MAINTAIN FUNCTIONAL INTEGRITY.
+
+LINGUAVISION — PREMIUM DARK LUXURY.
