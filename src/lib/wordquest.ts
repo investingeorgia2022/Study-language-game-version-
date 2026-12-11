@@ -1,4 +1,4 @@
-// WordQuest 3D Fantasy Adventure: shared domain model, 7 floating islands, 21 missions,
+// WordQuest 3D Fantasy Adventure: shared domain model, 10 floating islands, 30 missions,
 // trilingual (Georgian / English / Hebrew) learning catalog, reward & achievement engine.
 import { getStarterDeck } from "./starter-decks";
 import type { Lang } from "./text";
@@ -13,14 +13,20 @@ export type GameModeId =
 
 export type DifficultyTier = "easy" | "medium" | "hard";
 
-export type IslandId =
-  | "welcome_island"
-  | "forest_of_words"
-  | "crystal_mountain"
-  | "ocean_of_listening"
-  | "sentence_castle"
-  | "dragons_challenge"
-  | "legendary_island";
+export const ALL_ISLAND_IDS = [
+  "welcome_island",
+  "forest_of_words",
+  "crystal_mountain",
+  "ocean_of_listening",
+  "sentence_castle",
+  "dragons_challenge",
+  "legendary_island",
+  "emerald_sanctuary",
+  "sky_citadel",
+  "celestial_nexus",
+] as const;
+
+export type IslandId = (typeof ALL_ISLAND_IDS)[number];
 
 export type LexiMood = "idle" | "walking" | "thinking" | "victory" | "celebration";
 
@@ -204,7 +210,7 @@ export type MultiplayerAnswerFeedback = {
   pointsAwarded: number;
 };
 
-// ---- 7 Floating Islands Catalog ----
+// ---- 10 Floating Islands Catalog ----
 
 export const WORDQUEST_ISLANDS: IslandDefinition[] = [
   {
@@ -220,7 +226,7 @@ export const WORDQUEST_ISLANDS: IslandDefinition[] = [
     skyTint: "#1e293b",
     rewardCoins: 40,
     emblem: "🌅",
-    mapPos: { x: 14, y: 74 },
+    mapPos: { x: 10, y: 78 },
     missions: [
       {
         id: "welcome_hunt",
@@ -270,7 +276,7 @@ export const WORDQUEST_ISLANDS: IslandDefinition[] = [
     skyTint: "#064e3b",
     rewardCoins: 60,
     emblem: "🌲",
-    mapPos: { x: 32, y: 52 },
+    mapPos: { x: 24, y: 54 },
     missions: [
       {
         id: "forest_hunt",
@@ -320,7 +326,7 @@ export const WORDQUEST_ISLANDS: IslandDefinition[] = [
     skyTint: "#0c4a6e",
     rewardCoins: 80,
     emblem: "💎",
-    mapPos: { x: 54, y: 68 },
+    mapPos: { x: 38, y: 78 },
     missions: [
       {
         id: "crystal_hunt",
@@ -372,7 +378,7 @@ export const WORDQUEST_ISLANDS: IslandDefinition[] = [
     skyTint: "#164e63",
     rewardCoins: 100,
     emblem: "🌊",
-    mapPos: { x: 74, y: 45 },
+    mapPos: { x: 52, y: 54 },
     missions: [
       {
         id: "ocean_listen",
@@ -422,7 +428,7 @@ export const WORDQUEST_ISLANDS: IslandDefinition[] = [
     skyTint: "#3b0764",
     rewardCoins: 120,
     emblem: "🏰",
-    mapPos: { x: 42, y: 27 },
+    mapPos: { x: 20, y: 25 },
     missions: [
       {
         id: "castle_builder",
@@ -472,7 +478,7 @@ export const WORDQUEST_ISLANDS: IslandDefinition[] = [
     skyTint: "#450a0a",
     rewardCoins: 160,
     emblem: "🐉",
-    mapPos: { x: 70, y: 20 },
+    mapPos: { x: 46, y: 24 },
     missions: [
       {
         id: "dragon_listen",
@@ -524,7 +530,7 @@ export const WORDQUEST_ISLANDS: IslandDefinition[] = [
     skyTint: "#1e1b4b",
     rewardCoins: 240,
     emblem: "👑",
-    mapPos: { x: 20, y: 18 },
+    mapPos: { x: 68, y: 76 },
     missions: [
       {
         id: "legend_hunt",
@@ -563,6 +569,160 @@ export const WORDQUEST_ISLANDS: IslandDefinition[] = [
       },
     ],
   },
+  {
+    id: "emerald_sanctuary",
+    order: 8,
+    nameKey: "ლაჟვარდოვანი ლაგუნა",
+    loreKey: "ცაში დაკიდებული ფირუზისფერი ლაგუნა ჩანჩქერებით და ქარვისფერი ხეებით.",
+    starsRequired: 24,
+    difficultyLabelKey: "ოსტატი+ · B2+",
+    accentFrom: "#14b8a6",
+    accentTo: "#0369a1",
+    glowColor: "rgba(20, 184, 166, 0.48)",
+    skyTint: "#0f3d56",
+    rewardCoins: 280,
+    emblem: "🏝️",
+    mapPos: { x: 84, y: 56 },
+    missions: [
+      {
+        id: "sanctuary_hunt",
+        islandId: "emerald_sanctuary",
+        mode: "word_hunt",
+        difficulty: "hard",
+        titleKey: "ლაგუნის მარგალიტები",
+        subtitleKey: "ზუსტი აკადემიური და ბუნების ტერმინები",
+        xpBase: 125,
+        coinsBase: 60,
+        questionCount: 8,
+      },
+      {
+        id: "sanctuary_listen",
+        islandId: "emerald_sanctuary",
+        mode: "listening",
+        difficulty: "hard",
+        titleKey: "ჩანჩქერის სიმფონია",
+        subtitleKey: "მოუსმინე რთულ სიტყვებს და ამოიცანი შეუცდომლად",
+        xpBase: 130,
+        coinsBase: 65,
+        questionCount: 7,
+      },
+      {
+        id: "sanctuary_speak",
+        islandId: "emerald_sanctuary",
+        mode: "speaking",
+        difficulty: "hard",
+        titleKey: "მცველის ფიცი",
+        subtitleKey: "სუფთა გამოთქმა და თავისუფალი მეტყველება",
+        xpBase: 140,
+        coinsBase: 70,
+        questionCount: 6,
+      },
+    ],
+  },
+  {
+    id: "sky_citadel",
+    order: 9,
+    nameKey: "ღრუბლების ციტადელი",
+    loreKey: "უძველესი ქვის ციტადელი ღრუბლებს ზემოთ, სადაც ბრძენთა გვირგვინები ინახება.",
+    starsRequired: 26,
+    difficultyLabelKey: "ექსპერტი · C1",
+    accentFrom: "#64748b",
+    accentTo: "#f59e0b",
+    glowColor: "rgba(245, 158, 11, 0.48)",
+    skyTint: "#1e293b",
+    rewardCoins: 320,
+    emblem: "⛩️",
+    mapPos: { x: 70, y: 26 },
+    missions: [
+      {
+        id: "citadel_builder",
+        islandId: "sky_citadel",
+        mode: "sentence_builder",
+        difficulty: "hard",
+        titleKey: "ციტადელის კოდექსი",
+        subtitleKey: "ააწყვე მაღალი დონის წინადადებები შეცდომის გარეშე",
+        xpBase: 145,
+        coinsBase: 75,
+        questionCount: 6,
+      },
+      {
+        id: "citadel_memory",
+        islandId: "sky_citadel",
+        mode: "memory",
+        difficulty: "hard",
+        titleKey: "სამეფო არქივი",
+        subtitleKey: "რთული ცნებების და ფრაზების სწრაფი დაწყვილება",
+        xpBase: 150,
+        coinsBase: 78,
+        questionCount: 6,
+      },
+      {
+        id: "citadel_boss",
+        islandId: "sky_citadel",
+        mode: "boss",
+        difficulty: "hard",
+        titleKey: "ციტადელის ტიტანი",
+        subtitleKey: "დაამარცხე უძველესი ქვის მცველი ცოდნის ძალით",
+        xpBase: 200,
+        coinsBase: 120,
+        questionCount: 10,
+        bossNameKey: "ციტადელის ქვის ტიტანი",
+        bossMaxHp: 170,
+      },
+    ],
+  },
+  {
+    id: "celestial_nexus",
+    order: 10,
+    nameKey: "ვარსკვლავური ნექსუსი",
+    loreKey: "კოსმოსური გალაქტიკის გული, სადაც ოქროს ხიდები ცოდნის ყველა ენას აერთიანებს.",
+    starsRequired: 28,
+    difficultyLabelKey: "გრანდ-ოსტატი · C1+",
+    accentFrom: "#c084fc",
+    accentTo: "#eab308",
+    glowColor: "rgba(192, 132, 252, 0.55)",
+    skyTint: "#1e1b4b",
+    rewardCoins: 420,
+    emblem: "🌌",
+    mapPos: { x: 90, y: 20 },
+    missions: [
+      {
+        id: "nexus_hunt",
+        islandId: "celestial_nexus",
+        mode: "word_hunt",
+        difficulty: "hard",
+        titleKey: "გალაქტიკის ლექსიკა",
+        subtitleKey: "ყველაზე ღრმა სიტყვებისა და მეტაფორების ნადირობა",
+        xpBase: 160,
+        coinsBase: 85,
+        questionCount: 8,
+      },
+      {
+        id: "nexus_sentence",
+        islandId: "celestial_nexus",
+        mode: "sentence_builder",
+        difficulty: "hard",
+        titleKey: "სინათლის გზავნილი",
+        subtitleKey: "ააწყვე ფილოსოფიური და ოსტატური წინადადებები",
+        xpBase: 170,
+        coinsBase: 90,
+        questionCount: 6,
+      },
+      {
+        id: "nexus_boss",
+        islandId: "celestial_nexus",
+        mode: "boss",
+        difficulty: "hard",
+        titleKey: "ნექსუსის კოსმოსური ფინალი",
+        subtitleKey: "დაამარცხე ასტრალური იმპერატორი და მოიპოვე სრული ტრიუმფი",
+        xpBase: 250,
+        coinsBase: 160,
+        questionCount: 10,
+        bossNameKey: "ნექსუსის ასტრალური იმპერატორი",
+        bossMaxHp: 200,
+      },
+    ],
+  },
 ];
 
 // ---- Curated Trilingual Vocabulary & Sentences (Georgian / English / Hebrew) ----
@@ -592,6 +752,15 @@ const EXTRA_VOCAB: WordQuestVocabItem[] = [
   { id: "wq_wisdom", island: "legendary_island", difficulty: "hard", ka: "სიბრძნე", en: "wisdom", he: "חוכמה", hePointed: "חָכְמָה", noteKa: "ღრმა ცოდნა და განსჯა", noteEn: "Deep knowledge and good judgment", noteHe: "ידע עמוק והבנה נכונה", emoji: "🦉" },
   { id: "wq_treasure", island: "legendary_island", difficulty: "hard", ka: "საგანძური", en: "treasure", he: "אוצר", hePointed: "אוֹצָר", noteKa: "ძვირფასი ნივთების კოლექცია", noteEn: "Valuable hidden collection of jewels or wisdom", noteHe: "אוסף יקר ערך", emoji: "🪙" },
   { id: "wq_crown", island: "legendary_island", difficulty: "hard", ka: "გვირგვინი", en: "crown", he: "כתר", hePointed: "כֶּתֶר", noteKa: "სამეფო თავსაბურავი", noteEn: "Royal golden headpiece of honor", noteHe: "עטרה מלכותית של כבוד", emoji: "👑" },
+  { id: "wq_lagoon", island: "emerald_sanctuary", difficulty: "hard", ka: "ლაგუნა", en: "lagoon", he: "לגונה", hePointed: "לָגוּנָה", noteKa: "წყნარი ფირუზისფერი ყურე", noteEn: "Calm shallow stretch of turquoise water", noteHe: "לשון ים רגועה בצבע טורקיז", emoji: "🏝️" },
+  { id: "wq_waterfall", island: "emerald_sanctuary", difficulty: "hard", ka: "ჩანჩქერი", en: "waterfall", he: "מפל", hePointed: "מַפָּל", noteKa: "მაღლიდან ვარდნილი წყლის ნაკადი", noteEn: "A cascade of water falling from height", noteHe: "זרם מים הנופל מגובה רב", emoji: "💦" },
+  { id: "wq_harmony", island: "emerald_sanctuary", difficulty: "hard", ka: "ჰარმონია", en: "harmony", he: "הרמוניה", hePointed: "הַרְמוֹנְיָה", noteKa: "სრული თანხმობა და წონასწორობა", noteEn: "Peaceful balance and agreement", noteHe: "איזון שליו והתאמה מושלמת", emoji: "🌿" },
+  { id: "wq_fortress", island: "sky_citadel", difficulty: "hard", ka: "ციტადელი", en: "citadel", he: "מצודה", hePointed: "מְצוּדָה", noteKa: "მთის მწვერვალზე აგებული მთავარი სიმაგრე", noteEn: "A fortress commanding a high mountain ridge", noteHe: "מבצר איתן בראש ההר", emoji: "⛩️" },
+  { id: "wq_honor", island: "sky_citadel", difficulty: "hard", ka: "ღირსება", en: "honor", he: "כבוד", hePointed: "כָּבוֹד", noteKa: "პატიოსნება და მაღალი პრინციპები", noteEn: "Nobility of mind and integrity", noteHe: "הדרת כבוד ויושרה פנימית", emoji: "🎖️" },
+  { id: "wq_destiny", island: "sky_citadel", difficulty: "hard", ka: "ბედისწერა", en: "destiny", he: "גורל", hePointed: "גּוֹרָל", noteKa: "გზა, რომელსაც არჩევანი და გამბედაობა ქმნის", noteEn: "The path shaped by great courage and choice", noteHe: "הדרך שנבנית מתוך אומץ ובחירה", emoji: "🧭" },
+  { id: "wq_galaxy", island: "celestial_nexus", difficulty: "hard", ka: "გალაქტიკა", en: "galaxy", he: "גלקסיה", hePointed: "גָּלַקְסְיָה", noteKa: "ვარსკვლავებისა და პლანეტების უზარმაზარი სისტემა", noteEn: "A vast system of billions of glowing stars", noteHe: "מערכת אדירה של כוכבים זוהרים", emoji: "🌌" },
+  { id: "wq_infinity", island: "celestial_nexus", difficulty: "hard", ka: "უსასრულობა", en: "infinity", he: "אינסוף", hePointed: "אֵינְסוֹף", noteKa: "საზღვრების არმქონე სივრცე და ცოდნა", noteEn: "Boundless space or endless possibility", noteHe: "מרחב ואפשרויות ללא גבול", emoji: "♾️" },
+  { id: "wq_triumph", island: "celestial_nexus", difficulty: "hard", ka: "ტრიუმფი", en: "triumph", he: "תהילה", hePointed: "תְּהִלָּה", noteKa: "დიადი და დამსახურებული გამარჯვება", noteEn: "A great and celebrated victory", noteHe: "ניצחון אדיר ומפואר", emoji: "🌠" },
 ];
 
 const SENTENCE_BANK: WordQuestSentenceItem[] = [
@@ -682,6 +851,39 @@ const SENTENCE_BANK: WordQuestSentenceItem[] = [
     noteKa: "მთავარი იდეა და გამართული სიტყვათწყობა.",
     noteEn: "Natural sentence structure expressing a complete thought.",
     noteHe: "מבנה משפט שלם המביע רעיון מרכזי.",
+  },
+  {
+    id: "sent_sanctuary",
+    island: "emerald_sanctuary",
+    difficulty: "hard",
+    ka: "სუფთა ჩანჩქერი ფირუზისფერ ლაგუნაში ჩაედინება",
+    en: "The clear waterfall flows into the turquoise lagoon",
+    he: "המפל הצלול זורם אל הלגונה הטורקיזית",
+    noteKa: "მოძრაობის ზმნა და მიმართულების თანდებული.",
+    noteEn: "Flowing action verb with directional preposition.",
+    noteHe: "פועל תנועה עם מילת יחס של כיוון.",
+  },
+  {
+    id: "sent_citadel",
+    island: "sky_citadel",
+    difficulty: "hard",
+    ka: "მაღალი ციტადელი ღრუბლებს ზემოთ ამაყად დგას",
+    en: "The high citadel stands proudly above the clouds",
+    he: "המצודה הגבוהה ניצבת בגאווה מעל העננים",
+    noteKa: "ზმნიზედა და სივრცითი მდებარეობა.",
+    noteEn: "Adverbial modifier paired with spatial elevation.",
+    noteHe: "תואר הפועל עם מיקום מעל.",
+  },
+  {
+    id: "sent_nexus",
+    island: "celestial_nexus",
+    difficulty: "hard",
+    ka: "ოქროს ხიდები ვარსკვლავურ ტაძრებს ერთმანეთთან აერთებს",
+    en: "Golden bridges connect the starry temples together",
+    he: "גשרי זהב מחברים יחד את מקדשי הכוכבים",
+    noteKa: "რთული შემასმენელი და მრავლობითი ობიექტები.",
+    noteEn: "Plural subject with compound spatial complement.",
+    noteHe: "נושא ברבים והשלמה מרחבית.",
   },
 ];
 

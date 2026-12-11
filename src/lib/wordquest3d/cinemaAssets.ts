@@ -41,6 +41,88 @@ export const CINEMA_CHARACTERS = {
   storyboardSheet: "/assets/aistudio/file_0000000043688210b38d4abc126cf523_a5c5fbad.png",
 } as const;
 
+export type FoxHeroId = "explorer" | "knight" | "archer" | "samurai" | "mystic";
+
+export interface FoxHeroMeta {
+  id: FoxHeroId;
+  nameKey: string;
+  roleKey: string;
+  portraitUrl: string;
+  stance: "quadruped" | "bipedal";
+  accentHex: string;
+}
+
+export const FOX_HERO_STORAGE_KEY = "lv.wordquest.hero";
+
+export const FOX_HERO_ROSTER: readonly FoxHeroMeta[] = [
+  {
+    id: "explorer",
+    nameKey: "მკვლევარი ლექსი",
+    roleKey: "ცისფერი შარფი და ზურგჩანთა",
+    portraitUrl: CINEMA_CHARACTERS.lexiExplorer,
+    stance: "quadruped",
+    accentHex: "#38bdf8",
+  },
+  {
+    id: "knight",
+    nameKey: "რაინდი ლექსი",
+    roleKey: "ფოლადის ჯავშანი და წითელი შარფი",
+    portraitUrl: CINEMA_CHARACTERS.lexiHeroCutout,
+    stance: "bipedal",
+    accentHex: "#ef4444",
+  },
+  {
+    id: "archer",
+    nameKey: "მშვილდოსანი მელა",
+    roleKey: "მწვანე მოსასხამი და მშვილდი",
+    portraitUrl: CINEMA_CHARACTERS.archerFox,
+    stance: "bipedal",
+    accentHex: "#22c55e",
+  },
+  {
+    id: "samurai",
+    nameKey: "კისუნე სამურაი",
+    roleKey: "ალისფერი კიმონო და კატანა",
+    portraitUrl: CINEMA_CHARACTERS.samuraiFox,
+    stance: "bipedal",
+    accentHex: "#fb7185",
+  },
+  {
+    id: "mystic",
+    nameKey: "მისტიკოსი მცველი",
+    roleKey: "მზის კვერთხი და ფირუზის მანტია",
+    portraitUrl: CINEMA_CHARACTERS.mageFox,
+    stance: "bipedal",
+    accentHex: "#2dd4bf",
+  },
+] as const;
+
+export function getFoxHeroMeta(heroId?: string | null): FoxHeroMeta {
+  return FOX_HERO_ROSTER.find((h) => h.id === heroId) ?? FOX_HERO_ROSTER[0]!;
+}
+
+export function loadSelectedFoxHero(): FoxHeroId {
+  if (typeof window === "undefined") return "explorer";
+  try {
+    const raw = window.localStorage.getItem(FOX_HERO_STORAGE_KEY);
+    if (FOX_HERO_ROSTER.some((h) => h.id === raw)) {
+      return raw as FoxHeroId;
+    }
+  } catch {
+    // Ignore storage issues
+  }
+  return "explorer";
+}
+
+export function saveSelectedFoxHero(heroId: FoxHeroId): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(FOX_HERO_STORAGE_KEY, heroId);
+  } catch {
+    // Ignore storage issues
+  }
+}
+
 export const CINEMA_AVATAR_PORTRAITS: Record<string, string> = {
   fox_scout: CINEMA_CHARACTERS.lexiExplorer,
   owl_sage: CINEMA_CHARACTERS.mageFox,
@@ -58,7 +140,7 @@ export const CINEMA_ISLAND_SCENES: Record<IslandId, CinemaIslandSceneConfig> = {
     isEquirectangular: false,
     vfxMode: "sunbeams",
     skyTop: "#1e3a8a",
-    skyHorizon: "#fbbf24",
+    skyHorizon: "#d99b38",
     rimTint: "#fde68a",
     ambientTint: "#fff7ed",
     npcPortraitUrls: [CINEMA_CHARACTERS.lexiExplorer, CINEMA_CHARACTERS.archerFox],
@@ -75,7 +157,7 @@ export const CINEMA_ISLAND_SCENES: Record<IslandId, CinemaIslandSceneConfig> = {
     isEquirectangular: false,
     vfxMode: "fireflies",
     skyTop: "#1e3a5f",
-    skyHorizon: "#38bdf8",
+    skyHorizon: "#2578a8",
     rimTint: "#93c5fd",
     ambientTint: "#e0f2fe",
     npcPortraitUrls: [CINEMA_CHARACTERS.archerFox, CINEMA_CHARACTERS.samuraiFox],
@@ -93,7 +175,7 @@ export const CINEMA_ISLAND_SCENES: Record<IslandId, CinemaIslandSceneConfig> = {
     isEquirectangular: false,
     vfxMode: "aurora_snow",
     skyTop: "#1e1b4b",
-    skyHorizon: "#a855f7",
+    skyHorizon: "#7e3ec2",
     rimTint: "#c084fc",
     ambientTint: "#e9d5ff",
     bossPortraitUrl: "/assets/aistudio/1796929824098_f4b155e3.jpg",
@@ -111,7 +193,7 @@ export const CINEMA_ISLAND_SCENES: Record<IslandId, CinemaIslandSceneConfig> = {
     isEquirectangular: true,
     vfxMode: "ocean_mist",
     skyTop: "#0369a1",
-    skyHorizon: "#38bdf8",
+    skyHorizon: "#0ea5e9",
     rimTint: "#7dd3fc",
     ambientTint: "#e0f2fe",
     npcPortraitUrls: [CINEMA_CHARACTERS.lexiExplorer, CINEMA_CHARACTERS.archerFox],
@@ -129,7 +211,7 @@ export const CINEMA_ISLAND_SCENES: Record<IslandId, CinemaIslandSceneConfig> = {
     isEquirectangular: false,
     vfxMode: "royal_petals",
     skyTop: "#1d4ed8",
-    skyHorizon: "#f59e0b",
+    skyHorizon: "#c77d19",
     rimTint: "#fde047",
     ambientTint: "#fef3c7",
     npcPortraitUrls: [CINEMA_CHARACTERS.mageFox, CINEMA_CHARACTERS.samuraiFox],
@@ -146,7 +228,7 @@ export const CINEMA_ISLAND_SCENES: Record<IslandId, CinemaIslandSceneConfig> = {
     isEquirectangular: false,
     vfxMode: "lava_embers",
     skyTop: "#450a0a",
-    skyHorizon: "#ea580c",
+    skyHorizon: "#9a3412",
     rimTint: "#fb923c",
     ambientTint: "#fed7aa",
     bossPortraitUrl: "/assets/aistudio/1796929821834_d161d354.jpg",
@@ -164,7 +246,7 @@ export const CINEMA_ISLAND_SCENES: Record<IslandId, CinemaIslandSceneConfig> = {
     isEquirectangular: false,
     vfxMode: "cosmic_stardust",
     skyTop: "#2e1065",
-    skyHorizon: "#f472b6",
+    skyHorizon: "#7e3b98",
     rimTint: "#f9a8d4",
     ambientTint: "#fce7f3",
     bossPortraitUrl: "/assets/aistudio/1796929845165_9a01460e.jpg",
@@ -172,6 +254,59 @@ export const CINEMA_ISLAND_SCENES: Record<IslandId, CinemaIslandSceneConfig> = {
     cutsceneKa: "ლეგენდარული კუნძული — ორი მთვარის ქვეშ მოლივლივე ჩანჩქერები და ვარსკვლავური ტაძარი.",
     cutsceneEn: "Legendary Island — twin moons shine over iridescent waterfalls and the Star Sanctuary.",
     cutsceneHe: "האי האגדי — שני ירחים מאירים מעל מפלי האור ומקדש הכוכבים.",
+  },
+  emerald_sanctuary: {
+    islandId: "emerald_sanctuary",
+    backdropUrl: "/assets/aistudio/1796929826778_8999e096.jpg",
+    altBackdropUrl: "/assets/aistudio/1796929840295_f2722140.jpg",
+    uvCrop: [0.0, 0.0, 1.0, 1.0],
+    altUvCrop: [0.0, 0.0, 1.0, 1.0],
+    isEquirectangular: false,
+    vfxMode: "ocean_mist",
+    skyTop: "#0c4a6e",
+    skyHorizon: "#0284c7",
+    rimTint: "#5eead4",
+    ambientTint: "#ccfbf1",
+    npcPortraitUrls: [CINEMA_CHARACTERS.archerFox, CINEMA_CHARACTERS.lexiExplorer],
+    cutsceneKa: "ლაჟვარდოვანი ლაგუნა — კრისტალური ჩანჩქერი და ოქროსფერი ხეები ცისარტყელას ქვეშ!",
+    cutsceneEn: "Azure Lagoon Sanctuary — sunlit waterfalls cascade into glowing emerald pools!",
+    cutsceneHe: "לגונת התכלת — מפל זהר זורם אל בריכות הטורקיז שבעננים!",
+  },
+  sky_citadel: {
+    islandId: "sky_citadel",
+    backdropUrl: "/assets/aistudio/1796929842671_db4a56a3.jpg",
+    altBackdropUrl: "/assets/aistudio/1796929835133_ff6b5ff5.jpg",
+    uvCrop: [0.0, 0.24, 1.0, 1.0],
+    altUvCrop: [0.0, 0.0, 1.0, 1.0],
+    isEquirectangular: false,
+    vfxMode: "royal_petals",
+    skyTop: "#334155",
+    skyHorizon: "#b45309",
+    rimTint: "#fcd34d",
+    ambientTint: "#fef3c7",
+    bossPortraitUrl: "/assets/aistudio/1796929842671_db4a56a3.jpg",
+    npcPortraitUrls: [CINEMA_CHARACTERS.samuraiFox, CINEMA_CHARACTERS.mageFox],
+    cutsceneKa: "ღრუბლების ციტადელი — მაღალი მწვერვალების კოშკები ახალ გმირს ელის!",
+    cutsceneEn: "Sky Citadel — ancient stone spires rise high above the golden mountain clouds!",
+    cutsceneHe: "מצודת העננים — מגדלי האבן העתיקים נישאים מעל פסגות ההרים!",
+  },
+  celestial_nexus: {
+    islandId: "celestial_nexus",
+    backdropUrl: "/assets/aistudio/1796929845165_9a01460e.jpg",
+    altBackdropUrl: "/assets/aistudio/1796929815696_5e3367c0.jpg",
+    uvCrop: [0.0, 0.0, 1.0, 1.0],
+    altUvCrop: [0.0, 0.0, 1.0, 1.0],
+    isEquirectangular: false,
+    vfxMode: "cosmic_stardust",
+    skyTop: "#1e1b4b",
+    skyHorizon: "#6d28d9",
+    rimTint: "#e9d5ff",
+    ambientTint: "#f3e8ff",
+    bossPortraitUrl: "/assets/aistudio/1796929845165_9a01460e.jpg",
+    npcPortraitUrls: [CINEMA_CHARACTERS.mageFox, CINEMA_CHARACTERS.archerFox],
+    cutsceneKa: "ვარსკვლავური ნექსუსი — კოსმოსური ოქროს ხიდები და უსასრულო ცოდნის ტაძრები!",
+    cutsceneEn: "Celestial Nexus — golden bridges span cosmic temples under the glowing nebula!",
+    cutsceneHe: "נקסוס הכוכבים — גשרי זהב מחברים מקדשים שמימיים בלב הערפילית!",
   },
 };
 

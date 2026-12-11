@@ -4,16 +4,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
-import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
-import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
-import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
-import { BokehPass } from "three/addons/postprocessing/BokehPass.js";
-import { ShaderPass } from "three/addons/postprocessing/ShaderPass.js";
-import { FXAAShader } from "three/addons/shaders/FXAAShader.js";
-import { VignetteShader } from "three/addons/shaders/VignetteShader.js";
 import {
   ArrowUp,
   Backpack,
+  BookOpen,
+  CheckCircle2,
   Clapperboard,
   Coins,
   Compass,
@@ -28,9 +23,11 @@ import {
   Sparkles,
   Star,
   Swords,
+  Trophy,
   Volume2,
   VolumeX,
   X,
+  XCircle,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useT, useUiLang } from "@/lib/i18n";
@@ -50,11 +47,17 @@ import {
 import type { SubmitMissionClientPayload } from "@/lib/wordquest-client";
 import {
   CINEMA_CHARACTERS,
+  FOX_HERO_ROSTER,
   getCinemaIslandConfig,
+  getFoxHeroMeta,
+  loadSelectedFoxHero,
+  saveSelectedFoxHero,
+  type FoxHeroId,
 } from "@/lib/wordquest3d/cinemaAssets";
 import {
   buildCinemaWorld,
   createCinemaDisposableRegistry,
+  createWordRuneBadgeTexture,
   updateCinemaLexiVisuals,
   type CinemaWorldHandles,
 } from "@/lib/wordquest3d/cinemaEngine";
@@ -65,6 +68,7 @@ import {
 import {
   loadPersistedWorldState,
   savePersistedWorldState,
+  wordLevelForDifficulty,
   WordQuestSimulation,
   type NearbyInteractable,
 } from "@/lib/wordquest3d/physics";
@@ -73,6 +77,7 @@ import {
   type ChestSpec,
   type GateSpec,
   type NpcSpec,
+  type WordRuneSpec,
 } from "@/lib/wordquest3d/worldData";
 import { SinglePlayerMission } from "./SinglePlayerMission";
 
@@ -84,6 +89,14 @@ type ActiveOverlay =
       sourceChestId?: string;
       sourceGateId?: string;
       isBossBattle?: boolean;
+    }
+  | {
+      kind: "word_rune";
+      rune: WordRuneSpec;
+      options: Array<{ text: string; isCorrect: boolean }>;
+      selectedIdx: number | null;
+      status: "choosing" | "correct" | "wrong";
+      lastReward?: { score: number; xp: number; coins: number; combo: number };
     }
   | {
       kind: "victory_reward";
@@ -101,6 +114,11 @@ interface HudSnapshot {
   coins: number;
   crystals: number;
   keys: number;
+  wordScore: number;
+  wordCombo: number;
+  solvedWordsCount: number;
+  totalWordsCount: number;
+  wordLevel: 1 | 2 | 3;
   animState: string;
   bossNameKey: string | null;
   bossHp: number;
@@ -119,6 +137,8 @@ interface WordQuest3DAdventureProps {
   soundEnabled: boolean;
   onToggleSound: () => void;
   onSelectIslandId: (islandId: IslandId) => void;
+  heroId?: FoxHeroId | undefined;
+  onSelectHeroId?: ((heroId: FoxHeroId) => void) | undefined;
   onCompleteMission: (
     payload: SubmitMissionClientPayload,
   ) => Promise<{ stars: number; totalXp?: number; coinsEarned?: number } | void>;
@@ -160,11 +180,65 @@ function localeForLang(lang: Lang): string {
   return "ka-GE";
 }
 
-function LexiCinemaMedallion() {
+function getWordRunePromptData(
+  rune: WordRuneSpec,
+  learningLang: Lang,
+  explanationLang: Lang,
+): {
+  promptWord: string;
+  phonetic?: string | undefined;
+  answerLang: Lang;
+  options: Array<{ text: string; isCorrect: boolean }>;
+} {
+  const promptWord =
+    learningLang === "he"
+      ? rune.hePointed || rune.he
+      : learningLang === "en"
+        ? rune.en
+        : rune.ka;
+  const phonetic =
+    learningLang === "en"
+      ? rune.phoneticKa
+      : learningLang === "ka"
+        ? rune.phoneticEn
+        : undefined;
+
+  const answerLang: Lang =
+    explanationLang === learningLang
+      ? learningLang === "en"
+        ? "ka"
+        : "en"
+      : explanationLang;
+
+  const correctText =
+    answerLang === "he"
+      ? rune.hePointed || rune.he
+      : answerLang === "en"
+        ? rune.en
+        : rune.ka;
+  const distractors =
+    answerLang === "he"
+      ? rune.distractorsHe
+      : answerLang === "en"
+        ? rune.distractorsEn
+        : rune.distractorsKa;
+
+  const raw = [
+    { text: correctText, isCorrect: true },
+    ...distractors.slice(0, 3).map((text) => ({ text, isCorrect: false })),
+  ];
+  for (let i = raw.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [raw[i], raw[j]] = [raw[j]!, raw[i]!];
+  }
+  return { promptWord, phonetic, answerLang, options: raw };
+}
+
+function LexiCinemaMedallion({ portraitUrl, alt }: { portraitUrl: string; alt: string }) {
   return (
     <img
-      src={CINEMA_CHARACTERS.lexiExplorer}
-      alt="Lexi"
+      src={portraitUrl}
+      alt={alt}
       referrerPolicy="no-referrer"
       className="h-full w-full object-cover object-top"
     />
@@ -181,6 +255,8 @@ export function WordQuest3DAdventure({
   soundEnabled,
   onToggleSound,
   onSelectIslandId,
+  heroId: controlledHeroId,
+  onSelectHeroId,
   onCompleteMission,
   onOpenMissionHub,
 }: WordQuest3DAdventureProps) {
@@ -188,6 +264,12 @@ export function WordQuest3DAdventure({
   const { lang: uiLang } = useUiLang();
   const islandDef = getIsland(islandId);
   const cinemaCfg = getCinemaIslandConfig(islandId);
+
+  const [internalHeroId, setInternalHeroId] = useState<FoxHeroId>(loadSelectedFoxHero);
+  const activeHeroId = controlledHeroId ?? internalHeroId;
+  const activeHeroMeta = getFoxHeroMeta(activeHeroId);
+  const activeHeroRef = useRef<FoxHeroId>(activeHeroId);
+  activeHeroRef.current = activeHeroId;
 
   const mountRef = useRef<HTMLDivElement>(null);
   const simRef = useRef<WordQuestSimulation | null>(null);
@@ -199,12 +281,15 @@ export function WordQuest3DAdventure({
   const [webglFailed, setWebglFailed] = useState(false);
   const [sceneReady, setSceneReady] = useState(false);
   const [islandDrawerOpen, setIslandDrawerOpen] = useState(false);
+  const [heroDrawerOpen, setHeroDrawerOpen] = useState(false);
+  const [wordPouchOpen, setWordPouchOpen] = useState(false);
   const [overlay, setOverlay] = useState<ActiveOverlay>(null);
   const [worldBanner, setWorldBanner] = useState<string | null>(null);
   const [cutsceneVisible, setCutsceneVisible] = useState(true);
   const cutsceneTimerRef = useRef(3.6);
+  const autoTriggeredRuneCooldownRef = useRef<Record<string, number>>({});
   const pausedRef = useRef(false);
-  pausedRef.current = overlay !== null || islandDrawerOpen;
+  pausedRef.current = overlay !== null || islandDrawerOpen || heroDrawerOpen || wordPouchOpen;
 
   const [hud, setHud] = useState<HudSnapshot>(() => ({
     hearts: 3,
@@ -212,6 +297,11 @@ export function WordQuest3DAdventure({
     coins: 0,
     crystals: 0,
     keys: 0,
+    wordScore: 0,
+    wordCombo: 0,
+    solvedWordsCount: 0,
+    totalWordsCount: 0,
+    wordLevel: 1,
     animState: "idle",
     bossNameKey: null,
     bossHp: 0,
@@ -264,6 +354,26 @@ export function WordQuest3DAdventure({
     if (!simRef.current) return;
     savePersistedWorldState(islandId, simRef.current.toPersistedState());
   }, [islandId]);
+
+  const openWordRuneEncounter = useCallback(
+    (rune: WordRuneSpec) => {
+      const promptData = getWordRunePromptData(rune, learningLang, explanationLang);
+      setOverlay({
+        kind: "word_rune",
+        rune,
+        options: promptData.options,
+        selectedIdx: null,
+        status: "choosing",
+      });
+      if (soundRef.current) {
+        void sayWord(promptData.promptWord, localeForLang(learningLang));
+      }
+    },
+    [explanationLang, learningLang],
+  );
+
+  const openWordRuneRef = useRef(openWordRuneEncounter);
+  openWordRuneRef.current = openWordRuneEncounter;
 
   const triggerInteract = useCallback(() => {
     const sim = simRef.current;
@@ -352,8 +462,19 @@ export function WordQuest3DAdventure({
       } else {
         showBanner(`${t("გასახსნელად საჭიროა")} ${targetDef.starsRequired} ⭐ (${t(targetDef.nameKey)})`);
       }
+      return;
     }
-  }, [cinemaCfg.npcPortraitUrls, onSelectIslandId, persistCurrentWorld, showBanner, t, totalStars]);
+
+    if (nearby.kind === "word_rune") {
+      if (!nearby.unlocked) {
+        showBanner(
+          `${t("დონე")} ${nearby.level} ${t("ჩაკეტილია — ჯერ დაასრულე დონე")} ${nearby.level - 1} ${t("სიტყვები!")}`,
+        );
+        return;
+      }
+      openWordRuneEncounter(nearby.rune);
+    }
+  }, [cinemaCfg.npcPortraitUrls, onSelectIslandId, openWordRuneEncounter, persistCurrentWorld, showBanner, t, totalStars]);
 
   // Keyboard Listeners (Desktop: WASD + Arrows + Space + E + F + Q/R + Shift)
   useEffect(() => {
@@ -404,6 +525,7 @@ export function WordQuest3DAdventure({
     setSceneReady(false);
     setOverlay(null);
     setIslandDrawerOpen(false);
+    setWordPouchOpen(false);
     keysRef.current = {};
 
     const isReduced = detectReducedMotion();
@@ -420,6 +542,11 @@ export function WordQuest3DAdventure({
       coins: sim.coinsCollected,
       crystals: sim.crystalsCollected,
       keys: sim.keysOwned,
+      wordScore: sim.wordScore,
+      wordCombo: sim.wordCombo,
+      solvedWordsCount: sim.solvedWordRuneSet.size,
+      totalWordsCount: sim.blueprint.wordRunes.length,
+      wordLevel: sim.getCurrentWordLevel(),
       animState: sim.player.animState,
       bossNameKey: sim.boss ? sim.boss.spec.nameKey : null,
       bossHp: sim.boss ? sim.boss.hp : 0,
@@ -455,7 +582,7 @@ export function WordQuest3DAdventure({
       renderer.setPixelRatio(quality.dpr);
       renderer.outputColorSpace = THREE.SRGBColorSpace;
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      renderer.toneMappingExposure = 1.1;
+      renderer.toneMappingExposure = 1.02;
       renderer.shadowMap.enabled = quality.shadowsEnabled;
       renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
@@ -469,10 +596,12 @@ export function WordQuest3DAdventure({
       container.innerHTML = "";
       container.appendChild(renderer.domElement);
 
+      const bp = sim.blueprint;
+      const cfg = getCinemaIslandConfig(islandId);
       const reg = createCinemaDisposableRegistry();
       const scene = new THREE.Scene();
-      scene.background = new THREE.Color(cfg.skyHorizon);
-      scene.fog = new THREE.Fog(cfg.skyHorizon, 70, 220);
+      scene.background = new THREE.Color(cfg.skyTop);
+      scene.fog = null;
 
       const camera = new THREE.PerspectiveCamera(46, width / height, 0.2, 260);
 
@@ -480,60 +609,18 @@ export function WordQuest3DAdventure({
       const roomEnv = new RoomEnvironment();
       const envRT = pmrem.fromScene(roomEnv, 0.04);
       scene.environment = envRT.texture;
-      scene.environmentIntensity = 0.68;
+      scene.environmentIntensity = 0.16;
       roomEnv.dispose();
       pmrem.dispose();
 
-      // Cinema Post-Processing Pipeline (Bloom, DOF, Vignette, FXAA for GPUs)
-      let composer: EffectComposer | null = null;
-      let bloomPass: UnrealBloomPass | null = null;
-      let bokehPass: BokehPass | null = null;
-      let fxaaPass: ShaderPass | null = null;
-      if (!isSoftwareGl) {
-        try {
-          composer = new EffectComposer(renderer);
-          const renderPass = new RenderPass(scene, camera);
-          composer.addPass(renderPass);
-
-          bloomPass = new UnrealBloomPass(
-            new THREE.Vector2(width, height),
-            0.62,
-            0.42,
-            0.82,
-          );
-          composer.addPass(bloomPass);
-
-          bokehPass = new BokehPass(scene, camera, {
-            focus: 10.0,
-            aperture: 0.00015,
-            maxblur: 0.012,
-          });
-          composer.addPass(bokehPass);
-
-          const vignettePass = new ShaderPass(VignetteShader);
-          vignettePass.uniforms["offset"].value = 1.15;
-          vignettePass.uniforms["darkness"].value = 0.35;
-          composer.addPass(vignettePass);
-
-          fxaaPass = new ShaderPass(FXAAShader);
-          fxaaPass.material.uniforms["resolution"].value.set(
-            1 / (width * quality.dpr),
-            1 / (height * quality.dpr),
-          );
-          composer.addPass(fxaaPass);
-        } catch {
-          composer = null;
-        }
-      }
-
-      // Build Cinema 3D World Stage + Animated Lexi Fox + Guardian NPCs + Bosses + VFX
-      const bp = sim.blueprint;
+      // Build Cinema 3D World Stage + Selectable 3D Fox Hero + Guardian NPCs + Bosses + VFX
       const worldHandles = buildCinemaWorld(
         scene,
         bp,
         reg,
         quality,
         renderer.capabilities.getMaxAnisotropy(),
+        activeHeroRef.current,
       );
       worldRefsRef.current = worldHandles;
 
@@ -601,18 +688,6 @@ export function WordQuest3DAdventure({
               camera.aspect = nw / nh;
               camera.updateProjectionMatrix();
               renderer.setSize(nw, nh, false);
-              if (composer) {
-                composer.setSize(nw, nh);
-                if (bloomPass) {
-                  bloomPass.resolution.set(nw, nh);
-                }
-                if (fxaaPass) {
-                  fxaaPass.material.uniforms["resolution"].value.set(
-                    1 / (nw * quality.dpr),
-                    1 / (nh * quality.dpr),
-                  );
-                }
-              }
             })
           : null;
       resizeObserver?.observe(container);
@@ -707,12 +782,19 @@ export function WordQuest3DAdventure({
           }
         }
 
-        // Update Cinema 3D Backdrop Parallax & Living Shaders
+        // Keep Cinema 3D Sky Dome centered around player & animate Parallax + Living Cloud Sea
+        worldHandles.backdropMesh.position.set(sim.player.x, 4, sim.player.z);
         worldHandles.backdropUniforms.uTime.value = sim.elapsed;
         worldHandles.backdropUniforms.uParallax.value.set(
           THREE.MathUtils.clamp(sim.player.x * 0.045 + Math.sin(camYawRef.current) * 0.35, -1, 1),
           THREE.MathUtils.clamp((sim.player.y - 1) * 0.04 + camPitchRef.current * 0.25, -1, 1),
         );
+        if (!isReduced) {
+          for (const cm of worldHandles.cloudDriftMeshes) {
+            cm.obj.position.x = cm.baseX + Math.sin(sim.elapsed * cm.speed + cm.phase) * 2.2;
+            cm.obj.position.z = cm.baseZ + Math.cos(sim.elapsed * cm.speed * 0.8 + cm.phase) * 1.8;
+          }
+        }
 
         // Sync Hero Lexi Articulated Cinema 3D Fox & Footstep Puffs
         const groundY = groundHeightAt(
@@ -842,6 +924,44 @@ export function WordQuest3DAdventure({
           }
         }
 
+        // Sync 3D On-Path Word Runes (spin, hover bob, billboard badge, level unlock & gold upgrade)
+        for (const rune of bp.wordRunes ?? []) {
+          const wa = worldHandles.wordRuneActors.get(rune.id);
+          if (!wa) continue;
+          const isSolved = sim.solvedWordRuneSet.has(rune.id);
+          const isLocked = !sim.isWordRuneUnlocked(rune.id);
+          if (isSolved !== wa.badgeSolved || isLocked !== wa.badgeLocked) {
+            wa.badgeSolved = isSolved;
+            wa.badgeLocked = isLocked;
+            const activeColor = isSolved
+              ? "#fbbf24"
+              : isLocked
+                ? "#64748b"
+                : rune.difficulty === "hard"
+                  ? "#a855f7"
+                  : rune.difficulty === "medium"
+                    ? "#f59e0b"
+                    : "#10b981";
+            wa.runeMat.color.set(activeColor);
+            wa.runeMat.emissive.set(isSolved ? "#f59e0b" : isLocked ? "#334155" : activeColor);
+            wa.runeMat.emissiveIntensity = isSolved ? 0.36 : isLocked ? 0.12 : 0.32;
+            const haloMat = wa.haloMesh.material as THREE.MeshBasicMaterial;
+            haloMat.color.set(activeColor);
+            haloMat.opacity = isLocked ? 0.2 : 0.45;
+            wa.auraSprite.material.color.set(activeColor);
+            wa.auraSprite.material.opacity = isSolved ? 0.1 : isLocked ? 0.02 : 0.08;
+            const mat = wa.badgeMesh.material as THREE.MeshBasicMaterial;
+            mat.map = createWordRuneBadgeTexture(reg, rune, isSolved, isLocked);
+            mat.needsUpdate = true;
+          }
+          wa.badgeMesh.quaternion.copy(camera.quaternion);
+          if (!isReduced) {
+            wa.runeStone.rotation.y = sim.elapsed * (isSolved ? 0.7 : isLocked ? 0.35 : 1.15) + rune.x;
+            wa.runeStone.position.y = 1.18 + Math.sin(sim.elapsed * 2.4 + rune.x) * 0.08;
+            wa.haloMesh.rotation.z = sim.elapsed * (isLocked ? 0.25 : 0.7);
+          }
+        }
+
         // Sync 3D Elemental Creatures
         for (const en of sim.enemies) {
           const ea = worldHandles.enemyActors.get(en.id);
@@ -955,21 +1075,39 @@ export function WordQuest3DAdventure({
         camera.position.copy(camPos);
         camera.lookAt(camTarget);
 
-        if (bokehPass) {
-          bokehPass.uniforms["focus"].value = camera.position.distanceTo(camTarget);
-        }
-
-        // Sync HUD at ~10Hz
+        // Sync HUD at ~10Hz + Auto-trigger On-Path Unlocked Unsolved Word Runes when Lexi steps close
         hudSyncAccum += dt;
         if (hudSyncAccum >= 0.1) {
           hudSyncAccum = 0;
           const nearby = sim.getNearbyInteractable();
+          if (
+            !pausedRef.current &&
+            cutsceneTimerRef.current <= 0 &&
+            nearby?.kind === "word_rune" &&
+            !nearby.solved &&
+            nearby.distance <= 1.85 &&
+            Date.now() > (autoTriggeredRuneCooldownRef.current[nearby.id] ?? 0)
+          ) {
+            autoTriggeredRuneCooldownRef.current[nearby.id] = Date.now() + 7000;
+            if (nearby.unlocked) {
+              openWordRuneRef.current(nearby.rune);
+            } else {
+              showBanner(
+                `${t("დონე")} ${nearby.level} ${t("ჩაკეტილია — ჯერ დაასრულე დონე")} ${nearby.level - 1} ${t("სიტყვები!")}`,
+              );
+            }
+          }
           setHud({
             hearts: sim.player.hearts,
             maxHearts: sim.player.maxHearts,
             coins: sim.coinsCollected,
             crystals: sim.crystalsCollected,
             keys: sim.keysOwned,
+            wordScore: sim.wordScore,
+            wordCombo: sim.wordCombo,
+            solvedWordsCount: sim.solvedWordRuneSet.size,
+            totalWordsCount: sim.blueprint.wordRunes.length,
+            wordLevel: sim.getCurrentWordLevel(),
             animState: sim.player.animState,
             bossNameKey: sim.boss ? sim.boss.spec.nameKey : null,
             bossHp: sim.boss ? sim.boss.hp : 0,
@@ -981,11 +1119,7 @@ export function WordQuest3DAdventure({
       };
 
       stepAndSyncScene(0.016);
-      if (composer && !isSoftwareGl) {
-        composer.render();
-      } else {
-        renderer.render(scene, camera);
-      }
+      renderer.render(scene, camera);
       setSceneReady(true);
 
       const loop = () => {
@@ -993,11 +1127,7 @@ export function WordQuest3DAdventure({
         const dt = Math.min(0.05, Math.max(0.001, clock.getDelta()));
         if (document.visibilityState !== "hidden") {
           stepAndSyncScene(dt);
-          if (composer && !isSoftwareGl) {
-            composer.render();
-          } else {
-            renderer.render(scene, camera);
-          }
+          renderer.render(scene, camera);
         }
         if (isSoftwareGl) {
           afterDraw(loop);
@@ -1026,17 +1156,32 @@ export function WordQuest3DAdventure({
         worldHandles.disposeExtraTextures();
         reg.disposeAll();
         envRT.dispose();
-        composer?.dispose();
         renderer.dispose();
       };
-    } catch {
+    } catch (err) {
+      console.error("[WordQuest3D] WebGL initialization failed:", err);
       setWebglFailed(true);
       return;
     }
   }, [islandId, qualityTier]);
 
+  useEffect(() => {
+    worldRefsRef.current?.swapHeroFox(activeHeroId);
+  }, [activeHeroId]);
+
+  const handleSelectHero = (nextId: FoxHeroId) => {
+    saveSelectedFoxHero(nextId);
+    setInternalHeroId(nextId);
+    onSelectHeroId?.(nextId);
+    worldRefsRef.current?.swapHeroFox(nextId);
+    playWordQuestTone("flip", soundRef.current);
+    setHeroDrawerOpen(false);
+    const meta = getFoxHeroMeta(nextId);
+    showBanner(`${t("მელა არჩეულია:")} ${t(meta.nameKey)}`);
+  };
+
   const updateJoystickFromPointer = (clientX: number, clientY: number) => {
-    const maxRadius = 42;
+    const maxRadius = typeof window !== "undefined" && window.innerWidth < 640 ? 34 : 42;
     const dx = clientX - joyOriginRef.current.x;
     const dy = clientY - joyOriginRef.current.y;
     const dist = Math.hypot(dx, dy);
@@ -1157,6 +1302,61 @@ export function WordQuest3DAdventure({
     sim.player.vy = 0;
   };
 
+  const handleAnswerWordRune = (idx: number) => {
+    if (overlay?.kind !== "word_rune" || overlay.status === "correct") return;
+    const sim = simRef.current;
+    if (!sim) return;
+    const choice = overlay.options[idx];
+    if (!choice) return;
+
+    const result = sim.solveWordRune(overlay.rune.id, choice.isCorrect);
+    if (result.success) {
+      playWordQuestTone("win", soundRef.current);
+      worldRefsRef.current?.burstSystem.spawnBurst(
+        overlay.rune.x,
+        sim.player.y + 1.5,
+        overlay.rune.z,
+        26,
+      );
+      persistCurrentWorld();
+      setHud((prev) => ({
+        ...prev,
+        coins: sim.coinsCollected,
+        wordScore: sim.wordScore,
+        wordCombo: sim.wordCombo,
+        solvedWordsCount: sim.solvedWordRuneSet.size,
+        wordLevel: sim.getCurrentWordLevel(),
+      }));
+      if (result.unlockedNextLevel) {
+        showBanner(`${t("გილოცავ! გაიხსნა სიტყვების დონე")} ${result.unlockedNextLevel}!`);
+      }
+      setOverlay({
+        ...overlay,
+        selectedIdx: idx,
+        status: "correct",
+        lastReward: {
+          score: result.scoreEarned,
+          xp: result.xpEarned,
+          coins: result.coinsEarned,
+          combo: result.combo,
+        },
+      });
+      window.setTimeout(() => {
+        setOverlay((curr) =>
+          curr?.kind === "word_rune" && curr.rune.id === overlay.rune.id ? null : curr,
+        );
+      }, 1150);
+    } else {
+      playWordQuestTone("miss", soundRef.current);
+      setHud((prev) => ({ ...prev, wordCombo: 0 }));
+      setOverlay({
+        ...overlay,
+        selectedIdx: idx,
+        status: "wrong",
+      });
+    }
+  };
+
   const nearbyActionText = (item: NearbyInteractable | null): string | null => {
     if (!item) return null;
     switch (item.kind) {
@@ -1172,6 +1372,13 @@ export function WordQuest3DAdventure({
         const nextIsl = getIsland(item.targetIslandId);
         return `${t("პორტალი →")} ${t(nextIsl.nameKey)}`;
       }
+      case "word_rune":
+        if (!item.unlocked) {
+          return `🔒 ${t("დონე")} ${item.level} · ${t("დაასრულე წინა დონე")}`;
+        }
+        return item.solved
+          ? `${t("გამეორება")} (${t("დონე")} ${item.level}): ${t(item.labelKey)}`
+          : `${t("სიტყვის ამოცნობა")} (${t("დონე")} ${item.level}): ${t(item.labelKey)}`;
     }
   };
 
@@ -1237,7 +1444,7 @@ export function WordQuest3DAdventure({
 
       {/* CINEMA 3D INTRO SWOOP LETTERBOX SUBTITLE (Non-blocking — lets controls stay clickable) */}
       {cutsceneVisible && sceneReady && !webglFailed ? (
-        <div className="pointer-events-none absolute inset-x-4 bottom-32 z-20 mx-auto flex max-w-2xl items-center justify-between gap-3 rounded-2xl border border-amber-400/50 bg-slate-950/88 px-4 py-2.5 text-slate-100 shadow-2xl">
+        <div className="pointer-events-none absolute inset-x-4 bottom-36 z-20 mx-auto flex max-w-2xl items-center justify-between gap-3 rounded-2xl border border-amber-400/50 bg-slate-950/88 px-4 py-2.5 text-slate-100 shadow-2xl md:bottom-20">
           <div className="flex items-center gap-2.5 text-xs sm:text-sm">
             <Clapperboard className="h-4 w-4 shrink-0 text-amber-400" />
             <span className="font-semibold text-amber-100">{cutsceneText}</span>
@@ -1257,11 +1464,27 @@ export function WordQuest3DAdventure({
 
       {/* TOP FANTASY GAMEPLAY HUD — Ultra-compact single-tier symmetrical luxury layout */}
       <div className="pointer-events-none absolute inset-x-2 top-2 z-20 flex items-center justify-between gap-1 sm:inset-x-3 sm:top-2.5">
-        {/* Left Wing: Hero Avatar + Hearts + Level (Compact Capsule) */}
-        <div className="pointer-events-auto flex h-7 items-center gap-1.5 rounded-full border border-amber-400/40 bg-slate-950/85 px-1.5 shadow-md backdrop-blur-md">
-          <div className="h-5 w-5 shrink-0 overflow-hidden rounded-full border border-amber-400/80 shadow-inner">
-            <LexiCinemaMedallion />
-          </div>
+        {/* Left Wing: Selectable Fox Hero Button + Hearts + Level (Compact Capsule) */}
+        <div className="pointer-events-auto flex h-7 items-center gap-1.5 rounded-full border border-amber-400/40 bg-slate-950/90 px-1.5 shadow-md">
+          <button
+            type="button"
+            data-testid="wq3d-hero-switcher-btn"
+            onClick={() => {
+              setHeroDrawerOpen((v) => !v);
+              setIslandDrawerOpen(false);
+              setWordPouchOpen(false);
+            }}
+            title={t("მელას არჩევა")}
+            aria-label={t("მელას არჩევა")}
+            className="press flex items-center gap-1 rounded-full pr-1 hover:opacity-90"
+          >
+            <div className="h-5 w-5 shrink-0 overflow-hidden rounded-full border border-amber-400/80 shadow-inner">
+              <LexiCinemaMedallion portraitUrl={activeHeroMeta.portraitUrl} alt={t(activeHeroMeta.nameKey)} />
+            </div>
+            <span className="hidden xs:inline max-w-[74px] truncate text-[9px] font-bold text-amber-200">
+              {t("მელები")}
+            </span>
+          </button>
           <div
             aria-label={t("მოთამაშის სიცოცხლე")}
             className="flex items-center gap-0.5"
@@ -1287,8 +1510,12 @@ export function WordQuest3DAdventure({
         <button
           type="button"
           data-testid="wq3d-island-switcher-btn"
-          onClick={() => setIslandDrawerOpen((v) => !v)}
-          className="press pointer-events-auto flex h-7 items-center gap-1 rounded-full border border-amber-400/40 bg-slate-950/85 px-2 text-[10px] sm:text-[11px] font-bold text-slate-100 shadow-md backdrop-blur-md hover:border-amber-300"
+          onClick={() => {
+            setIslandDrawerOpen((v) => !v);
+            setHeroDrawerOpen(false);
+            setWordPouchOpen(false);
+          }}
+          className="press pointer-events-auto flex h-7 items-center gap-1 rounded-full border border-amber-400/40 bg-slate-950/90 px-2 text-[10px] sm:text-[11px] font-bold text-slate-100 shadow-md hover:border-amber-300"
         >
           <span className="text-xs">{islandDef.emblem}</span>
           <span className="max-w-[80px] truncate sm:max-w-[160px]">{t(islandDef.nameKey)}</span>
@@ -1298,7 +1525,7 @@ export function WordQuest3DAdventure({
         {/* Right Wing: Treasures + Quality + Sound + Quick Tools */}
         <div className="pointer-events-auto flex items-center gap-1">
           {/* Treasure Counters Capsule */}
-          <div className="flex h-7 items-center gap-1.5 rounded-full border border-amber-400/35 bg-slate-950/85 px-2 text-[10px] font-bold text-slate-100 shadow-md backdrop-blur-md tabular-nums">
+          <div className="flex h-7 items-center gap-1.5 rounded-full border border-amber-400/35 bg-slate-950/90 px-2 text-[10px] font-bold text-slate-100 shadow-md tabular-nums">
             <span className="inline-flex items-center gap-0.5 text-amber-300">
               <Coins className="h-2.5 w-2.5 text-amber-400" />
               {hud.coins}
@@ -1322,7 +1549,7 @@ export function WordQuest3DAdventure({
             onClick={cycleQualityTier}
             title={t("3D გრაფიკის ხარისხი")}
             aria-label={`${t("3D გრაფიკის ხარისხი")}: ${qualityLabel}`}
-            className="press flex h-7 items-center gap-1 rounded-full border border-amber-400/30 bg-slate-950/85 px-2 text-[9px] font-bold text-amber-200 shadow-md backdrop-blur-md hover:border-amber-400/60"
+            className="press flex h-7 items-center gap-1 rounded-full border border-amber-400/30 bg-slate-950/90 px-2 text-[9px] font-bold text-amber-200 shadow-md hover:border-amber-400/60"
           >
             <SlidersHorizontal className="h-2.5 w-2.5 text-amber-400" />
             <span>{qualityLabel}</span>
@@ -1333,7 +1560,7 @@ export function WordQuest3DAdventure({
             type="button"
             onClick={onToggleSound}
             aria-label={t("ხმოვანი ეფექტები")}
-            className="grid h-7 w-7 place-items-center rounded-full border border-white/15 bg-slate-950/85 text-slate-200 shadow-md backdrop-blur-md hover:border-amber-400/50"
+            className="grid h-7 w-7 place-items-center rounded-full border border-white/15 bg-slate-950/90 text-slate-200 shadow-md hover:border-amber-400/50"
           >
             {soundEnabled ? (
               <Volume2 className="h-3 w-3 text-emerald-400" />
@@ -1348,7 +1575,7 @@ export function WordQuest3DAdventure({
             onClick={replayCinemaIntro}
             title={t("კინო შესავალი")}
             aria-label={t("კინო შესავალი")}
-            className="hidden sm:grid h-7 w-7 place-items-center rounded-full border border-white/15 bg-slate-950/85 text-amber-300 shadow-md backdrop-blur-md hover:border-amber-400/50"
+            className="hidden sm:grid h-7 w-7 place-items-center rounded-full border border-white/15 bg-slate-950/90 text-amber-300 shadow-md hover:border-amber-400/50"
           >
             <Clapperboard className="h-3 w-3" />
           </button>
@@ -1359,11 +1586,42 @@ export function WordQuest3DAdventure({
             onClick={resetCameraAndPlayer}
             title={t("კამერის და პოზიციის განულება")}
             aria-label={t("კამერის და პოზიციის განულება")}
-            className="hidden sm:grid h-7 w-7 place-items-center rounded-full border border-white/15 bg-slate-950/85 text-slate-200 shadow-md backdrop-blur-md hover:border-amber-400/50"
+            className="hidden sm:grid h-7 w-7 place-items-center rounded-full border border-white/15 bg-slate-950/90 text-slate-200 shadow-md hover:border-amber-400/50"
           >
             <RotateCcw className="h-3 w-3" />
           </button>
         </div>
+      </div>
+
+      {/* ON-PATH WORD QUEST PROGRESS HUD STRIP (Top-Left below hero pill) */}
+      <div className="pointer-events-none absolute left-2 top-11 z-20 flex flex-wrap items-center gap-1.5 sm:left-3">
+        <button
+          type="button"
+          data-testid="wq3d-word-pouch-btn"
+          onClick={() => {
+            setWordPouchOpen((v) => !v);
+            setHeroDrawerOpen(false);
+            setIslandDrawerOpen(false);
+          }}
+          className="press pointer-events-auto flex h-7 items-center gap-1.5 rounded-full border border-emerald-400/45 bg-slate-950/90 px-2.5 text-[10px] font-bold text-slate-100 shadow-md hover:border-emerald-300 tabular-nums"
+        >
+          <BookOpen className="h-3 w-3 text-emerald-400" />
+          <span className="rounded bg-emerald-500/20 px-1.5 py-0.5 text-[9px] font-extrabold text-emerald-300">
+            {t("დონე")} {hud.wordLevel}/3
+          </span>
+          <span>
+            {t("გზის სიტყვები:")} {hud.solvedWordsCount}/{hud.totalWordsCount}
+          </span>
+          <span className="inline-flex items-center gap-0.5 text-amber-300">
+            <Trophy className="h-2.5 w-2.5 text-amber-400" />
+            {hud.wordScore}
+          </span>
+          {hud.wordCombo >= 2 ? (
+            <span className="inline-flex items-center gap-0.5 rounded-full bg-orange-500/25 px-1.5 py-0.5 text-[9px] text-orange-300">
+              <Flame className="h-2.5 w-2.5 text-orange-400" />x{hud.wordCombo}
+            </span>
+          ) : null}
+        </button>
       </div>
 
       {/* Ornate Fantasy Boss Crest & Segmented Health Bar */}
@@ -1410,19 +1668,19 @@ export function WordQuest3DAdventure({
         </div>
       ) : null}
 
-      {/* Contextual Interact Prompt + Compact Desktop Hint */}
-      <div className="pointer-events-none absolute bottom-4 left-1/2 z-20 flex -translate-x-1/2 flex-col items-center gap-2">
+      {/* Contextual Interact Prompt (elevated cleanly above mobile joystick/action pads) + Desktop Hint */}
+      <div className="pointer-events-none absolute inset-x-3 bottom-32 z-20 flex flex-col items-center gap-2 md:inset-x-auto md:bottom-4 md:left-1/2 md:-translate-x-1/2">
         {nearbyPrompt ? (
           <button
             type="button"
             data-testid="wq3d-nearby-prompt"
             onClick={triggerInteract}
-            className="pointer-events-auto press flex min-h-11 items-center gap-2 rounded-2xl border-2 border-amber-400 bg-slate-950/95 px-4 py-2 text-xs font-bold text-amber-200 shadow-xl sm:text-sm"
+            className="pointer-events-auto press flex min-h-10 max-w-[calc(100vw-2rem)] items-center gap-2 rounded-2xl border-2 border-amber-400 bg-slate-950/95 px-3.5 py-1.5 text-xs font-bold text-amber-200 shadow-xl sm:min-h-11 sm:px-4 sm:py-2 sm:text-sm"
           >
-            <span className="grid h-6 w-6 place-items-center rounded-lg bg-amber-400 text-xs font-black text-slate-950">
+            <span className="grid h-6 w-6 shrink-0 place-items-center rounded-lg bg-amber-400 text-xs font-black text-slate-950">
               E
             </span>
-            <span>{nearbyPrompt}</span>
+            <span className="truncate">{nearbyPrompt}</span>
           </button>
         ) : null}
 
@@ -1440,14 +1698,14 @@ export function WordQuest3DAdventure({
         onPointerCancel={handleJoystickPointerEnd}
         aria-label={t("მოძრაობის ჯოისტიკი")}
         style={{ touchAction: "none" }}
-        className="absolute bottom-5 left-5 z-20 grid h-28 w-28 place-items-center rounded-full border-2 border-white/35 bg-slate-950/45 shadow-xl sm:h-32 sm:w-32"
+        className="absolute bottom-3 left-3 z-20 grid h-24 w-24 place-items-center rounded-full border-2 border-white/35 bg-slate-950/45 shadow-xl sm:bottom-5 sm:left-5 sm:h-28 sm:w-28"
       >
         <div
           style={{
             transform: `translate3d(${joyKnob.x}px, ${joyKnob.y}px, 0)`,
           }}
           className={cn(
-            "h-12 w-12 rounded-full border-2 shadow-lg transition-colors",
+            "h-10 w-10 rounded-full border-2 shadow-lg transition-colors sm:h-12 sm:w-12",
             joyKnob.active
               ? "border-amber-200 bg-white/65"
               : "border-white/70 bg-white/35",
@@ -1458,7 +1716,7 @@ export function WordQuest3DAdventure({
       {/* SLEEK FANTASY MOBILE ACTION PAD: STRIKE, INTERACT & JUMP (Bottom Right) */}
       <div
         data-testid="wq3d-mobile-actions"
-        className="absolute bottom-5 right-5 z-20 flex items-end gap-3"
+        className="absolute bottom-3 right-3 z-20 flex items-end gap-2 sm:bottom-5 sm:right-5 sm:gap-3"
         style={{ touchAction: "none" }}
       >
         <button
@@ -1473,9 +1731,9 @@ export function WordQuest3DAdventure({
           }}
           aria-label={t("დარტყმა")}
           style={{ touchAction: "none" }}
-          className="press grid h-12 w-12 place-items-center rounded-full border-2 border-white/40 bg-slate-950/65 text-slate-100 shadow-lg active:scale-95"
+          className="press grid h-11 w-11 place-items-center rounded-full border-2 border-white/40 bg-slate-950/65 text-slate-100 shadow-lg active:scale-95 sm:h-12 sm:w-12"
         >
-          <Swords className="h-5 w-5" />
+          <Swords className="h-4 w-4 sm:h-5 sm:w-5" />
         </button>
 
         <button
@@ -1488,7 +1746,7 @@ export function WordQuest3DAdventure({
           aria-label={t("ინტერაქცია")}
           style={{ touchAction: "none" }}
           className={cn(
-            "press relative grid h-14 w-14 place-items-center rounded-full border-2 shadow-xl active:scale-95",
+            "press relative grid h-12 w-12 place-items-center rounded-full border-2 shadow-xl active:scale-95 sm:h-14 sm:w-14",
             nearbyPrompt
               ? "border-amber-300 bg-amber-400 text-slate-950"
               : "border-white/45 bg-slate-950/65 text-slate-100",
@@ -1510,18 +1768,78 @@ export function WordQuest3DAdventure({
           }}
           aria-label={t("ახტომა")}
           style={{ touchAction: "none" }}
-          className="press grid h-16 w-16 place-items-center rounded-full border-2 border-white/65 bg-slate-950/75 text-white shadow-xl active:scale-95"
+          className="press grid h-14 w-14 place-items-center rounded-full border-2 border-white/65 bg-slate-950/75 text-white shadow-xl active:scale-95 sm:h-16 sm:w-16"
         >
-          <ArrowUp className="h-7 w-7 stroke-[2.75]" />
+          <ArrowUp className="h-6 w-6 stroke-[2.75] sm:h-7 sm:w-7" />
           <span className="sr-only">{t("ხტომა")}</span>
         </button>
       </div>
 
-      {/* 7-Island Cinema Travel Switcher Drawer */}
+      {/* 5-FOX HERO CHARACTER SELECTOR DRAWER */}
+      {heroDrawerOpen ? (
+        <div
+          data-testid="wq3d-hero-drawer"
+          className="absolute inset-x-3 top-16 z-30 mx-auto max-h-[68dvh] max-w-2xl overflow-y-auto rounded-3xl border border-amber-400/45 bg-slate-950/95 p-4 text-slate-100 shadow-2xl"
+        >
+          <div className="mb-3 flex items-center justify-between">
+            <div>
+              <h3 className="font-display text-base font-bold">{t("აირჩიე 3D მელა გმირი")}</h3>
+              <p className="text-[11px] text-slate-400">{t("თითოეულ მელას უნიკალური 3D აღჭურვილობა და სტილი აქვს")}</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setHeroDrawerOpen(false)}
+              aria-label={t("დახურვა")}
+              className="grid h-8 w-8 place-items-center rounded-xl bg-slate-800 text-slate-300"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+            {FOX_HERO_ROSTER.map((hero) => {
+              const selected = hero.id === activeHeroId;
+              return (
+                <button
+                  key={hero.id}
+                  type="button"
+                  data-testid={`wq3d-hero-option-${hero.id}`}
+                  onClick={() => handleSelectHero(hero.id)}
+                  className={cn(
+                    "press flex items-center gap-3 rounded-2xl border p-2.5 text-start transition-all",
+                    selected
+                      ? "border-amber-400 bg-amber-500/20 shadow-[0_0_16px_rgba(251,191,36,0.28)]"
+                      : "border-white/15 bg-slate-900 hover:border-amber-400/50",
+                  )}
+                >
+                  <div className="h-14 w-14 shrink-0 overflow-hidden rounded-2xl border-2 border-amber-300/60 bg-slate-950">
+                    <img
+                      src={hero.portraitUrl}
+                      alt={t(hero.nameKey)}
+                      referrerPolicy="no-referrer"
+                      className="h-full w-full object-cover object-top"
+                    />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="truncate text-sm font-extrabold text-white">{t(hero.nameKey)}</span>
+                      {selected ? (
+                        <CheckCircle2 className="h-4 w-4 shrink-0 text-amber-400" />
+                      ) : null}
+                    </div>
+                    <p className="mt-0.5 truncate text-[11px] text-slate-300">{t(hero.roleKey)}</p>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      ) : null}
+
+      {/* 10-Island Cinema Travel Switcher Drawer */}
       {islandDrawerOpen ? (
         <div
           data-testid="wq3d-island-drawer"
-          className="absolute inset-x-3 top-16 z-30 mx-auto max-w-2xl rounded-3xl border border-amber-400/40 bg-slate-950/95 p-4 text-slate-100 shadow-2xl"
+          className="absolute inset-x-3 top-16 z-30 mx-auto max-h-[68dvh] max-w-2xl overflow-y-auto rounded-3xl border border-amber-400/40 bg-slate-950/95 p-4 text-slate-100 shadow-2xl"
         >
           <div className="mb-3 flex items-center justify-between">
             <h3 className="font-display text-base font-bold">{t("მცურავი კუნძულების არქიპელაგი")}</h3>
@@ -1621,8 +1939,8 @@ export function WordQuest3DAdventure({
               <div className="mt-4 flex justify-center">
                 <div className="h-24 w-24 overflow-hidden rounded-full border-2 border-amber-300 shadow-[0_0_24px_rgba(251,191,36,0.55)]">
                   <img
-                    src={CINEMA_CHARACTERS.lexiExplorer}
-                    alt="Lexi"
+                    src={activeHeroMeta.portraitUrl}
+                    alt={t(activeHeroMeta.nameKey)}
                     referrerPolicy="no-referrer"
                     className="h-full w-full object-cover object-top"
                   />
@@ -1759,6 +2077,237 @@ export function WordQuest3DAdventure({
             onBack={() => setOverlay(null)}
             onFinish={handleOverlayMissionFinish}
           />
+        </div>
+      ) : null}
+
+      {/* ON-PATH WORD ENCOUNTER MODAL */}
+      {overlay?.kind === "word_rune" ? (() => {
+        const rune = overlay.rune;
+        const promptWord =
+          learningLang === "he"
+            ? rune.hePointed || rune.he
+            : learningLang === "en"
+              ? rune.en
+              : rune.ka;
+        const phonetic =
+          learningLang === "en"
+            ? rune.phoneticKa
+            : learningLang === "ka"
+              ? rune.phoneticEn
+              : undefined;
+        const levelNum = wordLevelForDifficulty(rune.difficulty);
+        const diffMeta =
+          rune.difficulty === "hard"
+            ? { label: `${t("დონე")} ${levelNum} · ${t("რთული სიტყვა")}`, cls: "border-purple-400/50 bg-purple-500/20 text-purple-200" }
+            : rune.difficulty === "medium"
+              ? { label: `${t("დონე")} ${levelNum} · ${t("საშუალო სიტყვა")}`, cls: "border-amber-400/50 bg-amber-500/20 text-amber-200" }
+              : { label: `${t("დონე")} ${levelNum} · ${t("მარტივი სიტყვა")}`, cls: "border-emerald-400/50 bg-emerald-500/20 text-emerald-200" };
+        return (
+          <div
+            data-testid="wq3d-word-rune-modal"
+            className="absolute inset-0 z-40 grid place-items-center bg-slate-950/82 p-4"
+          >
+            <div className="animate-pop w-full max-w-md space-y-4 rounded-3xl border-2 border-amber-400/50 bg-slate-900/95 p-5 text-slate-100 shadow-[0_24px_60px_rgba(0,0,0,0.8)]">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <span className={cn("rounded-full border px-3 py-1 text-[11px] font-extrabold", diffMeta.cls)}>
+                    {diffMeta.label}
+                  </span>
+                  <span className="text-xs font-bold text-amber-300 tabular-nums">
+                    +{rune.rewardXp} XP · +{rune.rewardCoins} 🪙
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    autoTriggeredRuneCooldownRef.current[rune.id] = Date.now() + 7000;
+                    setOverlay(null);
+                  }}
+                  aria-label={t("დახურვა")}
+                  className="grid h-8 w-8 place-items-center rounded-xl bg-slate-800 text-slate-300 hover:text-white"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+
+              <div className="rounded-2xl border border-white/10 bg-slate-950/85 px-4 py-5 text-center">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                  {t(rune.labelKey)} — {t("აირჩიე სწორი მნიშვნელობა")}
+                </p>
+                <div className="mt-2 flex items-center justify-center gap-2.5">
+                  <span
+                    dir={learningLang === "he" ? "rtl" : "ltr"}
+                    className="font-display text-3xl font-black tracking-tight text-white"
+                  >
+                    {promptWord}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => void sayWord(promptWord, localeForLang(learningLang))}
+                    aria-label={t("მოსმენა")}
+                    className="grid h-9 w-9 place-items-center rounded-full border border-sky-400/45 bg-sky-500/20 text-sky-200 hover:bg-sky-500/30"
+                  >
+                    <Volume2 className="h-4 w-4" />
+                  </button>
+                </div>
+                {phonetic ? (
+                  <p className="mt-1 text-xs font-medium text-amber-300/85">[{phonetic}]</p>
+                ) : null}
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5">
+                {overlay.options.map((opt, idx) => {
+                  const chosen = overlay.selectedIdx === idx;
+                  const showCorrect = overlay.status === "correct" && opt.isCorrect;
+                  const showWrong = overlay.status === "wrong" && chosen && !opt.isCorrect;
+                  return (
+                    <button
+                      key={`${opt.text}-${idx}`}
+                      type="button"
+                      disabled={overlay.status === "correct"}
+                      onClick={() => handleAnswerWordRune(idx)}
+                      className={cn(
+                        "press flex min-h-12 items-center justify-center gap-1.5 rounded-2xl border-2 px-3 py-2.5 text-center text-sm font-bold transition-all",
+                        showCorrect
+                          ? "border-emerald-400 bg-emerald-500/25 text-emerald-100 shadow-[0_0_16px_rgba(16,185,129,0.45)]"
+                          : showWrong
+                            ? "border-rose-400 bg-rose-500/25 text-rose-100"
+                            : "border-white/15 bg-slate-800/85 text-slate-100 hover:border-amber-400/60 hover:bg-slate-800",
+                      )}
+                    >
+                      {showCorrect ? <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-300" /> : null}
+                      {showWrong ? <XCircle className="h-4 w-4 shrink-0 text-rose-300" /> : null}
+                      <span>{opt.text}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {overlay.status === "correct" && overlay.lastReward ? (
+                <div className="flex items-center justify-center gap-3 rounded-2xl border border-emerald-400/40 bg-emerald-500/15 py-2 text-xs font-extrabold text-emerald-200 tabular-nums">
+                  <Sparkles className="h-4 w-4 text-amber-300" />
+                  <span>
+                    +{overlay.lastReward.score} {t("ქულა")} · +{overlay.lastReward.xp} XP · +{overlay.lastReward.coins} 🪙
+                    {overlay.lastReward.combo >= 2 ? ` · 🔥 x${overlay.lastReward.combo}` : ""}
+                  </span>
+                </div>
+              ) : overlay.status === "wrong" ? (
+                <p className="text-center text-xs font-bold text-rose-300">
+                  {t("სცადე კიდევ ერთხელ — მოუსმინე სიტყვას და დააგროვე ქულები!")}
+                </p>
+              ) : null}
+            </div>
+          </div>
+        );
+      })() : null}
+
+      {/* ADVENTURE WORD POUCH DRAWER (Grouped by Level 1 -> Level 2 -> Level 3) */}
+      {wordPouchOpen ? (
+        <div
+          data-testid="wq3d-word-pouch-drawer"
+          className="absolute inset-x-3 top-20 z-30 mx-auto max-w-xl rounded-3xl border border-emerald-400/40 bg-slate-950/95 p-4 text-slate-100 shadow-2xl"
+        >
+          <div className="mb-3 flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <BookOpen className="h-5 w-5 text-emerald-400" />
+              <h3 className="font-display text-base font-bold">
+                {t("გზაზე ამოცნობილი სიტყვები")} ({hud.solvedWordsCount}/{hud.totalWordsCount})
+              </h3>
+            </div>
+            <button
+              type="button"
+              onClick={() => setWordPouchOpen(false)}
+              aria-label={t("დახურვა")}
+              className="grid h-8 w-8 place-items-center rounded-xl bg-slate-800 text-slate-300"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+          <div className="max-h-[54dvh] space-y-3 overflow-y-auto pr-1">
+            {(
+              [
+                { diff: "easy" as const, level: 1, title: `${t("დონე")} 1 · ${t("მარტივი სიტყვები")}`, badge: "text-emerald-300 border-emerald-400/35 bg-emerald-500/15" },
+                { diff: "medium" as const, level: 2, title: `${t("დონე")} 2 · ${t("საშუალო სიტყვები")}`, badge: "text-amber-300 border-amber-400/35 bg-amber-500/15" },
+                { diff: "hard" as const, level: 3, title: `${t("დონე")} 3 · ${t("რთული სიტყვები")}`, badge: "text-purple-300 border-purple-400/35 bg-purple-500/15" },
+              ] as const
+            ).map((tier) => {
+              const tierRunes = (simRef.current?.blueprint.wordRunes ?? []).filter(
+                (r) => r.difficulty === tier.diff,
+              );
+              if (tierRunes.length === 0) return null;
+              const tierSolved = tierRunes.filter(
+                (r) => simRef.current?.solvedWordRuneSet.has(r.id),
+              ).length;
+              return (
+                <div key={tier.diff} className="space-y-1.5">
+                  <div className="flex items-center justify-between text-xs font-extrabold">
+                    <span className={cn("rounded-full border px-2.5 py-0.5", tier.badge)}>
+                      {tier.title}
+                    </span>
+                    <span className="tabular-nums text-slate-400">
+                      {tierSolved}/{tierRunes.length}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    {tierRunes.map((rune) => {
+                      const solved = simRef.current?.solvedWordRuneSet.has(rune.id) ?? false;
+                      const unlocked = simRef.current?.isWordRuneUnlocked(rune.id) ?? false;
+                      const targetWord =
+                        learningLang === "he" ? rune.hePointed : learningLang === "en" ? rune.en : rune.ka;
+                      const meaning =
+                        explanationLang === "he" ? rune.hePointed : explanationLang === "en" ? rune.en : rune.ka;
+                      return (
+                        <div
+                          key={rune.id}
+                          className={cn(
+                            "flex items-center justify-between gap-2 rounded-2xl border px-3 py-2.5 text-xs",
+                            solved
+                              ? "border-emerald-400/40 bg-emerald-500/10"
+                              : unlocked
+                                ? "border-amber-400/25 bg-slate-900/90"
+                                : "border-white/10 bg-slate-900/55 opacity-60",
+                          )}
+                        >
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1.5">
+                              <span
+                                className={cn(
+                                  "h-2 w-2 rounded-full",
+                                  rune.difficulty === "hard"
+                                    ? "bg-purple-400"
+                                    : rune.difficulty === "medium"
+                                      ? "bg-amber-400"
+                                      : "bg-emerald-400",
+                                )}
+                              />
+                              <span className="font-bold text-white">
+                                {solved ? targetWord : unlocked ? targetWord : "???"}
+                              </span>
+                            </div>
+                            <p className="mt-0.5 truncate text-[11px] text-slate-300">
+                              {solved ? meaning : unlocked ? t(rune.labelKey) : `${t("გაიხსნება დონეზე")} ${tier.level}`}
+                            </p>
+                          </div>
+                          {solved ? (
+                            <button
+                              type="button"
+                              onClick={() => void sayWord(targetWord, localeForLang(learningLang))}
+                              aria-label={t("მოსმენა")}
+                              className="grid h-8 w-8 shrink-0 place-items-center rounded-xl border border-sky-400/35 bg-sky-500/15 text-sky-200"
+                            >
+                              <Volume2 className="h-3.5 w-3.5" />
+                            </button>
+                          ) : (
+                            <Lock className={cn("h-3.5 w-3.5 shrink-0", unlocked ? "text-amber-400" : "text-slate-500")} />
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
         </div>
       ) : null}
     </section>

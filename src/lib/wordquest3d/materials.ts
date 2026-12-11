@@ -162,17 +162,19 @@ export function makeBiomeGroundTextures(
   const baseFill =
     islandId === "dragons_challenge"
       ? "#44342d"
-      : islandId === "crystal_mountain"
+      : islandId === "crystal_mountain" || islandId === "sky_citadel"
         ? "#64748b"
         : islandId === "ocean_of_listening"
           ? "#e5c88c"
-          : islandId === "legendary_island"
+          : islandId === "legendary_island" || islandId === "celestial_nexus"
             ? "#2d325a"
             : islandId === "sentence_castle"
               ? "#5e35b1"
-              : islandId === "forest_of_words"
-                ? "#338c5a"
-                : "#58b35d";
+              : islandId === "emerald_sanctuary"
+                ? "#1b7a5e"
+                : islandId === "forest_of_words"
+                  ? "#338c5a"
+                  : "#58b35d";
 
   ctx.fillStyle = baseFill;
   ctx.fillRect(0, 0, size, size);

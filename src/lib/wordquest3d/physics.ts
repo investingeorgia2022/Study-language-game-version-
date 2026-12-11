@@ -9,6 +9,7 @@ import {
   type GateSpec,
   type Island3DBlueprint,
   type NpcSpec,
+  type WordRuneSpec,
 } from "./worldData";
 
 export type LexiAnimState =
@@ -90,12 +91,28 @@ export interface BossRuntimeState {
   defeated: boolean;
 }
 
+export function wordLevelForDifficulty(difficulty: "easy" | "medium" | "hard"): 1 | 2 | 3 {
+  if (difficulty === "hard") return 3;
+  if (difficulty === "medium") return 2;
+  return 1;
+}
+
 export type NearbyInteractable =
   | { kind: "npc"; id: string; labelKey: string; npc: NpcSpec; distance: number }
   | { kind: "chest"; id: string; labelKey: string; chest: ChestSpec; distance: number }
   | { kind: "gate"; id: string; labelKey: string; gate: GateSpec; distance: number }
   | { kind: "boss"; id: string; labelKey: string; boss: BossSpec; distance: number }
-  | { kind: "portal"; id: string; labelKey: string; targetIslandId: IslandId; distance: number };
+  | { kind: "portal"; id: string; labelKey: string; targetIslandId: IslandId; distance: number }
+  | {
+      kind: "word_rune";
+      id: string;
+      labelKey: string;
+      rune: WordRuneSpec;
+      distance: number;
+      solved: boolean;
+      unlocked: boolean;
+      level: 1 | 2 | 3;
+    };
 
 export interface PersistedIslandWorldState {
   collectedIds: string[];
@@ -103,6 +120,8 @@ export interface PersistedIslandWorldState {
   unlockedGateIds: string[];
   unlockedBridgeIds: string[];
   defeatedBossIds: string[];
+  solvedWordRuneIds?: string[];
+  wordScore?: number;
   keysOwned: number;
   crystalsCollected: number;
   coinsCollected: number;
@@ -128,6 +147,8 @@ export function createEmptyWorldState(): PersistedIslandWorldState {
     unlockedGateIds: [],
     unlockedBridgeIds: [],
     defeatedBossIds: [],
+    solvedWordRuneIds: [],
+    wordScore: 0,
     keysOwned: 0,
     crystalsCollected: 0,
     coinsCollected: 0,
@@ -148,6 +169,8 @@ export function loadPersistedWorldState(islandId: IslandId): PersistedIslandWorl
       unlockedGateIds: Array.isArray(entry.unlockedGateIds) ? entry.unlockedGateIds : [],
       unlockedBridgeIds: Array.isArray(entry.unlockedBridgeIds) ? entry.unlockedBridgeIds : [],
       defeatedBossIds: Array.isArray(entry.defeatedBossIds) ? entry.defeatedBossIds : [],
+      solvedWordRuneIds: Array.isArray(entry.solvedWordRuneIds) ? entry.solvedWordRuneIds : [],
+      wordScore: typeof entry.wordScore === "number" ? entry.wordScore : 0,
       keysOwned: typeof entry.keysOwned === "number" ? entry.keysOwned : 0,
       crystalsCollected: typeof entry.crystalsCollected === "number" ? entry.crystalsCollected : 0,
       coinsCollected: typeof entry.coinsCollected === "number" ? entry.coinsCollected : 0,
@@ -179,9 +202,12 @@ export class WordQuestSimulation {
   unlockedGateSet: Set<string>;
   unlockedBridgeSet: Set<string>;
   defeatedBossSet: Set<string>;
+  solvedWordRuneSet: Set<string>;
   keysOwned: number;
   crystalsCollected: number;
   coinsCollected: number;
+  wordScore: number;
+  wordCombo = 0;
   elapsed = 0;
 
   constructor(islandId: IslandId, persisted?: PersistedIslandWorldState) {
@@ -192,9 +218,11 @@ export class WordQuestSimulation {
     this.unlockedGateSet = new Set(init.unlockedGateIds);
     this.unlockedBridgeSet = new Set(init.unlockedBridgeIds);
     this.defeatedBossSet = new Set(init.defeatedBossIds);
+    this.solvedWordRuneSet = new Set(init.solvedWordRuneIds ?? []);
     this.keysOwned = init.keysOwned;
     this.crystalsCollected = init.crystalsCollected;
     this.coinsCollected = init.coinsCollected;
+    this.wordScore = init.wordScore ?? 0;
 
     const spawnGround = groundHeightAt(
       this.blueprint.islandId,
@@ -274,9 +302,109 @@ export class WordQuestSimulation {
       unlockedGateIds: [...this.unlockedGateSet],
       unlockedBridgeIds: [...this.unlockedBridgeSet],
       defeatedBossIds: [...this.defeatedBossSet],
+      solvedWordRuneIds: [...this.solvedWordRuneSet],
+      wordScore: this.wordScore,
       keysOwned: this.keysOwned,
       crystalsCollected: this.crystalsCollected,
       coinsCollected: this.coinsCollected,
+    };
+  }
+
+  isWordRuneUnlocked(runeId: string): boolean {
+    const runes = this.blueprint.wordRunes ?? [];
+    const rune = runes.find((r) => r.id === runeId);
+    if (!rune || rune.difficulty === "easy") return true;
+
+    const easyRunes = runes.filter((r) => r.difficulty === "easy");
+    const allEasySolved = easyRunes.every((r) => this.solvedWordRuneSet.has(r.id));
+    if (rune.difficulty === "medium") return allEasySolved;
+
+    const mediumRunes = runes.filter((r) => r.difficulty === "medium");
+    const allMediumSolved = mediumRunes.every((r) => this.solvedWordRuneSet.has(r.id));
+    return allEasySolved && allMediumSolved;
+  }
+
+  getCurrentWordLevel(): 1 | 2 | 3 {
+    const runes = this.blueprint.wordRunes ?? [];
+    const easyRunes = runes.filter((r) => r.difficulty === "easy");
+    if (easyRunes.some((r) => !this.solvedWordRuneSet.has(r.id))) return 1;
+    const mediumRunes = runes.filter((r) => r.difficulty === "medium");
+    if (mediumRunes.some((r) => !this.solvedWordRuneSet.has(r.id))) return 2;
+    return 3;
+  }
+
+  getWordLevelProgress(): {
+    currentLevel: 1 | 2 | 3;
+    easy: { solved: number; total: number };
+    medium: { solved: number; total: number };
+    hard: { solved: number; total: number };
+  } {
+    const runes = this.blueprint.wordRunes ?? [];
+    const countTier = (diff: "easy" | "medium" | "hard") => {
+      const list = runes.filter((r) => r.difficulty === diff);
+      return {
+        solved: list.filter((r) => this.solvedWordRuneSet.has(r.id)).length,
+        total: list.length,
+      };
+    };
+    return {
+      currentLevel: this.getCurrentWordLevel(),
+      easy: countTier("easy"),
+      medium: countTier("medium"),
+      hard: countTier("hard"),
+    };
+  }
+
+  solveWordRune(runeId: string, isCorrect: boolean): {
+    success: boolean;
+    xpEarned: number;
+    coinsEarned: number;
+    combo: number;
+    scoreEarned: number;
+    level: 1 | 2 | 3;
+    unlockedNextLevel: 2 | 3 | null;
+    rune: WordRuneSpec | undefined;
+  } {
+    const rune = this.blueprint.wordRunes?.find((r) => r.id === runeId);
+    const level = wordLevelForDifficulty(rune?.difficulty ?? "easy");
+    if (!isCorrect) {
+      this.wordCombo = 0;
+      return {
+        success: false,
+        xpEarned: 0,
+        coinsEarned: 0,
+        combo: 0,
+        scoreEarned: 0,
+        level,
+        unlockedNextLevel: null,
+        rune,
+      };
+    }
+    const prevLevel = this.getCurrentWordLevel();
+    this.solvedWordRuneSet.add(runeId);
+    const nextLevel = this.getCurrentWordLevel();
+    const unlockedNextLevel: 2 | 3 | null =
+      nextLevel > prevLevel ? (nextLevel as 2 | 3) : null;
+
+    this.wordCombo += 1;
+    const comboMult = Math.min(4, 1 + (this.wordCombo - 1) * 0.5);
+    const xp = Math.round((rune?.rewardXp ?? 25) * comboMult);
+    const coins = Math.round((rune?.rewardCoins ?? 15) * comboMult);
+    const baseScore =
+      rune?.difficulty === "hard" ? 220 : rune?.difficulty === "medium" ? 150 : 100;
+    const score = Math.round(baseScore * comboMult);
+    this.coinsCollected += coins;
+    this.wordScore += score;
+    this.triggerVictory();
+    return {
+      success: true,
+      xpEarned: xp,
+      coinsEarned: coins,
+      combo: this.wordCombo,
+      scoreEarned: score,
+      level,
+      unlockedNextLevel,
+      rune,
     };
   }
 
@@ -733,6 +861,22 @@ export class WordQuestSimulation {
         targetIslandId: this.blueprint.portal.targetIslandId,
         distance: dp,
       });
+    }
+
+    for (const rune of this.blueprint.wordRunes ?? []) {
+      const d = Math.hypot(p.x - rune.x, p.z - rune.z);
+      if (d <= 3.4) {
+        candidates.push({
+          kind: "word_rune",
+          id: rune.id,
+          labelKey: rune.labelKey,
+          rune,
+          distance: d,
+          solved: this.solvedWordRuneSet.has(rune.id),
+          unlocked: this.isWordRuneUnlocked(rune.id),
+          level: wordLevelForDifficulty(rune.difficulty),
+        });
+      }
     }
 
     if (candidates.length === 0) return null;

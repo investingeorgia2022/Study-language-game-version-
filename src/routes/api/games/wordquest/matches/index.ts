@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
-import type { IslandId } from "@/lib/wordquest";
+import { ALL_ISLAND_IDS, type IslandId } from "@/lib/wordquest";
 import {
   handleWordQuestCreateMatchPost,
   handleWordQuestMatchesGet,
@@ -12,17 +12,7 @@ const NO_STORE = { "Cache-Control": "no-store, no-cache, must-revalidate" };
 const createMatchSchema = z.object({
   learningLang: z.enum(["ka", "en", "he"]),
   explanationLang: z.enum(["ka", "en", "he"]),
-  islandId: z
-    .enum([
-      "welcome_island",
-      "forest_of_words",
-      "crystal_mountain",
-      "ocean_of_listening",
-      "sentence_castle",
-      "dragons_challenge",
-      "legendary_island",
-    ])
-    .default("welcome_island"),
+  islandId: z.enum(ALL_ISLAND_IDS).default("welcome_island"),
   questionCount: z.number().int().min(4).max(10).optional(),
   maxPlayers: z.number().int().min(2).max(4).optional(),
   displayName: z.string().trim().min(1).max(32).optional(),

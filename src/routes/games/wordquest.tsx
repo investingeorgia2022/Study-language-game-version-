@@ -76,7 +76,11 @@ import {
 import {
   CINEMA_AVATAR_PORTRAITS,
   CINEMA_CHARACTERS,
+  FOX_HERO_ROSTER,
   getCinemaIslandConfig,
+  loadSelectedFoxHero,
+  saveSelectedFoxHero,
+  type FoxHeroId,
 } from "@/lib/wordquest3d/cinemaAssets";
 
 export type WordQuestScreen =
@@ -211,6 +215,11 @@ export function WordQuestWorkspace({
   );
   const [selectedIslandId, setSelectedIslandId] = useState<IslandId>("welcome_island");
   const [selectedMissionId, setSelectedMissionId] = useState<string>("welcome_hunt");
+  const [selectedHeroId, setSelectedHeroId] = useState<FoxHeroId>(loadSelectedFoxHero);
+  const handleSelectHeroId = useCallback((nextId: FoxHeroId) => {
+    setSelectedHeroId(nextId);
+    saveSelectedFoxHero(nextId);
+  }, []);
   const [soundEnabled, setSoundEnabled] = useState<boolean>(() => {
     if (typeof window === "undefined") return true;
     try {
@@ -494,7 +503,7 @@ export function WordQuestWorkspace({
                 </h1>
 
                 <p className="max-w-xl text-sm leading-relaxed text-slate-200 md:text-base">
-                  {t("იმოგზაურე 7 მცურავ კუნძულზე მელა ლექსისთან ერთად, გაიარე 6 სახის მინი-თამაში, დაამარცხე ბოსები და შეეჯიბრე მეგობრებს რეალურ დროში.")}
+                  {t("იმოგზაურე 10 მცურავ კუნძულზე მელა ლექსისთან ერთად, გაიარე 6 სახის მინი-თამაში, დაამარცხე ბოსები და შეეჯიბრე მეგობრებს რეალურ დროში.")}
                 </p>
 
                 {/* Separate Learning Language & Explanation Language Pickers (Preserves Interface Lang) */}
@@ -592,11 +601,49 @@ export function WordQuestWorkspace({
                     <div style={{ width: `${levelProgressPct}%` }} className="h-full rounded-full bg-gold" />
                   </div>
                 </div>
+
+                {/* 5 Playable 3D Fox Hero Selector */}
+                <div className="mt-4 w-full border-t border-white/10 pt-3">
+                  <div className="mb-2 flex items-center justify-between text-[11px] font-bold text-amber-200">
+                    <span>{t("აირჩიე 3D მელა გმირი")}</span>
+                    <span className="text-slate-300">
+                      {t(FOX_HERO_ROSTER.find((h) => h.id === selectedHeroId)?.nameKey ?? "მკვლევარი ლექსი")}
+                    </span>
+                  </div>
+                  <div data-testid="wordquest-home-hero-picker" className="grid grid-cols-5 gap-1.5">
+                    {FOX_HERO_ROSTER.map((hero) => {
+                      const active = hero.id === selectedHeroId;
+                      return (
+                        <button
+                          key={hero.id}
+                          type="button"
+                          onClick={() => handleSelectHeroId(hero.id)}
+                          title={t(hero.nameKey)}
+                          aria-label={t(hero.nameKey)}
+                          aria-pressed={active}
+                          className={cn(
+                            "press group overflow-hidden rounded-xl border-2 transition-all",
+                            active
+                              ? "border-amber-400 ring-2 ring-amber-400/40 scale-105"
+                              : "border-white/15 opacity-80 hover:opacity-100 hover:border-amber-300/60",
+                          )}
+                        >
+                          <img
+                            src={hero.portraitUrl}
+                            alt={t(hero.nameKey)}
+                            referrerPolicy="no-referrer"
+                            className="aspect-square w-full object-cover object-top"
+                          />
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
               </div>
             </div>
           </section>
 
-          {/* 7 Cinema 3D Worlds Quick-Launch Gallery */}
+          {/* 10 Cinema 3D Worlds Quick-Launch Gallery */}
           <section className="rounded-3xl luxury-card space-y-3 p-5 md:p-6">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="font-display text-xl font-bold">{t("Cinema 3D სამყაროები")}</h2>
@@ -604,7 +651,7 @@ export function WordQuestWorkspace({
                 {t("აირჩიე სცენა და შედი პირდაპირ 3D თავგადასავალში")}
               </span>
             </div>
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
               {WORDQUEST_ISLANDS.map((isl) => {
                 const unlocked = isIslandUnlocked(isl, totalStars);
                 const cinema = getCinemaIslandConfig(isl.id);
@@ -721,6 +768,8 @@ export function WordQuestWorkspace({
           playerXp={player?.xp ?? 0}
           soundEnabled={soundEnabled}
           onToggleSound={toggleSound}
+          heroId={selectedHeroId}
+          onSelectHeroId={handleSelectHeroId}
           onSelectIslandId={(nextId) => {
             setSelectedIslandId(nextId);
             const isl = getIsland(nextId);

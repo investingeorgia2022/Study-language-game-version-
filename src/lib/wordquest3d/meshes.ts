@@ -2207,6 +2207,21 @@ export function buildIslandWorld3D(
       "/assets/aistudio/1796929815696_5e3367c0.jpg",
       "/assets/aistudio/1796929829342_55770fd6.jpg",
     ],
+    emerald_sanctuary: [
+      "/assets/aistudio/1796929826778_8999e096.jpg",
+      "/assets/aistudio/1796929840295_f2722140.jpg",
+      "/assets/aistudio/1796929815696_5e3367c0.jpg",
+    ],
+    sky_citadel: [
+      "/assets/aistudio/1796929842671_db4a56a3.jpg",
+      "/assets/aistudio/1796929835133_ff6b5ff5.jpg",
+      "/assets/aistudio/1796929818077_7aef7c6a.jpg",
+    ],
+    celestial_nexus: [
+      "/assets/aistudio/1796929845165_9a01460e.jpg",
+      "/assets/aistudio/1796929815696_5e3367c0.jpg",
+      "/assets/aistudio/1796929837730_ec6f550b.jpg",
+    ],
   };
   const vistaGroup = new THREE.Group();
   vistaGroup.name = "ArtDirectedDistantWorldVistas";
@@ -3411,9 +3426,11 @@ export function buildIslandWorld3D(
         ? "#e0f2fe"
         : bp.islandId === "forest_of_words"
           ? "#bef264"
-          : bp.islandId === "legendary_island"
+          : bp.islandId === "legendary_island" || bp.islandId === "celestial_nexus"
             ? "#fde047"
-            : "#bae6fd";
+            : bp.islandId === "emerald_sanctuary"
+              ? "#5eead4"
+              : "#bae6fd";
   const ambPoints = new THREE.Points(
     ambGeo,
     reg.trackMat(

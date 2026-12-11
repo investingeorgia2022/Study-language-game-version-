@@ -7,6 +7,12 @@ import {
 } from "@/lib/wordquest3d/worldData";
 import { resolveQualityProfile } from "@/lib/wordquest3d/materials";
 import {
+  FOX_HERO_ROSTER,
+  getFoxHeroMeta,
+  loadSelectedFoxHero,
+  saveSelectedFoxHero,
+} from "@/lib/wordquest3d/cinemaAssets";
+import {
   WordQuestSimulation,
   loadPersistedWorldState,
   savePersistedWorldState,
@@ -30,8 +36,8 @@ describe("WordQuest 3D World & Simulation", () => {
     localStorage.clear();
   });
 
-  it("provides full 3D spatial blueprints across all 7 floating islands", () => {
-    expect(WORDQUEST_ISLANDS).toHaveLength(7);
+  it("provides full 3D spatial blueprints across all 10 floating islands", () => {
+    expect(WORDQUEST_ISLANDS).toHaveLength(10);
     for (const isl of WORDQUEST_ISLANDS) {
       const bp = getIslandBlueprint(isl.id);
       expect(bp.islandId).toBe(isl.id);
@@ -46,6 +52,8 @@ describe("WordQuest 3D World & Simulation", () => {
     expect(ISLAND_BLUEPRINTS.crystal_mountain.boss?.id).toBe("boss_crystal_golem");
     expect(ISLAND_BLUEPRINTS.dragons_challenge.boss?.id).toBe("boss_ignis_dragon");
     expect(ISLAND_BLUEPRINTS.legendary_island.boss?.id).toBe("boss_star_guardian");
+    expect(ISLAND_BLUEPRINTS.sky_citadel.boss?.id).toBe("boss_citadel_titan");
+    expect(ISLAND_BLUEPRINTS.celestial_nexus.boss?.id).toBe("boss_nexus_emperor");
   });
 
   it("computes bridge heights vs river cuts and unlockable bridges accurately", () => {
@@ -220,5 +228,96 @@ describe("WordQuest 3D World & Simulation", () => {
     const softGl = resolveQualityProfile("high", true, false, 8);
     expect(softGl.tier).toBe("eco");
     expect(softGl.shadowsEnabled).toBe(false);
+  });
+
+  it("places multi-difficulty Word Runes along paths on all 10 islands, enforces Level 1->2->3 progression, and scores combos with persistence", () => {
+    for (const isl of WORDQUEST_ISLANDS) {
+      const bp = getIslandBlueprint(isl.id);
+      expect(bp.wordRunes.length).toBeGreaterThanOrEqual(6);
+      const diffs = new Set(bp.wordRunes.map((r) => r.difficulty));
+      expect(diffs.has("easy")).toBe(true);
+      expect(diffs.has("medium")).toBe(true);
+      expect(diffs.has("hard")).toBe(true);
+    }
+
+    const sim = new WordQuestSimulation("welcome_island");
+    const easyRunes = sim.blueprint.wordRunes.filter((r) => r.difficulty === "easy");
+    const medRunes = sim.blueprint.wordRunes.filter((r) => r.difficulty === "medium");
+    const hardRunes = sim.blueprint.wordRunes.filter((r) => r.difficulty === "hard");
+    expect(sim.getCurrentWordLevel()).toBe(1);
+    expect(sim.isWordRuneUnlocked(easyRunes[0]!.id)).toBe(true);
+    expect(sim.isWordRuneUnlocked(medRunes[0]!.id)).toBe(false);
+    expect(sim.isWordRuneUnlocked(hardRunes[0]!.id)).toBe(false);
+
+    const firstRune = easyRunes[0]!;
+    sim.player.x = firstRune.x;
+    sim.player.z = firstRune.z + 1.0;
+    sim.player.y = groundHeightAt("welcome_island", sim.player.x, sim.player.z);
+
+    const nearby = sim.getNearbyInteractable();
+    expect(nearby?.kind).toBe("word_rune");
+    expect(nearby?.id).toBe(firstRune.id);
+    if (nearby?.kind === "word_rune") {
+      expect(nearby.unlocked).toBe(true);
+      expect(nearby.level).toBe(1);
+    }
+
+    // Wrong answer resets combo
+    const badRes = sim.solveWordRune(firstRune.id, false);
+    expect(badRes.success).toBe(false);
+    expect(sim.wordCombo).toBe(0);
+
+    // Correct answers build combo and unlock Level 2 after finishing all Level 1 runes
+    const res1 = sim.solveWordRune(firstRune.id, true);
+    expect(res1.success).toBe(true);
+    expect(res1.combo).toBe(1);
+    expect(res1.scoreEarned).toBe(100);
+
+    const secondRune = easyRunes[1]!;
+    const res2 = sim.solveWordRune(secondRune.id, true);
+    expect(res2.success).toBe(true);
+    expect(res2.combo).toBe(2);
+    expect(res2.scoreEarned).toBe(150);
+    expect(res2.unlockedNextLevel).toBe(2);
+    expect(sim.wordScore).toBe(250);
+    expect(sim.getCurrentWordLevel()).toBe(2);
+    expect(sim.isWordRuneUnlocked(medRunes[0]!.id)).toBe(true);
+    expect(sim.isWordRuneUnlocked(hardRunes[0]!.id)).toBe(false);
+
+    // Solving medium runes unlocks Level 3
+    for (const mr of medRunes) {
+      sim.solveWordRune(mr.id, true);
+    }
+    expect(sim.getCurrentWordLevel()).toBe(3);
+    expect(sim.isWordRuneUnlocked(hardRunes[0]!.id)).toBe(true);
+
+    // Hard rune gives higher base score (220 * comboMult)
+    sim.wordCombo = 0;
+    const hardRes = sim.solveWordRune(hardRunes[0]!.id, true);
+    expect(hardRes.scoreEarned).toBe(220);
+    expect(hardRes.level).toBe(3);
+
+    savePersistedWorldState("welcome_island", sim.toPersistedState());
+    const reloaded = loadPersistedWorldState("welcome_island");
+    expect(reloaded.solvedWordRuneIds).toContain(firstRune.id);
+    expect(reloaded.solvedWordRuneIds).toContain(secondRune.id);
+    expect(reloaded.solvedWordRuneIds).toContain(hardRunes[0]!.id);
+  });
+
+  it("provides 5 selectable 3D fox heroes with persistence", () => {
+    expect(FOX_HERO_ROSTER).toHaveLength(5);
+    expect(FOX_HERO_ROSTER.map((h) => h.id)).toEqual([
+      "explorer",
+      "knight",
+      "archer",
+      "samurai",
+      "mystic",
+    ]);
+    expect(loadSelectedFoxHero()).toBe("explorer");
+
+    saveSelectedFoxHero("samurai");
+    expect(loadSelectedFoxHero()).toBe("samurai");
+    expect(getFoxHeroMeta("samurai").stance).toBe("bipedal");
+    expect(getFoxHeroMeta("explorer").stance).toBe("quadruped");
   });
 });

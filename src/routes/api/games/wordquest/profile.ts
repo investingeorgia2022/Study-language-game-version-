@@ -5,24 +5,14 @@ import {
   updateWordQuestProfileSettings,
   type WordQuestServerDeps,
 } from "@/lib/wordquest.server";
-import type { IslandId } from "@/lib/wordquest";
+import { ALL_ISLAND_IDS, type IslandId } from "@/lib/wordquest";
 
 const NO_STORE = { "Cache-Control": "no-store, no-cache, must-revalidate" };
 
 const updateSchema = z.object({
   displayName: z.string().trim().min(2).max(32).optional(),
   avatarBadge: z.string().trim().min(1).max(32).optional(),
-  selectedIsland: z
-    .enum([
-      "welcome_island",
-      "forest_of_words",
-      "crystal_mountain",
-      "ocean_of_listening",
-      "sentence_castle",
-      "dragons_challenge",
-      "legendary_island",
-    ])
-    .optional(),
+  selectedIsland: z.enum(ALL_ISLAND_IDS).optional(),
 });
 
 export async function handleWordQuestProfileGet(

@@ -1,4 +1,4 @@
-// Cinema 3D Archipelago World Map showcasing all 7 real Cinema 3D worlds,
+// Cinema 3D Archipelago World Map showcasing all 10 real Cinema 3D worlds,
 // celestial starlight sky trails, animated Cinema portals, lock/unlock badges, and Lexi.
 import { Compass, Lock, Sparkles, Star, Trophy } from "lucide-react";
 import { useT } from "@/lib/i18n";
@@ -75,13 +75,13 @@ export function WorldMap({
           <div className="flex items-center gap-3 text-sm font-bold text-amber-300 tabular-nums">
             <span className="inline-flex items-center gap-1.5 rounded-xl border border-amber-400/35 bg-amber-500/15 px-3 py-1.5 shadow">
               <Star className="h-4 w-4 fill-amber-400 text-amber-400" />
-              {totalStars} / 27
+              {totalStars} / {WORDQUEST_ISLANDS.reduce((sum, isl) => sum + isl.missions.length * 3, 0)}
             </span>
           </div>
         </div>
 
         {/* Interactive Cinema 3D Sky Map (Desktop & Landscape Tablet) */}
-        <div className="relative hidden h-[510px] w-full overflow-hidden rounded-2xl border border-white/15 bg-slate-950/70 md:block">
+        <div className="relative hidden h-[540px] w-full overflow-hidden rounded-2xl border border-white/15 bg-slate-950/70 md:block">
           <img
             src={CINEMA_CHARACTERS.showcaseBanner}
             alt=""
@@ -172,7 +172,7 @@ export function WorldMap({
                   <div className="relative flex flex-col items-center transition-transform group-hover:-translate-y-1">
                     <div
                       className={cn(
-                        "relative h-24 w-36 overflow-hidden rounded-2xl border-2 bg-slate-900 shadow-[0_14px_28px_rgba(0,0,0,0.75)]",
+                        "relative h-20 w-32 overflow-hidden rounded-2xl border-2 bg-slate-900 shadow-[0_14px_28px_rgba(0,0,0,0.75)]",
                         isSelected
                           ? "scale-105 border-amber-300 ring-2 ring-amber-400/50"
                           : "border-white/45",
@@ -228,8 +228,8 @@ export function WorldMap({
           })}
         </div>
 
-        {/* 7 Cinema 3D Biome Showcase Cards (Mobile + Desktop Quick Selector) */}
-        <div className="relative z-10 mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        {/* 10 Cinema 3D Biome Showcase Cards (Mobile + Desktop Quick Selector) */}
+        <div className="relative z-10 mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
           {WORDQUEST_ISLANDS.map((island) => {
             const unlocked = isIslandUnlocked(island, totalStars);
             const isSelected = island.id === selectedIslandId;

@@ -51,18 +51,20 @@ function makeAuthDeps(
 }
 
 describe("WordQuest domain world, progression & trilingual question generation", () => {
-  it("defines 7 floating islands with 21 missions and ascending star gates", () => {
-    expect(WORDQUEST_ISLANDS).toHaveLength(7);
+  it("defines 10 floating islands with 30 missions and ascending star gates", () => {
+    expect(WORDQUEST_ISLANDS).toHaveLength(10);
     const totalMissions = WORDQUEST_ISLANDS.reduce((sum, isl) => sum + isl.missions.length, 0);
-    expect(totalMissions).toBe(21);
+    expect(totalMissions).toBe(30);
 
     const gates = WORDQUEST_ISLANDS.map((isl) => isl.starsRequired);
-    expect(gates).toEqual([0, 2, 5, 9, 13, 18, 22]);
+    expect(gates).toEqual([0, 2, 5, 9, 13, 18, 22, 24, 26, 28]);
 
     expect(isIslandUnlocked(WORDQUEST_ISLANDS[0]!, 0)).toBe(true);
     expect(isIslandUnlocked(WORDQUEST_ISLANDS[1]!, 1)).toBe(false);
     expect(isIslandUnlocked(WORDQUEST_ISLANDS[1]!, 2)).toBe(true);
     expect(isIslandUnlocked(WORDQUEST_ISLANDS[6]!, 22)).toBe(true);
+    expect(isIslandUnlocked(WORDQUEST_ISLANDS[9]!, 27)).toBe(false);
+    expect(isIslandUnlocked(WORDQUEST_ISLANDS[9]!, 28)).toBe(true);
   });
 
   it("computes levels, star ratings, mission rewards, and multiplayer answer points consistently", () => {
