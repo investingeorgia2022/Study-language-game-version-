@@ -183,3 +183,206 @@ Respond ONLY with JSON: {"items":[{"w":"<word exactly as given>","t":"...","ctx"
   });
   return { items, error: null as string | null };
 }
+
+export type GoogleLangOrAuto = "he" | "ka" | "en" | "auto";
+export type GoogleTranslateResult = {
+  text: string;
+  alternatives: string[];
+  detectedSource?: string;
+  provider: "google-cloud" | "google-public";
+  error: string | null;
+};
+
+const GOOGLE_CODE: Record<GoogleLangOrAuto, string> = {
+  he: "he",
+  ka: "ka",
+  en: "en",
+  auto: "auto",
+};
+
+function isUsableGoogleKey(raw: string | undefined): string {
+  const k = raw?.trim() ?? "";
+  if (!k || k.startsWith("MY_") || k.includes("YOUR_")) return "";
+  return k;
+}
+
+function dedupeMeaningList(items: string[], max = 4): string[] {
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const raw of items) {
+    const s = raw.trim();
+    if (!s) continue;
+    const key = s.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(s);
+    if (out.length >= max) break;
+  }
+  return out;
+}
+
+export async function translateTextWithGoogle(
+  text: string,
+  target: "he" | "ka" | "en",
+  source: GoogleLangOrAuto = "auto",
+  opts?: { fetchFn?: typeof fetch; timeoutMs?: number },
+): Promise<GoogleTranslateResult> {
+  const clean = text.trim().slice(0, 8000);
+  if (!clean) {
+    return { text: "", alternatives: [], provider: "google-public", error: "invalid_input" };
+  }
+  const fetchFn = opts?.fetchFn ?? globalThis.fetch;
+  const timeoutMs = opts?.timeoutMs ?? 6000;
+  const tl = GOOGLE_CODE[target];
+  const sl = GOOGLE_CODE[source];
+
+  const apiKey = isUsableGoogleKey(process.env["GOOGLE_TRANSLATE_API_KEY"]);
+  if (apiKey) {
+    try {
+      const body: Record<string, string> = {
+        q: clean,
+        target: tl,
+        format: "text",
+      };
+      if (sl !== "auto") body["source"] = sl;
+      const resp = await fetchFn(
+        `https://translation.googleapis.com/language/translate/v2?key=${encodeURIComponent(apiKey)}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+          signal: AbortSignal.timeout(timeoutMs),
+        },
+      );
+      if (resp.ok) {
+        const json = (await resp.json()) as {
+          data?: { translations?: Array<{ translatedText?: string; detectedSourceLanguage?: string }> };
+        };
+        const first = json.data?.translations?.[0];
+        const translated = first?.translatedText?.trim() ?? "";
+        if (translated) {
+          return {
+            text: translated,
+            alternatives: [translated],
+            ...(first?.detectedSourceLanguage ? { detectedSource: first.detectedSourceLanguage } : {}),
+            provider: "google-cloud",
+            error: null,
+          };
+        }
+      }
+    } catch {
+      // Fall through to public GTX endpoint cleanly without logging secrets.
+    }
+  }
+
+  try {
+    const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=${encodeURIComponent(sl)}&tl=${encodeURIComponent(tl)}&dt=t&dt=bd&q=${encodeURIComponent(clean)}`;
+    const resp = await fetchFn(url, {
+      method: "GET",
+      headers: { Accept: "application/json" },
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    if (!resp.ok) {
+      return {
+        text: "",
+        alternatives: [],
+        provider: "google-public",
+        error: resp.status === 429 ? "rate_limited" : "unavailable",
+      };
+    }
+    const data = (await resp.json()) as unknown[];
+    const segs = Array.isArray(data[0]) ? data[0] : [];
+    const translated = segs
+      .map((seg) => (Array.isArray(seg) && typeof seg[0] === "string" ? seg[0] : ""))
+      .join("")
+      .trim();
+
+    if (!translated) {
+      return { text: "", alternatives: [], provider: "google-public", error: "unavailable" };
+    }
+
+    const dictAlts: string[] = [translated];
+    const dictGroups = Array.isArray(data[1]) ? data[1] : [];
+    for (const grp of dictGroups) {
+      if (!Array.isArray(grp) || !Array.isArray(grp[1])) continue;
+      for (const candidate of grp[1]) {
+        if (typeof candidate === "string") dictAlts.push(candidate);
+      }
+    }
+    const detectedSource = typeof data[2] === "string" ? data[2] : undefined;
+
+    return {
+      text: translated,
+      alternatives: dedupeMeaningList(dictAlts, 4),
+      ...(detectedSource ? { detectedSource } : {}),
+      provider: "google-public",
+      error: null,
+    };
+  } catch (err) {
+    console.warn("[Translate] Google Translate request failed", {
+      target,
+      message: err instanceof Error ? err.message : "unknown_error",
+    });
+    return { text: "", alternatives: [], provider: "google-public", error: "unavailable" };
+  }
+}
+
+export async function translateWordsWithGoogle(
+  words: string[],
+  target: "he" | "ka" | "en",
+  source: GoogleLangOrAuto = "auto",
+  opts?: { fetchFn?: typeof fetch; timeoutMs?: number },
+): Promise<{ items: AiWord[]; error: string | null; provider: "google-cloud" | "google-public" }> {
+  const unique: string[] = [];
+  const seen = new Set<string>();
+  for (const w of words) {
+    const clean = w.trim().slice(0, 64);
+    if (!clean) continue;
+    const key = clean.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    unique.push(clean);
+    if (unique.length >= 30) break;
+  }
+  if (unique.length === 0) {
+    return { items: [], error: null, provider: "google-public" };
+  }
+
+  const items: AiWord[] = [];
+  let provider: "google-cloud" | "google-public" = "google-public";
+  let lastError: string | null = null;
+  const CHUNK_SIZE = 4;
+
+  for (let i = 0; i < unique.length; i += CHUNK_SIZE) {
+    const chunk = unique.slice(i, i + CHUNK_SIZE);
+    const settled = await Promise.all(
+      chunk.map(async (w) => ({
+        w,
+        res: await translateTextWithGoogle(w, target, source, opts),
+      })),
+    );
+    for (const entry of settled) {
+      provider = entry.res.provider;
+      if (entry.res.error || !entry.res.text) {
+        lastError = entry.res.error ?? "unavailable";
+        continue;
+      }
+      items.push({
+        w: entry.w,
+        t: entry.res.text,
+        ...(entry.res.alternatives.length > 0
+          ? {
+              alternatives: entry.res.alternatives,
+              accepted: [entry.res.text, ...entry.res.alternatives.slice(0, 2)],
+            }
+          : {}),
+        note: "Google Translate",
+      });
+    }
+  }
+
+  if (items.length === 0) {
+    return { items: [], error: lastError ?? "unavailable", provider };
+  }
+  return { items, error: null, provider };
+}

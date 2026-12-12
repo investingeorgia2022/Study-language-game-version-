@@ -1,5 +1,5 @@
 // WordQuest — 3D Fantasy Adventure Language Learning Game (12 integrated screens, Single Player + Multiplayer).
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ClientOnly, createFileRoute, Link } from "@tanstack/react-router";
 import { fallback, zodValidator } from "@tanstack/zod-adapter";
 import {
@@ -179,6 +179,8 @@ function WordQuestRoutePage() {
 }
 
 const SOUND_STORAGE_KEY = "lv.wordquest.sound";
+const SESSION_SCREEN_KEY = "lv.wordquest.sessionScreen";
+const SESSION_ISLAND_KEY = "lv.wordquest.sessionIsland";
 
 export function WordQuestWorkspace({
   initialScreen = "home",
@@ -210,10 +212,60 @@ export function WordQuestWorkspace({
     setExplanationLang(pair.explanation);
   }, [defaultLearningLang, defaultExplanationLang]);
 
-  const [screen, setScreen] = useState<WordQuestScreen>(
-    initialMatchId || initialInviteCode ? "multiplayer" : initialScreen,
-  );
-  const [selectedIslandId, setSelectedIslandId] = useState<IslandId>("welcome_island");
+  const [screen, setScreenState] = useState<WordQuestScreen>(() => {
+    if (initialMatchId || initialInviteCode) return "multiplayer";
+    if (initialScreen !== "home") return initialScreen;
+    if (typeof window !== "undefined") {
+      try {
+        const saved = window.sessionStorage.getItem(SESSION_SCREEN_KEY) as WordQuestScreen | null;
+        if (saved && VALID_SCREENS.has(saved) && saved !== "playing") {
+          return saved;
+        }
+      } catch {
+        // Ignore storage errors
+      }
+    }
+    return initialScreen;
+  });
+  const setScreen = useCallback((next: WordQuestScreen) => {
+    setScreenState(next);
+    if (typeof window !== "undefined") {
+      try {
+        if (next === "playing" || next === "results") {
+          window.sessionStorage.removeItem(SESSION_SCREEN_KEY);
+        } else {
+          window.sessionStorage.setItem(SESSION_SCREEN_KEY, next);
+        }
+      } catch {
+        // Ignore storage errors
+      }
+    }
+  }, []);
+
+  const [selectedIslandId, setSelectedIslandIdState] = useState<IslandId>(() => {
+    if (typeof window !== "undefined") {
+      try {
+        const saved = window.sessionStorage.getItem(SESSION_ISLAND_KEY) as IslandId | null;
+        if (saved && WORDQUEST_ISLANDS.some((isl) => isl.id === saved)) {
+          return saved;
+        }
+      } catch {
+        // Ignore storage errors
+      }
+    }
+    return "welcome_island";
+  });
+  const setSelectedIslandId = useCallback((next: IslandId) => {
+    setSelectedIslandIdState(next);
+    if (typeof window !== "undefined") {
+      try {
+        window.sessionStorage.setItem(SESSION_ISLAND_KEY, next);
+      } catch {
+        // Ignore storage errors
+      }
+    }
+  }, []);
+
   const [selectedMissionId, setSelectedMissionId] = useState<string>("welcome_hunt");
   const [selectedHeroId, setSelectedHeroId] = useState<FoxHeroId>(loadSelectedFoxHero);
   const handleSelectHeroId = useCallback((nextId: FoxHeroId) => {
@@ -243,6 +295,9 @@ export function WordQuestWorkspace({
   const [loadingDash, setLoadingDash] = useState(true);
   const [lastCompletion, setLastCompletion] = useState<MissionCompletionResponse | null>(null);
   const [authUserId, setAuthUserId] = useState<string | null>(null);
+  const hasHydratedIslandRef = useRef<boolean>(
+    typeof window !== "undefined" && Boolean(window.sessionStorage.getItem(SESSION_ISLAND_KEY)),
+  );
 
   // Profile edit controls
   const [editName, setEditName] = useState("");
@@ -261,13 +316,14 @@ export function WordQuestWorkspace({
       setDashboard(dash);
       setEditName(dash.profile.displayName);
       setEditBadge(dash.profile.avatarBadge);
-      if (dash.profile.selectedIsland) {
+      if (dash.profile.selectedIsland && !hasHydratedIslandRef.current) {
+        hasHydratedIslandRef.current = true;
         setSelectedIslandId(dash.profile.selectedIsland);
       }
     } finally {
       setLoadingDash(false);
     }
-  }, [courseLang]);
+  }, [courseLang, setSelectedIslandId]);
 
   useEffect(() => {
     void loadDashboard();
@@ -385,10 +441,12 @@ export function WordQuestWorkspace({
               asChild
               variant="outline"
               size="sm"
-              className="h-8 shrink-0 gap-1 rounded-lg px-2.5 text-[11px] font-semibold sm:h-9 sm:px-3 sm:text-xs"
+              className="h-8 shrink-0 gap-2 rounded-full pl-1 pr-3 text-[11px] font-semibold sm:h-9 sm:pl-1.5 sm:pr-3.5 sm:text-xs"
             >
               <Link to="/" className="whitespace-nowrap">
-                <ArrowLeft className="h-3.5 w-3.5" />
+                <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-gold text-primary-foreground shadow-sm">
+                  <ArrowLeft className="h-3.5 w-3.5 stroke-[2.5]" />
+                </span>
                 <span>{t("LinguaVision მთავარი")}</span>
               </Link>
             </Button>
@@ -802,6 +860,7 @@ export function WordQuestWorkspace({
           heroId={selectedHeroId}
           onSelectHeroId={handleSelectHeroId}
           onSelectIslandId={(nextId) => {
+            hasHydratedIslandRef.current = true;
             setSelectedIslandId(nextId);
             const isl = getIsland(nextId);
             setSelectedMissionId(isl.missions[0]!.id);

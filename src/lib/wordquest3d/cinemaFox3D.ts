@@ -174,6 +174,30 @@ export function createCinemaFurMaps(
     rCtx.lineTo(x + sway, y + len);
     rCtx.stroke();
   }
+
+  // Layer 3: Ultra-fine close-up silky micro-strands for lifelike camera inspection
+  for (let i = 0; i < 4800; i++) {
+    const x = seededRand(i * 2.17 + 14.3) * size;
+    const y = seededRand(i * 3.89 + 5.1) * size;
+    const len = 4 + seededRand(i * 5.23) * 8;
+    const sway = (seededRand(i * 8.11) - 0.5) * 2.4;
+    const isHighlight = i % 3 !== 0;
+    ctx.strokeStyle = isHighlight ? highlightHex : shadowHex;
+    ctx.globalAlpha = isHighlight ? 0.16 : 0.12;
+    ctx.lineWidth = 0.48 + seededRand(i * 1.9) * 0.42;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + sway, y + len);
+    ctx.stroke();
+
+    bCtx.strokeStyle = isHighlight ? "#e8e8e8" : "#5a5a5a";
+    bCtx.globalAlpha = 0.28;
+    bCtx.lineWidth = 0.65;
+    bCtx.beginPath();
+    bCtx.moveTo(x, y);
+    bCtx.lineTo(x + sway, y + len);
+    bCtx.stroke();
+  }
   ctx.globalAlpha = 1;
   bCtx.globalAlpha = 1;
   rCtx.globalAlpha = 1;
@@ -331,8 +355,62 @@ function createBrushedMetalMaps(
   return { map, bumpMap };
 }
 
+function createNoseLeatherMaps(
+  reg: FoxDisposableRegistry,
+): { bumpMap: THREE.CanvasTexture; roughnessMap: THREE.CanvasTexture } {
+  const size = 128;
+  const bump = document.createElement("canvas");
+  bump.width = size;
+  bump.height = size;
+  const bCtx = bump.getContext("2d")!;
+
+  const rough = document.createElement("canvas");
+  rough.width = size;
+  rough.height = size;
+  const rCtx = rough.getContext("2d")!;
+
+  bCtx.fillStyle = "#767676";
+  bCtx.fillRect(0, 0, size, size);
+  rCtx.fillStyle = "#525252";
+  rCtx.fillRect(0, 0, size, size);
+
+  // Fine pebbled canine rhinarium papillae + moist micro-sheen variation
+  for (let i = 0; i < 420; i++) {
+    const x = seededRand(i * 3.17 + 1.1) * size;
+    const y = seededRand(i * 5.41 + 2.9) * size;
+    const rad = 1.4 + seededRand(i * 2.3) * 2.1;
+    const g = bCtx.createRadialGradient(x, y, 0.2, x, y, rad);
+    g.addColorStop(0, "#ededed");
+    g.addColorStop(0.7, "#a6a6a6");
+    g.addColorStop(1, "rgba(65,65,65,0)");
+    bCtx.fillStyle = g;
+    bCtx.beginPath();
+    bCtx.arc(x, y, rad, 0, Math.PI * 2);
+    bCtx.fill();
+
+    rCtx.fillStyle = i % 2 === 0 ? "rgba(38,38,38,0.45)" : "rgba(110,110,110,0.3)";
+    rCtx.beginPath();
+    rCtx.arc(x, y, rad * 0.85, 0, Math.PI * 2);
+    rCtx.fill();
+  }
+
+  const bumpMap = reg.trackTexture(new THREE.CanvasTexture(bump));
+  bumpMap.colorSpace = THREE.NoColorSpace;
+  bumpMap.wrapS = THREE.RepeatWrapping;
+  bumpMap.wrapT = THREE.RepeatWrapping;
+  bumpMap.repeat.set(2, 2);
+
+  const roughnessMap = reg.trackTexture(new THREE.CanvasTexture(rough));
+  roughnessMap.colorSpace = THREE.NoColorSpace;
+  roughnessMap.wrapS = THREE.RepeatWrapping;
+  roughnessMap.wrapT = THREE.RepeatWrapping;
+  roughnessMap.repeat.set(2, 2);
+
+  return { bumpMap, roughnessMap };
+}
+
 function createFoxIrisTexture(reg: FoxDisposableRegistry, irisHex: string): THREE.CanvasTexture {
-  const size = 256;
+  const size = 512;
   const c = document.createElement("canvas");
   c.width = size;
   c.height = size;
@@ -342,36 +420,63 @@ function createFoxIrisTexture(reg: FoxDisposableRegistry, irisHex: string): THRE
   const r = size * 0.48;
 
   const baseColor = new THREE.Color(irisHex);
-  const brightColor = baseColor.clone().lerp(new THREE.Color("#fde68a"), 0.45);
-  const darkLimbal = baseColor.clone().multiplyScalar(0.24);
+  const brightColor = baseColor.clone().lerp(new THREE.Color("#fde68a"), 0.48);
+  const warmCollarette = baseColor.clone().lerp(new THREE.Color("#f59e0b"), 0.35);
+  const darkLimbal = baseColor.clone().multiplyScalar(0.2);
 
-  const irisGrad = ctx.createRadialGradient(cx, cy, r * 0.18, cx, cy, r);
+  const irisGrad = ctx.createRadialGradient(cx, cy, r * 0.14, cx, cy, r);
   irisGrad.addColorStop(0, `#${brightColor.getHexString()}`);
-  irisGrad.addColorStop(0.45, `#${baseColor.getHexString()}`);
-  irisGrad.addColorStop(0.84, `#${baseColor.clone().multiplyScalar(0.65).getHexString()}`);
+  irisGrad.addColorStop(0.32, `#${warmCollarette.getHexString()}`);
+  irisGrad.addColorStop(0.58, `#${baseColor.getHexString()}`);
+  irisGrad.addColorStop(0.86, `#${baseColor.clone().multiplyScalar(0.58).getHexString()}`);
   irisGrad.addColorStop(1, `#${darkLimbal.getHexString()}`);
   ctx.fillStyle = irisGrad;
   ctx.fillRect(0, 0, size, size);
 
-  // Radial organic iris fibers & amber collarette speckles
-  for (let i = 0; i < 160; i++) {
-    const ang = (i / 160) * Math.PI * 2 + (seededRand(i * 3.7) - 0.5) * 0.04;
-    const r0 = r * (0.24 + seededRand(i * 5.1) * 0.14);
-    const r1 = r * (0.68 + seededRand(i * 2.9) * 0.24);
+  // Fine radial iris stroma fibers & amber collarette depth
+  for (let i = 0; i < 280; i++) {
+    const ang = (i / 280) * Math.PI * 2 + (seededRand(i * 3.7) - 0.5) * 0.03;
+    const r0 = r * (0.2 + seededRand(i * 5.1) * 0.14);
+    const r1 = r * (0.64 + seededRand(i * 2.9) * 0.27);
+    const bend = (seededRand(i * 7.1) - 0.5) * 0.08;
     ctx.strokeStyle =
       i % 3 === 0
-        ? `rgba(255,244,205,${0.22 + seededRand(i * 8.3) * 0.2})`
-        : `rgba(18,12,8,${0.18 + seededRand(i * 4.3) * 0.18})`;
-    ctx.lineWidth = 1.2 + seededRand(i * 6.1) * 1.4;
+        ? `rgba(255,244,205,${0.2 + seededRand(i * 8.3) * 0.22})`
+        : i % 5 === 0
+          ? `rgba(245,158,11,${0.18 + seededRand(i * 6.7) * 0.16})`
+          : `rgba(18,10,6,${0.2 + seededRand(i * 4.3) * 0.2})`;
+    ctx.lineWidth = 1.0 + seededRand(i * 6.1) * 1.4;
     ctx.beginPath();
     ctx.moveTo(cx + Math.cos(ang) * r0, cy + Math.sin(ang) * r0);
-    ctx.lineTo(cx + Math.cos(ang) * r1, cy + Math.sin(ang) * r1);
+    ctx.quadraticCurveTo(
+      cx + Math.cos(ang + bend) * ((r0 + r1) * 0.5),
+      cy + Math.sin(ang + bend) * ((r0 + r1) * 0.5),
+      cx + Math.cos(ang) * r1,
+      cy + Math.sin(ang) * r1,
+    );
     ctx.stroke();
   }
 
+  // Subtle upper eyelid ambient occlusion + organic wet skylight glint (no plastic sphere beads)
+  const lidShadow = ctx.createLinearGradient(0, cy - r, 0, cy + r * 0.15);
+  lidShadow.addColorStop(0, "rgba(10, 8, 6, 0.42)");
+  lidShadow.addColorStop(1, "rgba(10, 8, 6, 0)");
+  ctx.fillStyle = lidShadow;
+  ctx.fillRect(0, 0, size, size);
+
+  // Soft crisp upper-right sky catchlight reflection inside iris cornea
+  const glint = ctx.createRadialGradient(cx + r * 0.25, cy - r * 0.24, 1, cx + r * 0.25, cy - r * 0.24, r * 0.15);
+  glint.addColorStop(0, "rgba(255,255,255,0.88)");
+  glint.addColorStop(0.5, "rgba(255,252,240,0.32)");
+  glint.addColorStop(1, "rgba(255,255,255,0)");
+  ctx.fillStyle = glint;
+  ctx.beginPath();
+  ctx.arc(cx + r * 0.25, cy - r * 0.24, r * 0.15, 0, Math.PI * 2);
+  ctx.fill();
+
   // Dark limbal outer ring
   ctx.strokeStyle = `#${darkLimbal.getHexString()}`;
-  ctx.lineWidth = 12;
+  ctx.lineWidth = 22;
   ctx.beginPath();
   ctx.arc(cx, cy, r * 0.93, 0, Math.PI * 2);
   ctx.stroke();
@@ -888,14 +993,27 @@ function buildSculptedPaw(
     g.add(toe);
 
     const claw = new THREE.Mesh(
-      reg.trackGeometry(new THREE.CapsuleGeometry(0.0055 * scale, 0.014 * scale, 4, 6)),
+      reg.trackGeometry(new THREE.CapsuleGeometry(0.005 * scale, 0.014 * scale, 4, 6)),
       clawMat,
     );
     claw.rotation.x = Math.PI * 0.42;
     claw.rotation.z = -spec.rot;
-    claw.position.set(spec.x * scale, 0.012 * scale, (spec.z + 0.024) * scale);
+    claw.position.set(spec.x * scale, 0.011 * scale, (spec.z + 0.023) * scale);
     g.add(claw);
   }
+
+  // Soft anatomical dark paw pad cushions underneath for close-up fidelity
+  const padMat = reg.trackMaterial(
+    new THREE.MeshStandardMaterial({ color: "#1f1917", roughness: 0.68, metalness: 0.02 }),
+  );
+  const mainPad = new THREE.Mesh(
+    reg.trackGeometry(new THREE.SphereGeometry(0.032 * scale, 10, 8)),
+    padMat,
+  );
+  mainPad.scale.set(1.05, 0.34, 1.15);
+  mainPad.position.set(0, 0.005 * scale, 0.016 * scale);
+  g.add(mainPad);
+
   return g;
 }
 
@@ -979,23 +1097,32 @@ function buildExpressiveFoxHeadGroup(
     headPivot.add(pad);
   }
 
-  // 3. Textured glossy wet leather nose (rhinarium) + subtle fox cleft lip + 3 delicate whiskers per side
+  // 3. Pebbled wet leather rhinarium (nose) + cleft philtrum + whisker follicle stipple + tapered vibrissae
+  const noseMaps = createNoseLeatherMaps(reg);
   const noseMat = reg.trackMaterial(
     quality.enablePhysicalMaterials
       ? new THREE.MeshPhysicalMaterial({
-          color: "#151518",
-          roughness: 0.2,
-          clearcoat: 0.96,
-          clearcoatRoughness: 0.08,
+          color: "#141316",
+          bumpMap: noseMaps.bumpMap,
+          bumpScale: 0.016,
+          roughnessMap: noseMaps.roughnessMap,
+          roughness: 0.28,
+          clearcoat: 0.9,
+          clearcoatRoughness: 0.12,
         })
-      : new THREE.MeshStandardMaterial({ color: "#151518", roughness: 0.22 }),
+      : new THREE.MeshStandardMaterial({
+          color: "#141316",
+          bumpMap: noseMaps.bumpMap,
+          bumpScale: 0.014,
+          roughness: 0.28,
+        }),
   );
   const nose = new THREE.Mesh(createSculptedRhinariumGeo(reg), noseMat);
   nose.position.set(0, -0.032, 0.308);
   headPivot.add(nose);
 
   const smileMat = reg.trackMaterial(
-    new THREE.MeshStandardMaterial({ color: "#2d1e17", roughness: 0.75 }),
+    new THREE.MeshStandardMaterial({ color: "#261812", roughness: 0.72 }),
   );
   const philtrumGeo = reg.trackGeometry(
     new THREE.TubeGeometry(
@@ -1004,7 +1131,7 @@ function buildExpressiveFoxHeadGroup(
         new THREE.Vector3(0, -0.078, 0.292),
       ]),
       6,
-      0.0036,
+      0.0028,
       6,
       false,
     ),
@@ -1019,32 +1146,68 @@ function buildExpressiveFoxHeadGroup(
         new THREE.Vector3(0.044, -0.076, 0.264),
       ]),
       14,
-      0.0035,
+      0.0028,
       8,
       false,
     ),
   );
   headPivot.add(new THREE.Mesh(smileGeo, smileMat));
 
-  const whiskerMat = reg.trackMaterial(
-    new THREE.MeshStandardMaterial({ color: "#f6ebd9", roughness: 0.55 }),
+  // Subtle whisker follicle pores + delicate tapered translucent vibrissae (4 muzzle + 2 brow per side)
+  const poreMat = reg.trackMaterial(
+    new THREE.MeshStandardMaterial({ color: "#4c382e", roughness: 0.8 }),
   );
+  const poreGeo = reg.trackGeometry(new THREE.SphereGeometry(0.0024, 6, 6));
+  const whiskerMat = reg.trackMaterial(
+    new THREE.MeshStandardMaterial({
+      color: "#fbf5ea",
+      roughness: 0.42,
+      transparent: true,
+      opacity: 0.72,
+    }),
+  );
+  const wColorRoot = new THREE.Color("#e8dfd1");
+  const wColorMid = new THREE.Color("#f7f1e5");
+  const wColorTip = new THREE.Color("#ffffff");
+
   for (const side of [-1, 1] as const) {
-    for (let w = 0; w < 3; w++) {
-      const wy = -0.056 - w * 0.015;
-      const wGeo = reg.trackGeometry(
-        new THREE.TubeGeometry(
-          new THREE.CatmullRomCurve3([
-            new THREE.Vector3(side * 0.062, wy, 0.246 - w * 0.006),
-            new THREE.Vector3(side * 0.168, wy - 0.006 - w * 0.008, 0.21),
-          ]),
-          6,
-          0.0022,
-          6,
-          false,
-        ),
+    for (let w = 0; w < 4; w++) {
+      const wy = -0.052 - w * 0.011;
+      const wz = 0.252 - w * 0.008;
+      const pore = new THREE.Mesh(poreGeo, poreMat);
+      pore.position.set(side * 0.061, wy, wz);
+      headPivot.add(pore);
+
+      const wGeo = createSeamlessPaintedTubeGeo(
+        reg,
+        [
+          new THREE.Vector3(side * 0.061, wy, wz),
+          new THREE.Vector3(side * (0.118 + w * 0.008), wy - 0.002 - w * 0.004, wz - 0.016),
+          new THREE.Vector3(side * (0.172 + w * 0.012), wy - 0.012 - w * 0.008, wz - 0.044),
+        ],
+        [0.00125, 0.00068, 0.00022],
+        [wColorRoot, wColorMid, wColorTip],
+        8,
+        6,
       );
       headPivot.add(new THREE.Mesh(wGeo, whiskerMat));
+    }
+
+    // Two delicate superciliary brow vibrissae
+    for (let bw = 0; bw < 2; bw++) {
+      const bwGeo = createSeamlessPaintedTubeGeo(
+        reg,
+        [
+          new THREE.Vector3(side * (0.066 + bw * 0.014), 0.104 + bw * 0.004, 0.165),
+          new THREE.Vector3(side * (0.098 + bw * 0.016), 0.138 + bw * 0.006, 0.155),
+          new THREE.Vector3(side * (0.125 + bw * 0.014), 0.152 + bw * 0.004, 0.132),
+        ],
+        [0.001, 0.00055, 0.00018],
+        [wColorRoot, wColorMid, wColorTip],
+        6,
+        5,
+      );
+      headPivot.add(new THREE.Mesh(bwGeo, whiskerMat));
     }
   }
 
@@ -1059,15 +1222,15 @@ function buildExpressiveFoxHeadGroup(
     }
   }
 
-  // 5. Realistic glossy amber fox eyes: restrained dark-rimmed sockets, warm amber iris, pupil, clearcoat cornea & catchlights
+  // 5. Realistic glossy amber fox eyes: recessed natural sockets, warm golden-amber iris, physical wet cornea (zero protruding plastic beads)
   const irisTex = createFoxIrisTexture(reg, spec.irisHex);
   const scleraMat = reg.trackMaterial(
-    new THREE.MeshStandardMaterial({ color: "#e8e3d9", roughness: 0.26, metalness: 0 }),
+    new THREE.MeshStandardMaterial({ color: "#cfc4b2", roughness: 0.34, metalness: 0 }),
   );
   const irisMat = reg.trackMaterial(
     new THREE.MeshStandardMaterial({
       map: irisTex,
-      roughness: 0.22,
+      roughness: 0.18,
       metalness: 0.02,
     }),
   );
@@ -1075,141 +1238,120 @@ function buildExpressiveFoxHeadGroup(
     quality.enablePhysicalMaterials
       ? new THREE.MeshPhysicalMaterial({
           color: "#ffffff",
-          roughness: 0.02,
+          roughness: 0.015,
           metalness: 0.0,
           clearcoat: 1.0,
-          clearcoatRoughness: 0.02,
+          clearcoatRoughness: 0.015,
+          envMapIntensity: 1.85,
+          ior: 1.44,
           transparent: true,
-          opacity: 0.18,
+          opacity: 0.22,
           depthWrite: false,
         })
       : new THREE.MeshStandardMaterial({
           color: "#ffffff",
-          roughness: 0.04,
+          roughness: 0.03,
           transparent: true,
-          opacity: 0.14,
+          opacity: 0.16,
           depthWrite: false,
         }),
   );
   const pupilMat = reg.trackMaterial(
-    new THREE.MeshStandardMaterial({ color: "#07080d", roughness: 0.06 }),
+    new THREE.MeshStandardMaterial({ color: "#090708", roughness: 0.08 }),
   );
-  const catchlightMat = reg.trackMaterial(new THREE.MeshBasicMaterial({ color: "#ffffff" }));
+  const canthusMat = reg.trackMaterial(
+    new THREE.MeshStandardMaterial({ color: "#17110e", roughness: 0.45 }),
+  );
   const lidMat = reg.trackMaterial(
-    new THREE.MeshStandardMaterial({ color: spec.coatTopHex, roughness: 0.78 }),
-  );
-  const browMat = reg.trackMaterial(
-    new THREE.MeshStandardMaterial({ color: spec.browHex, roughness: 0.72 }),
+    new THREE.MeshStandardMaterial({ color: spec.coatTopHex, roughness: 0.8 }),
   );
 
   const buildEye = (side: -1 | 1): THREE.Mesh => {
     const socket = new THREE.Group();
-    socket.position.set(side * 0.082, 0.05, 0.183);
+    socket.position.set(side * 0.081, 0.048, 0.175);
     socket.rotation.y = side * 0.26;
     socket.rotation.x = -0.05;
-    socket.rotation.z = -side * 0.12;
+    socket.rotation.z = -side * 0.13;
 
     const eyeball = new THREE.Mesh(
-      reg.trackGeometry(new THREE.SphereGeometry(0.043, 22, 18)),
+      reg.trackGeometry(new THREE.SphereGeometry(0.041, 22, 18)),
       scleraMat,
     );
-    eyeball.scale.set(1.06, 0.86, 0.78);
+    eyeball.scale.set(1.04, 0.84, 0.78);
     socket.add(eyeball);
 
     const iris = new THREE.Mesh(
-      reg.trackGeometry(new THREE.SphereGeometry(0.038, 20, 16)),
+      reg.trackGeometry(new THREE.SphereGeometry(0.037, 22, 18)),
       irisMat,
     );
     iris.scale.set(0.96, 0.88, 0.62);
-    iris.position.set(side * -0.003, 0, 0.02);
+    iris.position.set(side * -0.003, 0, 0.018);
     socket.add(iris);
 
     // Authentic wild fox vertical-almond pupil
     const pupil = new THREE.Mesh(
-      reg.trackGeometry(new THREE.SphereGeometry(0.019, 14, 12)),
+      reg.trackGeometry(new THREE.SphereGeometry(0.018, 16, 14)),
       pupilMat,
     );
-    pupil.scale.set(0.58, 1.02, 0.54);
-    pupil.position.set(side * -0.003, 0, 0.033);
+    pupil.scale.set(0.56, 1.0, 0.54);
+    pupil.position.set(side * -0.003, 0, 0.031);
     socket.add(pupil);
 
-    // Glossy refractive wet cornea dome
+    // Glossy refractive wet cornea dome catching real scene highlights naturally
     const cornea = new THREE.Mesh(
-      reg.trackGeometry(new THREE.SphereGeometry(0.044, 20, 16)),
+      reg.trackGeometry(new THREE.SphereGeometry(0.0425, 22, 18)),
       corneaMat,
     );
-    cornea.scale.set(1.07, 0.88, 0.82);
+    cornea.scale.set(1.05, 0.86, 0.81);
     socket.add(cornea);
 
-    const catchlightMain = new THREE.Mesh(
-      reg.trackGeometry(new THREE.SphereGeometry(0.0068, 8, 8)),
-      catchlightMat,
+    // Subtle dark almond fox canthus rims hugging the eyelid cleanly
+    const lashCurve = createSeamlessPaintedTubeGeo(
+      reg,
+      [
+        new THREE.Vector3(-0.043, 0.003, 0.008),
+        new THREE.Vector3(0, 0.036, 0.023),
+        new THREE.Vector3(0.043, 0.003, 0.008),
+      ],
+      [0.0018, 0.0036, 0.0018],
+      [new THREE.Color("#17110e"), new THREE.Color("#110d0b"), new THREE.Color("#17110e")],
+      12,
+      8,
     );
-    catchlightMain.position.set(side * -0.003 + 0.009, 0.011, 0.042);
-    socket.add(catchlightMain);
+    socket.add(new THREE.Mesh(lashCurve, canthusMat));
 
-    const catchlightSub = new THREE.Mesh(
-      reg.trackGeometry(new THREE.SphereGeometry(0.0034, 8, 8)),
-      catchlightMat,
+    const lowerRimCurve = createSeamlessPaintedTubeGeo(
+      reg,
+      [
+        new THREE.Vector3(-0.041, -0.001, 0.008),
+        new THREE.Vector3(0, -0.032, 0.022),
+        new THREE.Vector3(0.041, -0.001, 0.008),
+      ],
+      [0.0014, 0.0025, 0.0014],
+      [new THREE.Color("#1b1411"), new THREE.Color("#150f0d"), new THREE.Color("#1b1411")],
+      12,
+      8,
     );
-    catchlightSub.position.set(side * -0.003 - 0.008, -0.008, 0.041);
-    socket.add(catchlightSub);
-
-    // Dark almond upper & lower fox eye rims framing the glossy amber iris
-    const lashCurve = reg.trackGeometry(
-      new THREE.TubeGeometry(
-        new THREE.CatmullRomCurve3([
-          new THREE.Vector3(-0.046, 0.004, 0.008),
-          new THREE.Vector3(0, 0.039, 0.024),
-          new THREE.Vector3(0.046, 0.004, 0.008),
-        ]),
-        12,
-        0.0058,
-        8,
-        false,
-      ),
-    );
-    socket.add(new THREE.Mesh(lashCurve, pupilMat));
-
-    const lowerRimCurve = reg.trackGeometry(
-      new THREE.TubeGeometry(
-        new THREE.CatmullRomCurve3([
-          new THREE.Vector3(-0.044, -0.002, 0.008),
-          new THREE.Vector3(0, -0.034, 0.024),
-          new THREE.Vector3(0.044, -0.002, 0.008),
-        ]),
-        12,
-        0.0044,
-        8,
-        false,
-      ),
-    );
-    socket.add(new THREE.Mesh(lowerRimCurve, pupilMat));
+    socket.add(new THREE.Mesh(lowerRimCurve, canthusMat));
 
     const lid = new THREE.Mesh(
-      reg.trackGeometry(new THREE.SphereGeometry(0.047, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.5)),
+      reg.trackGeometry(new THREE.SphereGeometry(0.045, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.5)),
       lidMat,
     );
-    lid.scale.set(1.07, 0.9, 0.91);
+    lid.scale.set(1.06, 0.9, 0.91);
     lid.rotation.x = -0.35;
     lid.scale.y = 0.08;
     socket.add(lid);
 
-    // Subtle brow arch above eye
-    const browCurve = reg.trackGeometry(
-      new THREE.TubeGeometry(
-        new THREE.CatmullRomCurve3([
-          new THREE.Vector3(-0.036, 0.052, 0.018),
-          new THREE.Vector3(0, 0.065, 0.025),
-          new THREE.Vector3(0.036, 0.048, 0.014),
-        ]),
-        10,
-        0.0062,
-        8,
-        false,
-      ),
+    // Subtle natural recessed fur orbital ridge (replaces cartoon eyeliner brow)
+    const orbitalRidge = new THREE.Mesh(
+      reg.trackGeometry(new THREE.SphereGeometry(0.036, 14, 10)),
+      coatMat,
     );
-    socket.add(new THREE.Mesh(browCurve, browMat));
+    orbitalRidge.scale.set(1.38, 0.32, 0.52);
+    orbitalRidge.position.set(0, 0.044, 0.012);
+    orbitalRidge.rotation.z = side * -0.1;
+    socket.add(orbitalRidge);
 
     headPivot.add(socket);
     return lid;
@@ -2430,13 +2572,17 @@ export function animateFoxHero3D(
 
     rig.bodyPivot.position.y = bodyY;
     rig.bodyPivot.rotation.x = THREE.MathUtils.damp(rig.bodyPivot.rotation.x, bodyPitch, 10, dt);
-    rig.headPivot.rotation.x = THREE.MathUtils.damp(rig.headPivot.rotation.x, headPitch, 8, dt);
-    rig.headPivot.rotation.y = Math.sin(elapsed * 0.9) * 0.045;
+    const sniffOffset = animState === "idle" ? Math.sin(elapsed * 5.6) * 0.007 : 0;
+    rig.headPivot.rotation.x = THREE.MathUtils.damp(rig.headPivot.rotation.x, headPitch + sniffOffset, 8, dt);
+    rig.headPivot.rotation.y = Math.sin(elapsed * 0.9) * 0.052;
+    rig.headPivot.rotation.z = animState === "idle" ? Math.sin(elapsed * 0.55) * 0.024 : 0;
     rig.tailSeg1.rotation.y = Math.sin(elapsed * 3.8 + phase * 0.4) * 0.26;
     rig.tailSeg1.rotation.x = moveSpeedNorm * 0.16 + Math.cos(elapsed * 2.1) * 0.045;
     const earFlickQ = Math.max(0, Math.sin(elapsed * 0.72)) > 0.96 ? Math.sin(elapsed * 28) * 0.14 : 0;
     rig.earL.rotation.x = 0.08 + Math.sin(elapsed * 2.3) * 0.04 + earFlickQ;
     rig.earR.rotation.x = 0.08 + Math.cos(elapsed * 2.3) * 0.04;
+    rig.earL.rotation.z = -0.09 + Math.sin(elapsed * 1.4) * 0.025;
+    rig.earR.rotation.z = 0.09 - Math.cos(elapsed * 1.3) * 0.025;
   }
 
   // Damage flash tint

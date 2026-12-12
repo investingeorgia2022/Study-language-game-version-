@@ -2,15 +2,15 @@ import { useT } from "@/lib/i18n";
 import { memo, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { BookmarkCheck, BookmarkPlus, Loader2, ShieldCheck, Sparkles } from "lucide-react";
+import { BookmarkCheck, BookmarkPlus, Globe, Loader2, ShieldCheck, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { recordLearningEvent } from "@/lib/intelligence";
 import { explainGrammar } from "@/lib/learning.functions";
-import { getResult, keyOf, request, retry, useTranslationVersion } from "@/lib/translation-service";
+import { getGoogleResult, getResult, keyOf, request, requestGoogleWord, retry, useTranslationVersion } from "@/lib/translation-service";
 import { sentenceAround, type Lang } from "@/lib/text";
-import type { TranslationMode } from "@/lib/settings";
+import { useSettings, type TranslationMode } from "@/lib/settings";
 import { cn } from "@/lib/utils";
 import { addWord, useMyVocab } from "@/lib/vocab";
 import { useActiveProfile } from "@/lib/profiles";
@@ -114,10 +114,20 @@ function WordContextMenu({ word, src, target, context, aiAllowed, onSelect, chil
   const [grammarLoading, setGrammarLoading] = useState(false);
   const [grammarError, setGrammarError] = useState<string | null>(null);
 
+  const { googleTranslateEnabled } = useSettings();
   const id = keyOf(word, src, target);
   const r = getResult(word, src, target);
+  const g = googleTranslateEnabled ? getGoogleResult(word, src, target) : undefined;
+  const rSource = r?.status === "ok" ? r.source : "";
   const saved = vocab.some((v) => v.id === id);
   const sentence = sentenceAround(context, word) || context.slice(0, 400);
+
+  useEffect(() => {
+    if (!open || !googleTranslateEnabled || src === target) return;
+    if (rSource && rSource !== "google") {
+      requestGoogleWord(word, src, target);
+    }
+  }, [open, googleTranslateEnabled, word, src, target, rSource]);
 
   const handleOpenChange = (value: boolean) => {
     setOpen(value);
@@ -125,7 +135,7 @@ function WordContextMenu({ word, src, target, context, aiAllowed, onSelect, chil
       onSelect();
       if (!r) {
         request([{ text: word, src }], () => target, context, aiAllowed);
-      } else if (r.status === "unavailable" && (r.reason === "error" || r.reason === "unconfigured") && aiAllowed) {
+      } else if (r.status === "unavailable" && (r.reason === "error" || r.reason === "unconfigured") && (aiAllowed || googleTranslateEnabled)) {
         retry(word, src, target, context, aiAllowed);
       }
     }
@@ -139,12 +149,12 @@ function WordContextMenu({ word, src, target, context, aiAllowed, onSelect, chil
       meaning: r.t,
       src,
       target,
-      source: r.source,
+      source: r.source === "dictionary" ? "dictionary" : "ai",
       example: sentence,
       ...(r.lemma ? { lemma: r.lemma } : {}),
       ...(r.ctx ? { ctx: r.ctx } : {}),
       ...(r.pos ? { pos: r.pos } : {}),
-      ...(r.note ? { note: r.note } : {}),
+      ...(r.source === "google" ? { note: "Google Translate" } : r.note ? { note: r.note } : {}),
     });
     toast[ok ? "success" : "info"](ok ? t("სიტყვა შენახულია ლექსიკონში") : t("ეს სიტყვა უკვე ლექსიკონშია"));
   };
@@ -207,7 +217,15 @@ function WordContextMenu({ word, src, target, context, aiAllowed, onSelect, chil
                 <Loader2 className="h-3.5 w-3.5 animate-spin" /> {t("ვთარგმნი…")}
               </p>
             ) : r.status === "ok" ? (
-              <p dir="auto" className="mt-1 text-sm font-medium text-primary">{r.t}</p>
+              <div>
+                <p dir="auto" className="mt-1 text-sm font-medium text-primary">{r.t}</p>
+                {googleTranslateEnabled && r.source !== "google" && g?.status === "ok" && (
+                  <p dir="auto" className="mt-1 flex items-center gap-1 text-[11px] text-sky-400">
+                    <Globe className="h-3 w-3 shrink-0" />
+                    <span>Google: <b className="text-foreground">{g.t}</b></span>
+                  </p>
+                )}
+              </div>
             ) : (
               <p className="mt-1 text-xs text-muted-foreground">
                 {r.reason === "unconfigured"
@@ -222,6 +240,10 @@ function WordContextMenu({ word, src, target, context, aiAllowed, onSelect, chil
             r.source === "dictionary" ? (
               <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-verified/15 px-2 py-0.5 text-[11px] text-verified">
                 <ShieldCheck className="h-3 w-3" /> {t("ლექსიკონი")}
+              </span>
+            ) : r.source === "google" ? (
+              <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-sky-500/15 px-2 py-0.5 text-[11px] text-sky-400">
+                <Globe className="h-3 w-3" /> Google
               </span>
             ) : (
               <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-ai/15 px-2 py-0.5 text-[11px] text-ai">

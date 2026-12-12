@@ -2126,12 +2126,17 @@ export function buildCinemaWorld(
   keyLight.shadow.camera.bottom = -sc;
   keyLight.shadow.camera.near = 2;
   keyLight.shadow.camera.far = 78;
-  keyLight.shadow.bias = -0.00025;
-  keyLight.shadow.normalBias = 0.015;
+  keyLight.shadow.bias = -0.00018;
+  keyLight.shadow.normalBias = 0.012;
   scene.add(keyLight);
   scene.add(keyLight.target);
 
-  const rimLight = new THREE.DirectionalLight(cfg.rimTint, 0.72);
+  // Soft warm bounce light lifting muzzle/cheek fur & paw shadows in close-ups
+  const fillBounce = new THREE.DirectionalLight("#fff1d6", 0.42);
+  fillBounce.position.set(-7, 4.5, 14);
+  scene.add(fillBounce);
+
+  const rimLight = new THREE.DirectionalLight(cfg.rimTint, 0.78);
   rimLight.position.set(-16, 12, -22);
   scene.add(rimLight);
 
@@ -2332,9 +2337,9 @@ export function buildCinemaWorld(
     new THREE.MeshStandardMaterial({
       map: groundPBR.map,
       bumpMap: groundPBR.bumpMap,
-      bumpScale: 0.17,
+      bumpScale: 0.19,
       roughnessMap: groundPBR.roughnessMap,
-      roughness: 0.92,
+      roughness: 0.91,
       metalness: 0.02,
       vertexColors: true,
     }),
@@ -2354,8 +2359,8 @@ export function buildCinemaWorld(
     new THREE.MeshStandardMaterial({
       map: graniteMaps.map,
       bumpMap: graniteMaps.bumpMap,
-      bumpScale: 0.14,
-      roughness: 0.88,
+      bumpScale: 0.16,
+      roughness: 0.86,
       metalness: 0.03,
       vertexColors: true,
     }),

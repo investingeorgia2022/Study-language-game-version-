@@ -14,10 +14,14 @@ import {
   Compass,
   Flame,
   Gem,
+  Globe,
   Heart,
   KeyRound,
   Lock,
+  LogOut,
   MapPin,
+  Maximize2,
+  Minimize2,
   RotateCcw,
   SlidersHorizontal,
   Sparkles,
@@ -28,9 +32,13 @@ import {
   VolumeX,
   X,
   XCircle,
+  ZoomIn,
+  ZoomOut,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useT, useUiLang } from "@/lib/i18n";
+import { useSettings } from "@/lib/settings";
+import { getGoogleResult, requestGoogleWord, useTranslationVersion } from "@/lib/translation-service";
 import type { Lang } from "@/lib/text";
 import { cn } from "@/lib/utils";
 import { sayWord } from "@/lib/voice";
@@ -45,6 +53,11 @@ import {
   type MissionDefinition,
 } from "@/lib/wordquest";
 import type { SubmitMissionClientPayload } from "@/lib/wordquest-client";
+import {
+  getAdaptiveWordProfile,
+  isWordSolved,
+  recordWordAttempt,
+} from "@/lib/wordquest-mastery";
 import {
   CINEMA_CHARACTERS,
   FOX_HERO_ROSTER,
@@ -66,6 +79,7 @@ import {
   type QualityTier,
 } from "@/lib/wordquest3d/materials";
 import {
+  computeCompassDirectionAngleDeg,
   loadPersistedWorldState,
   savePersistedWorldState,
   wordLevelForDifficulty,
@@ -262,6 +276,8 @@ export function WordQuest3DAdventure({
 }: WordQuest3DAdventureProps) {
   const t = useT();
   const { lang: uiLang } = useUiLang();
+  const { googleTranslateEnabled } = useSettings();
+  useTranslationVersion();
   const islandDef = getIsland(islandId);
   const cinemaCfg = getCinemaIslandConfig(islandId);
 
@@ -272,17 +288,46 @@ export function WordQuest3DAdventure({
   activeHeroRef.current = activeHeroId;
 
   const mountRef = useRef<HTMLDivElement>(null);
+  const sectionRef = useRef<HTMLElement>(null);
   const simRef = useRef<WordQuestSimulation | null>(null);
   const worldRefsRef = useRef<CinemaWorldHandles | null>(null);
   const soundRef = useRef(soundEnabled);
   soundRef.current = soundEnabled;
 
   const [qualityTier, setQualityTier] = useState<QualityTier>(loadQualityPref);
+  const autoRecoveredLossRef = useRef(false);
   const [webglFailed, setWebglFailed] = useState(false);
+  const [contextLost, setContextLost] = useState(false);
+  const [webglRetryKey, setWebglRetryKey] = useState(0);
   const [sceneReady, setSceneReady] = useState(false);
+
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    const prevHtml = document.documentElement.style.overscrollBehavior;
+    const prevBody = document.body.style.overscrollBehavior;
+    document.documentElement.style.overscrollBehavior = "none";
+    document.body.style.overscrollBehavior = "none";
+    return () => {
+      document.documentElement.style.overscrollBehavior = prevHtml;
+      document.body.style.overscrollBehavior = prevBody;
+    };
+  }, []);
   const [islandDrawerOpen, setIslandDrawerOpen] = useState(false);
   const [heroDrawerOpen, setHeroDrawerOpen] = useState(false);
   const [wordPouchOpen, setWordPouchOpen] = useState(false);
+  const [closeUpCam, setCloseUpCam] = useState(false);
+  const [isBrowserFs, setIsBrowserFs] = useState(false);
+  const [wanderHint, setWanderHint] = useState<{
+    angleDeg: number;
+    targetKind: string;
+    labelKey: string;
+    distance: number;
+  } | null>(null);
+  const wanderSnoozeUntilRef = useRef(0);
+  const [adaptiveProfile, setAdaptiveProfile] = useState(() =>
+    getAdaptiveWordProfile(learningLang, explanationLang),
+  );
+  const runePromptStartRef = useRef<number>(Date.now());
   const [overlay, setOverlay] = useState<ActiveOverlay>(null);
   const overlayRef = useRef<ActiveOverlay>(null);
   overlayRef.current = overlay;
@@ -358,6 +403,44 @@ export function WordQuest3DAdventure({
     setCutsceneVisible(true);
   }, []);
 
+  const toggleBrowserFullscreen = useCallback(() => {
+    try {
+      if (typeof document === "undefined") return;
+      if (document.fullscreenElement) {
+        void document.exitFullscreen?.().catch(() => {});
+      } else {
+        void sectionRef.current?.requestFullscreen?.().catch(() => {});
+      }
+    } catch {
+      // Ignore unsupported fullscreen API
+    }
+  }, []);
+
+  const handleFloatingExitFullscreen = useCallback(() => {
+    if (typeof document !== "undefined" && document.fullscreenElement) {
+      void document.exitFullscreen?.().catch(() => {});
+      return;
+    }
+    onOpenMissionHub?.();
+  }, [onOpenMissionHub]);
+
+  useEffect(() => {
+    const onFsChange = () => {
+      setIsBrowserFs(Boolean(document.fullscreenElement));
+    };
+    document.addEventListener("fullscreenchange", onFsChange);
+    return () => document.removeEventListener("fullscreenchange", onFsChange);
+  }, []);
+
+  const toggleCloseUpCam = useCallback(() => {
+    setCloseUpCam((prev) => {
+      const next = !prev;
+      camDistRef.current = next ? 2.85 : 7.6;
+      camPitchRef.current = next ? 0.12 : 0.24;
+      return next;
+    });
+  }, []);
+
   const persistCurrentWorld = useCallback(() => {
     if (!simRef.current) return;
     savePersistedWorldState(islandId, simRef.current.toPersistedState());
@@ -365,7 +448,17 @@ export function WordQuest3DAdventure({
 
   const openWordRuneEncounter = useCallback(
     (rune: WordRuneSpec) => {
+      const sim = simRef.current;
+      if (sim?.solvedWordRuneSet.has(rune.id)) return;
       const promptData = getWordRunePromptData(rune, learningLang, explanationLang);
+      if (isWordSolved(learningLang, explanationLang, promptData.promptWord)) {
+        sim?.syncExternallySolvedRunes((r) => {
+          const w = learningLang === "he" ? r.hePointed || r.he : learningLang === "en" ? r.en : r.ka;
+          return isWordSolved(learningLang, explanationLang, w);
+        });
+        return;
+      }
+      runePromptStartRef.current = Date.now();
       setOverlay({
         kind: "word_rune",
         rune,
@@ -542,6 +635,10 @@ export function WordQuest3DAdventure({
 
     const persisted = loadPersistedWorldState(islandId);
     const sim = new WordQuestSimulation(islandId, persisted);
+    sim.syncExternallySolvedRunes((rune) => {
+      const w = learningLang === "he" ? rune.hePointed || rune.he : learningLang === "en" ? rune.en : rune.ka;
+      return isWordSolved(learningLang, explanationLang, w);
+    });
     simRef.current = sim;
 
     setHud({
@@ -565,21 +662,14 @@ export function WordQuest3DAdventure({
 
     let renderer: THREE.WebGLRenderer;
     try {
-      const probeCanvas = document.createElement("canvas");
-      const probeCtx = probeCanvas.getContext("webgl2") ?? probeCanvas.getContext("webgl");
-      if (!probeCtx) {
-        setWebglFailed(true);
-        return;
-      }
-      const isSoftwareGl = detectSoftwareWebGL(probeCtx);
-      probeCtx.getExtension("WEBGL_lose_context")?.loseContext();
-
       const compact = typeof window !== "undefined" && window.innerWidth < 640;
 
       renderer = new THREE.WebGLRenderer({
-        antialias: !isSoftwareGl,
+        antialias: !compact,
         powerPreference: compact ? "default" : "high-performance",
       });
+      const glCtx = renderer.getContext();
+      const isSoftwareGl = detectSoftwareWebGL(glCtx);
       const quality = resolveQualityProfile(
         qualityTier,
         isSoftwareGl,
@@ -587,7 +677,8 @@ export function WordQuest3DAdventure({
         renderer.capabilities.getMaxAnisotropy(),
       );
 
-      renderer.setPixelRatio(quality.dpr);
+      const effectiveDpr = compact ? Math.min(quality.dpr, 1.35) : quality.dpr;
+      renderer.setPixelRatio(effectiveDpr);
       renderer.outputColorSpace = THREE.SRGBColorSpace;
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
       renderer.toneMappingExposure = 1.12;
@@ -613,13 +704,16 @@ export function WordQuest3DAdventure({
 
       const camera = new THREE.PerspectiveCamera(46, width / height, 0.2, 260);
 
-      const pmrem = new THREE.PMREMGenerator(renderer);
-      const roomEnv = new RoomEnvironment();
-      const envRT = pmrem.fromScene(roomEnv, 0.04);
-      scene.environment = envRT.texture;
-      scene.environmentIntensity = 0.42;
-      roomEnv.dispose();
-      pmrem.dispose();
+      let envRT: THREE.WebGLRenderTarget | null = null;
+      if (!compact && !isSoftwareGl) {
+        const pmrem = new THREE.PMREMGenerator(renderer);
+        const roomEnv = new RoomEnvironment();
+        envRT = pmrem.fromScene(roomEnv, 0.04);
+        scene.environment = envRT.texture;
+        scene.environmentIntensity = 0.42;
+        roomEnv.dispose();
+        pmrem.dispose();
+      }
 
       // Build Cinema 3D World Stage + Selectable 3D Fox Hero + Guardian NPCs + Bosses + VFX
       const worldHandles = buildCinemaWorld(
@@ -766,7 +860,7 @@ export function WordQuest3DAdventure({
 
       const onWheel = (e: WheelEvent) => {
         e.preventDefault();
-        camDistRef.current = THREE.MathUtils.clamp(camDistRef.current + e.deltaY * 0.008, 4.2, 16.5);
+        camDistRef.current = THREE.MathUtils.clamp(camDistRef.current + e.deltaY * 0.008, 2.3, 16.5);
       };
 
       renderer.domElement.addEventListener("pointerdown", onCanvasPointerDown);
@@ -775,11 +869,45 @@ export function WordQuest3DAdventure({
       renderer.domElement.addEventListener("pointercancel", onCanvasPointerUp);
       renderer.domElement.addEventListener("wheel", onWheel, { passive: false });
 
+      let isContextLost = false;
+      let lostTimer: number | null = null;
       const onContextLost = (e: Event) => {
         e.preventDefault();
-        setWebglFailed(true);
+        isContextLost = true;
+        setContextLost(true);
+        if (lostTimer !== null) window.clearTimeout(lostTimer);
+        lostTimer = window.setTimeout(() => {
+          if (disposed || !isContextLost) return;
+          if (!autoRecoveredLossRef.current && qualityTier !== "eco") {
+            autoRecoveredLossRef.current = true;
+            setContextLost(false);
+            setQualityTier("eco");
+            try {
+              window.localStorage.setItem(QUALITY_STORAGE_KEY, "eco");
+            } catch {
+              // Ignore storage errors
+            }
+            setWebglRetryKey((k) => k + 1);
+            return;
+          }
+          setWebglFailed(true);
+        }, 2800);
+      };
+      const onContextRestored = () => {
+        isContextLost = false;
+        if (lostTimer !== null) {
+          window.clearTimeout(lostTimer);
+          lostTimer = null;
+        }
+        setContextLost(false);
+        const nw = Math.max(1, container.clientWidth);
+        const nh = Math.max(1, container.clientHeight);
+        camera.aspect = nw / nh;
+        camera.updateProjectionMatrix();
+        renderer.setSize(nw, nh, false);
       };
       renderer.domElement.addEventListener("webglcontextlost", onContextLost);
+      renderer.domElement.addEventListener("webglcontextrestored", onContextRestored);
 
       const resizeObserver =
         typeof ResizeObserver !== "undefined"
@@ -802,6 +930,10 @@ export function WordQuest3DAdventure({
 
       let hudSyncAccum = 0;
       let footstepAccum = 0;
+      let wanderSeconds = 0;
+      let lastProgressSnapshot = `${sim.solvedWordRuneSet.size}:${sim.openedChestSet.size}:${sim.unlockedGateSet.size}:${sim.coinsCollected}:${sim.crystalsCollected}`;
+      let minTargetDist = Number.POSITIVE_INFINITY;
+      let prevTargetId = "";
       let disposed = false;
       let frameId = 0;
       const clock = new THREE.Clock();
@@ -1075,6 +1207,34 @@ export function WordQuest3DAdventure({
         const speedHoriz = Math.hypot(sim.player.vx, sim.player.vz);
         const speedNorm = THREE.MathUtils.clamp(speedHoriz / 8.5, 0, 1);
 
+        const currentSnapshot = `${sim.solvedWordRuneSet.size}:${sim.openedChestSet.size}:${sim.unlockedGateSet.size}:${sim.coinsCollected}:${sim.crystalsCollected}`;
+        const navTarget = sim.getNextObjectiveTarget(nextIslandReadyRef.current);
+        if (currentSnapshot !== lastProgressSnapshot) {
+          lastProgressSnapshot = currentSnapshot;
+          wanderSeconds = 0;
+          minTargetDist = Number.POSITIVE_INFINITY;
+        } else if (pausedRef.current || overlayRef.current !== null || cutsceneTimerRef.current > 0) {
+          wanderSeconds = Math.max(0, wanderSeconds - dt * 0.5);
+        } else if (navTarget) {
+          if (navTarget.id !== prevTargetId) {
+            prevTargetId = navTarget.id;
+            minTargetDist = navTarget.distance;
+          }
+          if (navTarget.distance < 3.8) {
+            wanderSeconds = 0;
+            minTargetDist = navTarget.distance;
+          } else if (speedHoriz > 0.35) {
+            if (navTarget.distance < minTargetDist - 2.2) {
+              minTargetDist = navTarget.distance;
+              wanderSeconds = Math.max(0, wanderSeconds - dt * 1.2);
+            } else if (navTarget.distance > minTargetDist + 1.5) {
+              wanderSeconds += dt * 1.3;
+            } else {
+              wanderSeconds += dt;
+            }
+          }
+        }
+
         if (speedNorm > 0.18 && sim.player.grounded && !isReduced) {
           footstepAccum += dt * (0.8 + speedNorm * 1.4);
           if (footstepAccum >= 0.28) {
@@ -1344,12 +1504,17 @@ export function WordQuest3DAdventure({
             camera.updateProjectionMatrix();
           }
 
+          const closeBlend = THREE.MathUtils.clamp((4.1 - dist) / 1.8, 0, 1);
           desiredCamPos.set(
             sim.player.x + Math.sin(yaw) * horizDist,
-            sim.player.y + 1.2 + Math.sin(pitch) * dist + camBob,
+            sim.player.y + THREE.MathUtils.lerp(1.2, 0.92, closeBlend) + Math.sin(pitch) * dist + camBob,
             sim.player.z + Math.cos(yaw) * horizDist,
           );
-          desiredLookAt.set(sim.player.x, sim.player.y + 0.95 + (sim.player.animState === "jumping" ? 0.35 : 0), sim.player.z);
+          desiredLookAt.set(
+            sim.player.x,
+            sim.player.y + THREE.MathUtils.lerp(0.95, 0.84, closeBlend) + (sim.player.animState === "jumping" ? 0.35 : 0),
+            sim.player.z,
+          );
         }
 
         const dampRate = 9.2;
@@ -1412,6 +1577,32 @@ export function WordQuest3DAdventure({
             bossDefeated: sim.boss ? sim.boss.defeated : false,
             nearby,
           });
+
+          if (
+            !pausedRef.current &&
+            overlayRef.current === null &&
+            cutsceneTimerRef.current <= 0 &&
+            navTarget &&
+            navTarget.distance >= 4.0 &&
+            wanderSeconds >= 6.8 &&
+            Date.now() > wanderSnoozeUntilRef.current
+          ) {
+            const angleDeg = computeCompassDirectionAngleDeg(
+              sim.player.x,
+              sim.player.z,
+              navTarget.x,
+              navTarget.z,
+              camYawRef.current,
+            );
+            setWanderHint({
+              angleDeg,
+              targetKind: navTarget.kind,
+              labelKey: navTarget.labelKey,
+              distance: navTarget.distance,
+            });
+          } else {
+            setWanderHint((prev) => (prev ? null : prev));
+          }
         }
       };
 
@@ -1422,7 +1613,7 @@ export function WordQuest3DAdventure({
       const loop = () => {
         if (disposed) return;
         const dt = Math.min(0.05, Math.max(0.001, clock.getDelta()));
-        if (document.visibilityState !== "hidden") {
+        if (document.visibilityState !== "hidden" && !isContextLost) {
           stepAndSyncScene(dt);
           renderer.render(scene, camera);
         }
@@ -1441,6 +1632,7 @@ export function WordQuest3DAdventure({
 
       return () => {
         disposed = true;
+        if (lostTimer !== null) window.clearTimeout(lostTimer);
         window.cancelAnimationFrame(frameId);
         window.clearTimeout(frameId);
         resizeObserver?.disconnect();
@@ -1450,9 +1642,10 @@ export function WordQuest3DAdventure({
         renderer.domElement.removeEventListener("pointercancel", onCanvasPointerUp);
         renderer.domElement.removeEventListener("wheel", onWheel);
         renderer.domElement.removeEventListener("webglcontextlost", onContextLost);
+        renderer.domElement.removeEventListener("webglcontextrestored", onContextRestored);
         worldHandles.disposeExtraTextures();
         reg.disposeAll();
-        envRT.dispose();
+        envRT?.dispose();
         renderer.dispose();
       };
     } catch (err) {
@@ -1460,7 +1653,7 @@ export function WordQuest3DAdventure({
       setWebglFailed(true);
       return;
     }
-  }, [islandId, qualityTier]);
+  }, [islandId, qualityTier, webglRetryKey]);
 
   useEffect(() => {
     worldRefsRef.current?.swapHeroFox(activeHeroId);
@@ -1540,7 +1733,12 @@ export function WordQuest3DAdventure({
 
   const handleOverlayMissionFinish = async (payload: SubmitMissionClientPayload) => {
     const currentOverlay = overlay;
-    const res = await onCompleteMission(payload);
+    let res: { stars: number; totalXp?: number; coinsEarned?: number } | void;
+    try {
+      res = await onCompleteMission(payload);
+    } catch {
+      res = undefined;
+    }
     const stars = res?.stars ?? (payload.localSummaryFallback.correctCount > 0 ? 2 : 0);
     const xpEarned = res?.totalXp ?? payload.localSummaryFallback.correctCount * 15;
     let coinsEarned = res?.coinsEarned ?? payload.localSummaryFallback.correctCount * 12;
@@ -1599,6 +1797,7 @@ export function WordQuest3DAdventure({
   const resetCameraAndPlayer = () => {
     const sim = simRef.current;
     if (!sim) return;
+    setCloseUpCam(false);
     camYawRef.current = 0;
     camPitchRef.current = 0.24;
     camDistRef.current = 7.6;
@@ -1616,6 +1815,23 @@ export function WordQuest3DAdventure({
     if (!sim) return;
     const choice = overlay.options[idx];
     if (!choice) return;
+
+    const promptWord =
+      learningLang === "he"
+        ? overlay.rune.hePointed || overlay.rune.he
+        : learningLang === "en"
+          ? overlay.rune.en
+          : overlay.rune.ka;
+    const responseMs = Math.max(250, Date.now() - runePromptStartRef.current);
+    const masteryRes = recordWordAttempt({
+      learningLang,
+      explanationLang,
+      word: promptWord,
+      correct: choice.isCorrect,
+      responseMs,
+      itemDifficulty: overlay.rune.difficulty,
+    });
+    setAdaptiveProfile(getAdaptiveWordProfile(learningLang, explanationLang));
 
     const result = sim.solveWordRune(overlay.rune.id, choice.isCorrect);
     if (result.success) {
@@ -1637,6 +1853,8 @@ export function WordQuest3DAdventure({
       }));
       if (result.unlockedNextLevel) {
         showBanner(`${t("გილოცავ! გაიხსნა სიტყვების დონე")} ${result.unlockedNextLevel}!`);
+      } else if (masteryRes.leveledUp) {
+        showBanner(`${t("სიტყვების ოსტატობის დონე გაიზარდა!")} Lv.${masteryRes.courseLevel}`);
       }
       setOverlay({
         ...overlay,
@@ -1690,6 +1908,11 @@ export function WordQuest3DAdventure({
     }
   };
 
+  const nextIsland = WORDQUEST_ISLANDS.find((isl) => isl.order === islandDef.order + 1) ?? null;
+  const nextIslandReady = nextIsland ? isIslandUnlocked(nextIsland, totalStars) : false;
+  const nextIslandReadyRef = useRef(nextIslandReady);
+  nextIslandReadyRef.current = nextIslandReady;
+
   const nearbyPrompt = nearbyActionText(hud.nearby);
   const qualityLabel =
     qualityTier === "high" ? t("მაღალი") : qualityTier === "eco" ? t("ეკო") : t("ავტო");
@@ -1702,9 +1925,10 @@ export function WordQuest3DAdventure({
 
   return (
     <section
+      ref={sectionRef}
       data-testid="wordquest-3d-adventure"
       aria-label={t("WordQuest 3D სათავგადასავლო სამყარო")}
-      className="relative h-[78dvh] min-h-[520px] w-full overflow-hidden rounded-3xl border border-amber-400/40 bg-slate-950 shadow-2xl select-none"
+      className="fixed inset-0 z-50 h-dvh w-screen overflow-hidden overscroll-none bg-slate-950 select-none"
     >
       {/* WebGL Cinema 3D Canvas Host OR Graceful Cinema-Artwork Fallback */}
       {webglFailed ? (
@@ -1724,11 +1948,26 @@ export function WordQuest3DAdventure({
             <p className="text-sm text-slate-300">
               {t("ამ მოწყობილობაზე 3D WebGL კონტექსტი დროებით მიუწვდომელია — შეგიძლია გააგრძელო მისიების და კუნძულების რეჟიმით.")}
             </p>
-            {onOpenMissionHub ? (
-              <Button type="button" onClick={onOpenMissionHub} className="bg-gold text-primary-foreground">
-                {t("მისიების გახსნა")}
+            <div className="flex flex-wrap justify-center gap-2 pt-1">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  setWebglFailed(false);
+                  setContextLost(false);
+                  setWebglRetryKey((k) => k + 1);
+                }}
+                className="border-amber-400/45 bg-slate-900/90 text-amber-200 hover:bg-slate-800"
+              >
+                <RotateCcw className="mr-1.5 h-4 w-4" />
+                {t("3D სცენის აღდგენა")}
               </Button>
-            ) : null}
+              {onOpenMissionHub ? (
+                <Button type="button" onClick={onOpenMissionHub} className="bg-gold text-primary-foreground">
+                  {t("მისიების გახსნა")}
+                </Button>
+              ) : null}
+            </div>
           </div>
         </div>
       ) : (
@@ -1740,7 +1979,7 @@ export function WordQuest3DAdventure({
         />
       )}
 
-      {/* Initial Loading Curtain */}
+      {/* Initial Loading Curtain or Temporary Context-Lost Recovery Banner */}
       {!sceneReady && !webglFailed ? (
         <div className="pointer-events-none absolute inset-0 z-10 grid place-items-center bg-slate-950/90 text-amber-200">
           <div className="space-y-2 text-center">
@@ -1748,10 +1987,17 @@ export function WordQuest3DAdventure({
             <p className="font-display text-lg font-bold">{t("Cinema 3D სამყარო იტვირთება...")}</p>
           </div>
         </div>
+      ) : contextLost && !webglFailed ? (
+        <div className="pointer-events-none absolute inset-0 z-10 grid place-items-center bg-slate-950/75 text-amber-200">
+          <div className="space-y-2 rounded-2xl border border-amber-400/40 bg-slate-950/90 px-5 py-4 text-center shadow-2xl">
+            <Sparkles className="mx-auto h-7 w-7 animate-spin text-amber-400" />
+            <p className="font-display text-sm font-bold">{t("3D გრაფიკა აღდგება...")}</p>
+          </div>
+        </div>
       ) : null}
 
       {/* CINEMA 3D INTRO SWOOP LETTERBOX SUBTITLE (Non-blocking — lets controls stay clickable) */}
-      {cutsceneVisible && sceneReady && !webglFailed ? (
+      {cutsceneVisible && sceneReady && !webglFailed && overlay === null ? (
         <div className="pointer-events-none absolute inset-x-4 bottom-36 z-20 mx-auto flex max-w-2xl items-center justify-between gap-3 rounded-2xl border border-amber-400/50 bg-slate-950/88 px-4 py-2.5 text-slate-100 shadow-2xl md:bottom-20">
           <div className="flex items-center gap-2.5 text-xs sm:text-sm">
             <Clapperboard className="h-4 w-4 shrink-0 text-amber-400" />
@@ -1770,232 +2016,352 @@ export function WordQuest3DAdventure({
         </div>
       ) : null}
 
-      {/* TOP FANTASY GAMEPLAY HUD — Ultra-compact single-tier symmetrical luxury layout */}
-      <div className="pointer-events-none absolute inset-x-2 top-2 z-20 flex items-center justify-between gap-1 sm:inset-x-3 sm:top-2.5">
-        {/* Left Wing: Selectable Fox Hero Button + Hearts + Level (Compact Capsule) */}
-        <div className="pointer-events-auto flex h-7 items-center gap-1.5 rounded-full border border-amber-400/40 bg-slate-950/90 px-1.5 shadow-md">
+      {/* TOP FANTASY GAMEPLAY HUD — Symmetrical 2-Row Non-Wrapping Bar */}
+      <div className="pointer-events-none absolute inset-x-2 top-2 z-20 flex flex-col gap-1.5 sm:inset-x-3 sm:top-2.5">
+        {/* Row 1: Left Hero/HP | Center Island | Right Treasures/Quality/Audio */}
+        <div className="grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-1.5">
+          {/* Left Capsule: Hero Switcher + Hearts + Level */}
+          <div className="pointer-events-auto flex h-8 shrink-0 items-center gap-1 rounded-full border border-amber-400/45 bg-slate-950/90 px-1.5 shadow-md backdrop-blur-md">
+            <button
+              type="button"
+              data-testid="wq3d-hero-switcher-btn"
+              onClick={() => {
+                setHeroDrawerOpen((v) => !v);
+                setIslandDrawerOpen(false);
+                setWordPouchOpen(false);
+              }}
+              title={t("მელას არჩევა")}
+              aria-label={t("მელას არჩევა")}
+              className="press flex items-center gap-1 rounded-full pr-0.5 hover:opacity-90"
+            >
+              <div className="h-5 w-5 shrink-0 overflow-hidden rounded-full border border-amber-400/80 shadow-inner">
+                <LexiCinemaMedallion portraitUrl={activeHeroMeta.portraitUrl} alt={t(activeHeroMeta.nameKey)} />
+              </div>
+              <span className="hidden sm:inline max-w-[74px] truncate text-[10px] font-bold text-amber-200">
+                {t("მელები")}
+              </span>
+            </button>
+            <div aria-label={t("მოთამაშის სიცოცხლე")} className="flex items-center gap-0.5">
+              {Array.from({ length: hud.maxHearts }).map((_, idx) => (
+                <Heart
+                  key={idx}
+                  className={cn(
+                    "h-2.5 w-2.5 drop-shadow",
+                    idx < hud.hearts ? "fill-rose-500 text-rose-300" : "fill-slate-800 text-slate-600",
+                  )}
+                />
+              ))}
+            </div>
+            <span className="text-[10px] font-bold tracking-wide text-amber-200 tabular-nums">
+              Lv.{playerLevel}
+            </span>
+          </div>
+
+          {/* Center Symmetrical Island Selector */}
           <button
             type="button"
-            data-testid="wq3d-hero-switcher-btn"
+            data-testid="wq3d-island-switcher-btn"
             onClick={() => {
-              setHeroDrawerOpen((v) => !v);
-              setIslandDrawerOpen(false);
+              setIslandDrawerOpen((v) => !v);
+              setHeroDrawerOpen(false);
               setWordPouchOpen(false);
             }}
-            title={t("მელას არჩევა")}
-            aria-label={t("მელას არჩევა")}
-            className="press flex items-center gap-1 rounded-full pr-1 hover:opacity-90"
+            className="press pointer-events-auto flex h-8 w-full max-w-[154px] justify-self-center items-center justify-center gap-1 rounded-full border border-amber-400/45 bg-slate-950/90 px-2 text-[10px] sm:max-w-[220px] sm:text-[11px] font-bold text-slate-100 shadow-md backdrop-blur-md hover:border-amber-300"
           >
-            <div className="h-5 w-5 shrink-0 overflow-hidden rounded-full border border-amber-400/80 shadow-inner">
-              <LexiCinemaMedallion portraitUrl={activeHeroMeta.portraitUrl} alt={t(activeHeroMeta.nameKey)} />
-            </div>
-            <span className="hidden xs:inline max-w-[74px] truncate text-[9px] font-bold text-amber-200">
-              {t("მელები")}
-            </span>
+            <span className="shrink-0 text-xs">{islandDef.emblem}</span>
+            <span className="truncate">{t(islandDef.nameKey)}</span>
+            <MapPin className="h-2.5 w-2.5 shrink-0 text-amber-400" />
           </button>
-          <div
-            aria-label={t("მოთამაშის სიცოცხლე")}
-            className="flex items-center gap-0.5"
-          >
-            {Array.from({ length: hud.maxHearts }).map((_, idx) => (
-              <Heart
-                key={idx}
-                className={cn(
-                  "h-2.5 w-2.5 drop-shadow",
-                  idx < hud.hearts
-                    ? "fill-rose-500 text-rose-300"
-                    : "fill-slate-800 text-slate-600",
-                )}
-              />
-            ))}
+
+          {/* Right Capsule: Treasures + Quality + Sound (+ Desktop Quick Tools) */}
+          <div className="pointer-events-auto flex h-8 shrink-0 items-center gap-1 rounded-full border border-amber-400/45 bg-slate-950/90 px-1.5 shadow-md backdrop-blur-md">
+            <div className="flex items-center gap-1 px-0.5 text-[10px] font-bold text-slate-100 tabular-nums">
+              <span className="inline-flex items-center gap-0.5 text-amber-300">
+                <Coins className="h-2.5 w-2.5 text-amber-400" />
+                {hud.coins}
+              </span>
+              <span className="inline-flex items-center gap-0.5 text-yellow-200">
+                <Star className="h-2.5 w-2.5 fill-amber-400 text-amber-400" />
+                {totalStars}
+              </span>
+              {hud.crystals > 0 ? (
+                <span className="hidden sm:inline-flex items-center gap-0.5 text-sky-300">
+                  <Gem className="h-2.5 w-2.5" />
+                  {hud.crystals}
+                </span>
+              ) : null}
+            </div>
+
+            <span aria-hidden="true" className="h-3.5 w-px bg-white/15" />
+
+            <button
+              type="button"
+              data-testid="wq3d-quality-btn"
+              onClick={cycleQualityTier}
+              title={t("3D გრაფიკის ხარისხი")}
+              aria-label={`${t("3D გრაფიკის ხარისხი")}: ${qualityLabel}`}
+              className="press flex h-6 items-center gap-1 rounded-full bg-slate-900/90 px-1.5 text-[9.5px] font-bold text-amber-200 hover:bg-slate-800 sm:px-2"
+            >
+              <SlidersHorizontal className="h-2.5 w-2.5 text-amber-400" />
+              <span>{qualityLabel}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={onToggleSound}
+              aria-label={t("ხმოვანი ეფექტები")}
+              className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-slate-900/90 text-slate-200 hover:bg-slate-800"
+            >
+              {soundEnabled ? (
+                <Volume2 className="h-3 w-3 text-emerald-400" />
+              ) : (
+                <VolumeX className="h-3 w-3 text-slate-400" />
+              )}
+            </button>
+
+            <button
+              type="button"
+              data-testid="wq3d-fullscreen-btn"
+              onClick={toggleBrowserFullscreen}
+              title={isBrowserFs ? t("სრული ეკრანიდან გამოსვლა") : t("მთელი ეკრანი")}
+              aria-label={isBrowserFs ? t("სრული ეკრანიდან გამოსვლა") : t("მთელი ეკრანი")}
+              className="hidden sm:grid h-6 w-6 shrink-0 place-items-center rounded-full bg-slate-900/90 text-slate-200 hover:bg-slate-800"
+            >
+              {isBrowserFs ? <Minimize2 className="h-3 w-3 text-amber-300" /> : <Maximize2 className="h-3 w-3" />}
+            </button>
+
+            <button
+              type="button"
+              onClick={replayCinemaIntro}
+              title={t("კინო შესავალი")}
+              aria-label={t("კინო შესავალი")}
+              className="hidden md:grid h-6 w-6 shrink-0 place-items-center rounded-full bg-slate-900/90 text-amber-300 hover:bg-slate-800"
+            >
+              <Clapperboard className="h-3 w-3" />
+            </button>
+
+            <button
+              type="button"
+              onClick={resetCameraAndPlayer}
+              title={t("კამერის და პოზიციის განულება")}
+              aria-label={t("კამერის და პოზიციის განულება")}
+              className="hidden sm:grid h-6 w-6 shrink-0 place-items-center rounded-full bg-slate-900/90 text-slate-200 hover:bg-slate-800"
+            >
+              <RotateCcw className="h-3 w-3" />
+            </button>
+
+            {onOpenMissionHub ? (
+              <button
+                type="button"
+                data-testid="wq3d-exit-btn"
+                onClick={onOpenMissionHub}
+                title={t("თამაშიდან გამოსვლა")}
+                aria-label={t("თამაშიდან გამოსვლა")}
+                className="hidden sm:grid h-6 w-6 shrink-0 place-items-center rounded-full bg-rose-500/15 text-rose-200 hover:bg-rose-500/25"
+              >
+                <LogOut className="h-3 w-3" />
+              </button>
+            ) : null}
           </div>
-          <span className="text-[10px] font-bold tracking-wide text-amber-200 tabular-nums">
-            Lv.{playerLevel}
-          </span>
         </div>
 
-        {/* Center: Slim Island Indicator & Switcher */}
-        <button
-          type="button"
-          data-testid="wq3d-island-switcher-btn"
-          onClick={() => {
-            setIslandDrawerOpen((v) => !v);
-            setHeroDrawerOpen(false);
-            setWordPouchOpen(false);
-          }}
-          className="press pointer-events-auto flex h-7 items-center gap-1 rounded-full border border-amber-400/40 bg-slate-950/90 px-2 text-[10px] sm:text-[11px] font-bold text-slate-100 shadow-md hover:border-amber-300"
-        >
-          <span className="text-xs">{islandDef.emblem}</span>
-          <span className="max-w-[80px] truncate sm:max-w-[160px]">{t(islandDef.nameKey)}</span>
-          <MapPin className="h-2.5 w-2.5 text-amber-400 shrink-0" />
-        </button>
-
-        {/* Right Wing: Treasures + Quality + Sound + Quick Tools */}
-        <div className="pointer-events-auto flex items-center gap-1">
-          {/* Treasure Counters Capsule */}
-          <div className="flex h-7 items-center gap-1.5 rounded-full border border-amber-400/35 bg-slate-950/90 px-2 text-[10px] font-bold text-slate-100 shadow-md tabular-nums">
-            <span className="inline-flex items-center gap-0.5 text-amber-300">
-              <Coins className="h-2.5 w-2.5 text-amber-400" />
-              {hud.coins}
-            </span>
-            <span className="inline-flex items-center gap-0.5 text-yellow-200">
-              <Star className="h-2.5 w-2.5 fill-amber-400 text-amber-400" />
-              {totalStars}
-            </span>
-            {hud.crystals > 0 ? (
-              <span className="hidden xs:inline-flex items-center gap-0.5 text-sky-300">
-                <Gem className="h-2.5 w-2.5" />
-                {hud.crystals}
+        {/* Row 2: Symmetrical Single-Line Bar — Word Pouch + Next Island + Icon-Only Utility Pair */}
+        <div className="flex w-full flex-nowrap items-center justify-between gap-1.5">
+          <div className="flex min-w-0 items-center gap-1.5">
+            <button
+              type="button"
+              data-testid="wq3d-word-pouch-btn"
+              onClick={() => {
+                setWordPouchOpen((v) => !v);
+                setHeroDrawerOpen(false);
+                setIslandDrawerOpen(false);
+              }}
+              className="press pointer-events-auto flex h-7 shrink-0 items-center gap-1 rounded-full border border-emerald-400/45 bg-slate-950/90 px-2 text-[9.5px] sm:text-[10px] font-bold text-slate-100 shadow-md backdrop-blur-md hover:border-emerald-300 tabular-nums"
+            >
+              <BookOpen className="h-3 w-3 shrink-0 text-emerald-400" />
+              <span className="shrink-0 rounded-full bg-emerald-500/20 px-1.5 py-0.5 text-[9px] font-extrabold text-emerald-300">
+                {t("დონე")} {hud.wordLevel}/3
               </span>
+              <span className="hidden sm:inline text-sky-300">
+                Lv.{adaptiveProfile.courseLevel}/5
+              </span>
+              <span className="hidden sm:inline">{t("გზის სიტყვები:")}</span>
+              <span className="shrink-0">
+                {hud.solvedWordsCount}/{hud.totalWordsCount}
+              </span>
+              <span className="inline-flex shrink-0 items-center gap-0.5 text-amber-300">
+                <Trophy className="h-2.5 w-2.5 text-amber-400" />
+                {hud.wordScore}
+              </span>
+              {hud.wordCombo >= 2 ? (
+                <span className="hidden sm:inline-flex shrink-0 items-center gap-0.5 rounded-full bg-orange-500/25 px-1.5 py-0.5 text-[9px] text-orange-300">
+                  <Flame className="h-2.5 w-2.5 text-orange-400" />x{hud.wordCombo}
+                </span>
+              ) : null}
+            </button>
+
+            {nextIsland ? (
+              nextIslandReady ? (
+                <button
+                  type="button"
+                  data-testid="wq3d-next-island-pill"
+                  onClick={() => onSelectIslandId(nextIsland.id)}
+                  title={t("ჩრდილოეთის ცის პორტალით ან აქ დაჭერით გადახვალ შემდეგ კუნძულზე")}
+                  className="press pointer-events-auto flex h-7 min-w-0 max-w-[116px] sm:max-w-[180px] items-center gap-1 rounded-full border border-emerald-400/55 bg-emerald-950/90 px-2 text-[9.5px] sm:text-[10px] font-extrabold text-emerald-200 shadow-md backdrop-blur-md hover:border-emerald-300"
+                >
+                  <span className="shrink-0">{nextIsland.emblem}</span>
+                  <span className="truncate">{t(nextIsland.nameKey)}</span>
+                  <span className="shrink-0">→</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  data-testid="wq3d-next-island-pill"
+                  onClick={() =>
+                    showBanner(
+                      `${t("შემდეგი კუნძული")} (${t(nextIsland.nameKey)}) ${t("გაიხსნება")} ${nextIsland.starsRequired} ⭐-ზე — ${t("შეასრულე მისიები და გაემართე ჩრდილოეთის პორტალთან!")}`,
+                    )
+                  }
+                  className="press pointer-events-auto flex h-7 shrink-0 items-center gap-1 rounded-full border border-amber-400/35 bg-slate-950/90 px-2 text-[9.5px] sm:text-[10px] font-bold text-slate-300 shadow-md backdrop-blur-md tabular-nums"
+                >
+                  <Lock className="h-2.5 w-2.5 text-amber-400" />
+                  <span>
+                    {nextIsland.emblem} {totalStars}/{nextIsland.starsRequired} ⭐
+                  </span>
+                </button>
+              )
             ) : null}
           </div>
 
-          {/* Quality Preset Toggle */}
-          <button
-            type="button"
-            data-testid="wq3d-quality-btn"
-            onClick={cycleQualityTier}
-            title={t("3D გრაფიკის ხარისხი")}
-            aria-label={`${t("3D გრაფიკის ხარისხი")}: ${qualityLabel}`}
-            className="press flex h-7 items-center gap-1 rounded-full border border-amber-400/30 bg-slate-950/90 px-2 text-[9px] font-bold text-amber-200 shadow-md hover:border-amber-400/60"
-          >
-            <SlidersHorizontal className="h-2.5 w-2.5 text-amber-400" />
-            <span>{qualityLabel}</span>
-          </button>
+          {/* Right Utility Pair: Close-Up Camera + Textless Icon-Only Exit Fullscreen */}
+          <div className="pointer-events-auto flex shrink-0 items-center gap-1">
+            <button
+              type="button"
+              data-testid="wq3d-closeup-btn"
+              onClick={toggleCloseUpCam}
+              title={closeUpCam ? t("შორი კამერა") : t("ახლო ხედი მელაზე")}
+              aria-label={closeUpCam ? t("შორი კამერა") : t("ახლო ხედი მელაზე")}
+              className={cn(
+                "grid h-7 w-7 shrink-0 place-items-center rounded-full border shadow-md backdrop-blur-md",
+                closeUpCam
+                  ? "border-amber-400 bg-amber-500/25 text-amber-200"
+                  : "border-white/20 bg-slate-950/90 text-slate-200 hover:border-amber-400/50",
+              )}
+            >
+              {closeUpCam ? <ZoomOut className="h-3.5 w-3.5" /> : <ZoomIn className="h-3.5 w-3.5" />}
+            </button>
 
-          {/* Quick Sound Toggle */}
-          <button
-            type="button"
-            onClick={onToggleSound}
-            aria-label={t("ხმოვანი ეფექტები")}
-            className="grid h-7 w-7 place-items-center rounded-full border border-white/15 bg-slate-950/90 text-slate-200 shadow-md hover:border-amber-400/50"
-          >
-            {soundEnabled ? (
-              <Volume2 className="h-3 w-3 text-emerald-400" />
-            ) : (
-              <VolumeX className="h-3 w-3 text-slate-400" />
-            )}
-          </button>
-
-          {/* Replay Cinematic Intro (Icon only on larger screens) */}
-          <button
-            type="button"
-            onClick={replayCinemaIntro}
-            title={t("კინო შესავალი")}
-            aria-label={t("კინო შესავალი")}
-            className="hidden sm:grid h-7 w-7 place-items-center rounded-full border border-white/15 bg-slate-950/90 text-amber-300 shadow-md hover:border-amber-400/50"
-          >
-            <Clapperboard className="h-3 w-3" />
-          </button>
-
-          {/* Reset Camera & Position (Icon only on larger screens) */}
-          <button
-            type="button"
-            onClick={resetCameraAndPlayer}
-            title={t("კამერის და პოზიციის განულება")}
-            aria-label={t("კამერის და პოზიციის განულება")}
-            className="hidden sm:grid h-7 w-7 place-items-center rounded-full border border-white/15 bg-slate-950/90 text-slate-200 shadow-md hover:border-amber-400/50"
-          >
-            <RotateCcw className="h-3 w-3" />
-          </button>
-        </div>
-      </div>
-
-      {/* ON-PATH WORD QUEST PROGRESS HUD STRIP (Top-Left below hero pill) */}
-      <div className="pointer-events-none absolute left-2 top-11 z-20 flex flex-wrap items-center gap-1.5 sm:left-3">
-        <button
-          type="button"
-          data-testid="wq3d-word-pouch-btn"
-          onClick={() => {
-            setWordPouchOpen((v) => !v);
-            setHeroDrawerOpen(false);
-            setIslandDrawerOpen(false);
-          }}
-          className="press pointer-events-auto flex h-7 items-center gap-1.5 rounded-full border border-emerald-400/45 bg-slate-950/90 px-2.5 text-[10px] font-bold text-slate-100 shadow-md hover:border-emerald-300 tabular-nums"
-        >
-          <BookOpen className="h-3 w-3 text-emerald-400" />
-          <span className="rounded bg-emerald-500/20 px-1.5 py-0.5 text-[9px] font-extrabold text-emerald-300">
-            {t("დონე")} {hud.wordLevel}/3
-          </span>
-          <span>
-            {t("გზის სიტყვები:")} {hud.solvedWordsCount}/{hud.totalWordsCount}
-          </span>
-          <span className="inline-flex items-center gap-0.5 text-amber-300">
-            <Trophy className="h-2.5 w-2.5 text-amber-400" />
-            {hud.wordScore}
-          </span>
-          {hud.wordCombo >= 2 ? (
-            <span className="inline-flex items-center gap-0.5 rounded-full bg-orange-500/25 px-1.5 py-0.5 text-[9px] text-orange-300">
-              <Flame className="h-2.5 w-2.5 text-orange-400" />x{hud.wordCombo}
-            </span>
-          ) : null}
-        </button>
-      </div>
-
-      {/* Ornate Fantasy Boss Crest & Segmented Health Bar */}
-      {hud.bossNameKey && !hud.bossDefeated ? (
-        <div className="pointer-events-none absolute left-1/2 top-16 z-20 flex w-[min(390px,90%)] -translate-x-1/2 items-center gap-2.5 rounded-2xl border-2 border-rose-500/55 bg-slate-950/92 px-3 py-2 text-slate-100 shadow-2xl">
-          <div className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-full border-2 border-amber-400 bg-slate-950 text-amber-300 shadow">
-            {cinemaCfg.bossPortraitUrl ? (
-              <img
-                src={cinemaCfg.bossPortraitUrl}
-                alt={t(hud.bossNameKey)}
-                referrerPolicy="no-referrer"
-                className="h-full w-full object-cover"
-              />
-            ) : islandId === "dragons_challenge" ? (
-              <Flame className="h-5 w-5" />
-            ) : (
-              <Swords className="h-5 w-5" />
-            )}
-          </div>
-          <div className="min-w-0 flex-1">
-            <div className="mb-1 flex items-center justify-between text-xs font-extrabold">
-              <span className="truncate text-rose-200">{t(hud.bossNameKey)}</span>
-              <span className="tabular-nums text-amber-300">
-                {hud.bossHp}/{hud.bossMaxHp} HP
-              </span>
-            </div>
-            <div className="h-2.5 w-full overflow-hidden rounded-full border border-rose-900/80 bg-slate-900">
-              <div
-                style={{ width: `${Math.max(0, Math.round((hud.bossHp / Math.max(1, hud.bossMaxHp)) * 100))}%` }}
-                className="h-full rounded-full bg-gradient-to-r from-red-600 via-orange-500 to-amber-400 transition-all duration-200"
-              />
-            </div>
+            {isBrowserFs || onOpenMissionHub ? (
+              <button
+                type="button"
+                data-testid="wq3d-floating-exit-fs"
+                onClick={handleFloatingExitFullscreen}
+                title={t("სრული ეკრანიდან გამოსვლა")}
+                aria-label={t("სრული ეკრანიდან გამოსვლა")}
+                className="press grid h-7 w-7 shrink-0 place-items-center rounded-full border border-amber-400/65 bg-slate-950/92 text-amber-300 shadow-lg backdrop-blur-md hover:border-amber-300 hover:bg-slate-900"
+              >
+                <Minimize2 className="h-3.5 w-3.5" />
+              </button>
+            ) : null}
           </div>
         </div>
-      ) : null}
 
-      {/* World Event Toast Banner */}
-      {worldBanner ? (
-        <div
-          role="status"
-          className="pointer-events-none absolute left-1/2 top-28 z-30 -translate-x-1/2 rounded-2xl border border-amber-400/55 bg-slate-950/95 px-4 py-2 text-center text-xs font-bold text-amber-200 shadow-2xl sm:text-sm"
-        >
-          {worldBanner}
-        </div>
-      ) : null}
-
-      {/* Contextual Interact Prompt (elevated cleanly above mobile joystick/action pads) + Desktop Hint */}
-      <div className="pointer-events-none absolute inset-x-3 bottom-32 z-20 flex flex-col items-center gap-2 md:inset-x-auto md:bottom-4 md:left-1/2 md:-translate-x-1/2">
-        {nearbyPrompt ? (
-          <button
-            type="button"
-            data-testid="wq3d-nearby-prompt"
-            onClick={triggerInteract}
-            className="pointer-events-auto press flex min-h-10 max-w-[calc(100vw-2rem)] items-center gap-2 rounded-2xl border-2 border-amber-400 bg-slate-950/95 px-3.5 py-1.5 text-xs font-bold text-amber-200 shadow-xl sm:min-h-11 sm:px-4 sm:py-2 sm:text-sm"
+        {/* Wandering Directional Arrow Hint (triggers after aimless wandering without approaching next objective) */}
+        {wanderHint && overlay === null ? (
+          <div
+            data-testid="wq3d-guide-arrow"
+            className="pointer-events-auto mt-0.5 flex items-center gap-2 self-center rounded-full border border-amber-400/75 bg-slate-950/92 py-1 pl-1.5 pr-2 text-[11px] font-bold text-amber-100 shadow-[0_8px_24px_rgba(245,158,11,0.35)]"
           >
-            <span className="grid h-6 w-6 shrink-0 place-items-center rounded-lg bg-amber-400 text-xs font-black text-slate-950">
-              E
+            <span
+              className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-gold text-slate-950 shadow-sm transition-transform duration-150"
+              style={{ transform: `rotate(${Math.round(wanderHint.angleDeg)}deg)` }}
+            >
+              <ArrowUp className="h-3.5 w-3.5 stroke-[2.75]" />
             </span>
-            <span className="truncate">{nearbyPrompt}</span>
-          </button>
+            <span className="max-w-[200px] truncate tabular-nums">
+              {t("მიდი აქეთ:")} {t(wanderHint.labelKey)} · {Math.round(wanderHint.distance)}{t("მ")}
+            </span>
+            <button
+              type="button"
+              aria-label={t("დახურვა")}
+              onClick={() => {
+                wanderSnoozeUntilRef.current = Date.now() + 15000;
+                setWanderHint(null);
+              }}
+              className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-slate-800 text-slate-300 hover:text-white"
+            >
+              <X className="h-3 w-3" />
+            </button>
+          </div>
         ) : null}
 
-        <div className="hidden rounded-xl border border-white/10 bg-slate-950/82 px-3 py-1 text-[11px] font-medium text-slate-300 md:block">
-          WASD / Arrows · Space {t("ახტომა")} · E {t("ინტერაქცია")} · F {t("დარტყმა")} · Mouse {t("კამერა")}
-        </div>
+        {/* Ultra-Slim Symmetrical Boss Crest & Health Bar */}
+        {hud.bossNameKey && !hud.bossDefeated && overlay === null ? (
+          <div className="pointer-events-none flex w-[min(290px,82%)] self-center items-center gap-2 rounded-full border border-rose-500/55 bg-slate-950/88 px-2.5 py-1 text-slate-100 shadow-lg backdrop-blur-md">
+            <div className="grid h-6 w-6 shrink-0 place-items-center overflow-hidden rounded-full border border-amber-400 bg-slate-950 text-amber-300">
+              {cinemaCfg.bossPortraitUrl ? (
+                <img
+                  src={cinemaCfg.bossPortraitUrl}
+                  alt={t(hud.bossNameKey)}
+                  referrerPolicy="no-referrer"
+                  className="h-full w-full object-cover"
+                />
+              ) : islandId === "dragons_challenge" ? (
+                <Flame className="h-3 w-3" />
+              ) : (
+                <Swords className="h-3 w-3" />
+              )}
+            </div>
+            <div className="min-w-0 flex-1">
+              <div className="mb-0.5 flex items-center justify-between text-[10.5px] font-extrabold leading-tight">
+                <span className="truncate text-rose-200">{t(hud.bossNameKey)}</span>
+                <span className="shrink-0 tabular-nums text-amber-300">
+                  {hud.bossHp}/{hud.bossMaxHp} HP
+                </span>
+              </div>
+              <div className="h-1.5 w-full overflow-hidden rounded-full border border-rose-900/80 bg-slate-900">
+                <div
+                  style={{ width: `${Math.max(0, Math.round((hud.bossHp / Math.max(1, hud.bossMaxHp)) * 100))}%` }}
+                  className="h-full rounded-full bg-gradient-to-r from-red-600 via-orange-500 to-amber-400 transition-all duration-200"
+                />
+              </div>
+            </div>
+          </div>
+        ) : null}
+
+        {/* World Event Toast Banner */}
+        {worldBanner ? (
+          <div
+            role="status"
+            className="pointer-events-none self-center rounded-2xl border border-amber-400/55 bg-slate-950/95 px-4 py-1.5 text-center text-xs font-bold text-amber-200 shadow-2xl sm:text-sm"
+          >
+            {worldBanner}
+          </div>
+        ) : null}
       </div>
+
+      {/* Contextual Interact Prompt (hidden whenever a modal/challenge overlay is active) + Desktop Hint */}
+      {overlay === null ? (
+        <div className="pointer-events-none absolute inset-x-3 bottom-32 z-20 flex flex-col items-center gap-2 md:inset-x-auto md:bottom-4 md:left-1/2 md:-translate-x-1/2">
+          {nearbyPrompt ? (
+            <button
+              type="button"
+              data-testid="wq3d-nearby-prompt"
+              onClick={triggerInteract}
+              className="pointer-events-auto press flex min-h-10 max-w-[calc(100vw-2rem)] items-center gap-2 rounded-2xl border-2 border-amber-400 bg-slate-950/95 px-3.5 py-1.5 text-xs font-bold text-amber-200 shadow-xl sm:min-h-11 sm:px-4 sm:py-2 sm:text-sm"
+            >
+              <span className="grid h-6 w-6 shrink-0 place-items-center rounded-lg bg-amber-400 text-xs font-black text-slate-950">
+                E
+              </span>
+              <span className="truncate">{nearbyPrompt}</span>
+            </button>
+          ) : null}
+
+          <div className="hidden rounded-xl border border-white/10 bg-slate-950/82 px-3 py-1 text-[11px] font-medium text-slate-300 md:block">
+            WASD / Arrows · Space {t("ახტომა")} · E {t("ინტერაქცია")} · F {t("დარტყმა")} · Mouse {t("კამერა")}
+          </div>
+        </div>
+      ) : null}
 
       {/* SLEEK TRANSLUCENT MOBILE VIRTUAL JOYSTICK (Bottom Left) */}
       <div
@@ -2006,7 +2372,10 @@ export function WordQuest3DAdventure({
         onPointerCancel={handleJoystickPointerEnd}
         aria-label={t("მოძრაობის ჯოისტიკი")}
         style={{ touchAction: "none" }}
-        className="absolute bottom-3 left-3 z-20 grid h-28 w-28 place-items-center rounded-full border-2 border-white/35 bg-slate-950/45 shadow-xl sm:bottom-5 sm:left-5 sm:h-32 sm:w-32"
+        className={cn(
+          "absolute bottom-3 left-3 z-20 grid h-28 w-28 place-items-center rounded-full border-2 border-white/35 bg-slate-950/45 shadow-xl sm:bottom-5 sm:left-5 sm:h-32 sm:w-32",
+          overlay !== null && "hidden",
+        )}
       >
         <div className="pointer-events-none absolute inset-4 rounded-full border border-white/15" />
         <div
@@ -2025,7 +2394,10 @@ export function WordQuest3DAdventure({
       {/* SLEEK FANTASY MOBILE ACTION PAD: STRIKE, INTERACT & JUMP (Bottom Right) */}
       <div
         data-testid="wq3d-mobile-actions"
-        className="absolute bottom-3 right-3 z-20 flex items-end gap-2 sm:bottom-5 sm:right-5 sm:gap-3"
+        className={cn(
+          "absolute bottom-3 right-3 z-20 flex items-end gap-2 sm:bottom-5 sm:right-5 sm:gap-3",
+          overlay !== null && "hidden",
+        )}
         style={{ touchAction: "none" }}
       >
         <button
@@ -2211,88 +2583,66 @@ export function WordQuest3DAdventure({
         </div>
       ) : null}
 
-      {/* CINEMA VICTORY REWARD OVERLAY INSIDE 3D ADVENTURE */}
+      {/* COMPACT IN-SCENE VICTORY REWARD CARD (3D World Stays Visible) */}
       {overlay?.kind === "victory_reward" ? (
         <div
           data-testid="wq3d-victory-modal"
-          className="absolute inset-0 z-40 grid place-items-center bg-slate-950/80 p-4"
+          className="pointer-events-none absolute inset-x-3 bottom-4 z-30 flex justify-center"
         >
-          <div className="animate-pop relative w-full max-w-md overflow-hidden rounded-3xl border-2 border-amber-400/65 bg-slate-950 p-6 text-center text-slate-100 shadow-[0_24px_60px_rgba(0,0,0,0.75)]">
-            <img
-              src={cinemaCfg.backdropUrl}
-              alt=""
-              aria-hidden="true"
-              referrerPolicy="no-referrer"
-              className="absolute inset-0 h-full w-full object-cover opacity-30"
-            />
-            <div className="relative z-10">
-              <div className="mx-auto inline-flex items-center gap-2 rounded-full border border-amber-300/60 bg-gradient-to-r from-blue-700 via-indigo-700 to-blue-700 px-5 py-1.5 text-sm font-extrabold tracking-wide text-amber-200 shadow-lg">
-                <Sparkles className="h-4 w-4 text-amber-300" />
-                <span>{t(overlay.headlineKey)}</span>
-              </div>
-
-              <div className="mt-4 flex justify-center gap-2">
-                {[1, 2, 3].map((s) => (
-                  <Star
-                    key={s}
-                    className={cn(
-                      "h-8 w-8",
-                      s <= overlay.stars
-                        ? "fill-amber-400 text-amber-300 drop-shadow-[0_0_10px_rgba(251,191,36,0.7)]"
-                        : "text-slate-700",
-                    )}
-                  />
-                ))}
-              </div>
-
-              <div className="mt-4 flex justify-center">
-                <div className="h-24 w-24 overflow-hidden rounded-full border-2 border-amber-300 shadow-[0_0_24px_rgba(251,191,36,0.55)]">
-                  <img
-                    src={activeHeroMeta.portraitUrl}
-                    alt={t(activeHeroMeta.nameKey)}
-                    referrerPolicy="no-referrer"
-                    className="h-full w-full object-cover object-top"
-                  />
+          <div className="pointer-events-auto animate-pop relative w-full max-w-md overflow-hidden rounded-2xl border-2 border-amber-400/65 bg-slate-950/92 p-4 text-center text-slate-100 shadow-[0_20px_50px_rgba(0,0,0,0.78)]">
+            <div className="relative z-10 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <div className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/60 bg-indigo-800/80 px-3 py-1 text-xs font-extrabold text-amber-200">
+                  <Sparkles className="h-3.5 w-3.5 text-amber-300" />
+                  <span>{t(overlay.headlineKey)}</span>
+                </div>
+                <div className="flex items-center gap-1">
+                  {[1, 2, 3].map((s) => (
+                    <Star
+                      key={s}
+                      className={cn(
+                        "h-5 w-5",
+                        s <= overlay.stars ? "fill-amber-400 text-amber-300" : "text-slate-700",
+                      )}
+                    />
+                  ))}
                 </div>
               </div>
 
-              <div className="mt-4 flex flex-wrap items-center justify-center gap-3 text-sm font-extrabold tabular-nums">
-                <span className="inline-flex items-center gap-1.5 rounded-xl border border-amber-400/40 bg-slate-900/90 px-3 py-1.5 text-amber-300">
-                  <Star className="h-4 w-4 fill-amber-400 text-amber-400" />+{overlay.xpEarned} XP
+              <div className="flex flex-wrap items-center justify-center gap-2 text-xs font-extrabold tabular-nums">
+                <span className="inline-flex items-center gap-1 rounded-xl border border-amber-400/40 bg-slate-900/90 px-2.5 py-1 text-amber-300">
+                  <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />+{overlay.xpEarned} XP
                 </span>
-                <span className="inline-flex items-center gap-1.5 rounded-xl border border-yellow-400/40 bg-slate-900/90 px-3 py-1.5 text-yellow-300">
-                  <Coins className="h-4 w-4 text-amber-400" />+{overlay.coinsEarned}
+                <span className="inline-flex items-center gap-1 rounded-xl border border-yellow-400/40 bg-slate-900/90 px-2.5 py-1 text-yellow-300">
+                  <Coins className="h-3.5 w-3.5 text-amber-400" />+{overlay.coinsEarned}
                 </span>
-                <span className="inline-flex items-center gap-1.5 rounded-xl border border-purple-400/40 bg-slate-900/90 px-3 py-1.5 text-purple-300">
-                  <Gem className="h-4 w-4 text-purple-400" />+{overlay.crystalsEarned}
+                <span className="inline-flex items-center gap-1 rounded-xl border border-purple-400/40 bg-slate-900/90 px-2.5 py-1 text-purple-300">
+                  <Gem className="h-3.5 w-3.5 text-purple-400" />+{overlay.crystalsEarned}
                 </span>
               </div>
 
-              <div className="mt-5">
-                <Button
-                  type="button"
-                  size="lg"
-                  onClick={() => setOverlay(null)}
-                  className="min-h-11 w-full rounded-2xl bg-gold text-base font-extrabold text-primary-foreground shadow-glow"
-                >
-                  {t("გაგრძელება 3D-ში")}
-                </Button>
-              </div>
+              <Button
+                type="button"
+                onClick={() => setOverlay(null)}
+                className="min-h-10 w-full rounded-xl bg-gold text-sm font-extrabold text-primary-foreground shadow-glow"
+              >
+                {t("გაგრძელება 3D-ში")}
+              </Button>
             </div>
           </div>
         </div>
       ) : null}
 
-      {/* CINEMA NPC DIALOGUE MODAL OVER 3D WORLD */}
+      {/* COMPACT IN-SCENE NPC DIALOGUE DOCK OVER 3D WORLD */}
       {overlay?.kind === "npc_dialogue" ? (
         <div
           data-testid="wq3d-npc-modal"
-          className="absolute inset-0 z-40 grid place-items-center bg-slate-950/75 p-4"
+          className="pointer-events-none absolute inset-x-3 bottom-3 z-30 flex justify-center sm:bottom-4"
         >
-          <div className="w-full max-w-lg space-y-4 rounded-3xl border border-amber-400/45 bg-slate-900 p-5 text-slate-100 shadow-2xl">
-            <div className="flex items-start justify-between gap-3">
-              <div className="flex items-center gap-3">
-                <div className="h-14 w-14 shrink-0 overflow-hidden rounded-2xl border-2 border-amber-400/70 shadow-lg">
+          <div className="pointer-events-auto w-full max-w-lg space-y-2.5 rounded-2xl border border-amber-400/50 bg-slate-950/92 p-3.5 text-slate-100 shadow-[0_18px_46px_rgba(0,0,0,0.78)]">
+            <div className="flex items-center justify-between gap-2.5">
+              <div className="flex min-w-0 items-center gap-2.5">
+                <div className="h-11 w-11 shrink-0 overflow-hidden rounded-xl border-2 border-amber-400/70 shadow">
                   <img
                     src={overlay.portraitUrl}
                     alt={t(overlay.npc.nameKey)}
@@ -2300,24 +2650,24 @@ export function WordQuest3DAdventure({
                     className="h-full w-full object-cover object-top"
                   />
                 </div>
-                <div>
-                  <span className="text-xs font-bold uppercase tracking-wider text-amber-400">
+                <div className="min-w-0">
+                  <span className="block truncate text-[10px] font-bold uppercase tracking-wider text-amber-400">
                     {t(overlay.npc.roleKey)}
                   </span>
-                  <h3 className="font-display text-xl font-bold">{t(overlay.npc.nameKey)}</h3>
+                  <h3 className="truncate font-display text-base font-bold">{t(overlay.npc.nameKey)}</h3>
                 </div>
               </div>
               <button
                 type="button"
                 onClick={() => setOverlay(null)}
                 aria-label={t("დახურვა")}
-                className="grid h-9 w-9 place-items-center rounded-xl bg-slate-800 text-slate-300"
+                className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-slate-800 text-slate-300 hover:text-white"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
-            <p className="rounded-2xl border border-white/10 bg-slate-950/80 p-3.5 text-sm leading-relaxed text-slate-200">
+            <p className="rounded-xl border border-white/10 bg-slate-900/90 px-3 py-2 text-xs leading-relaxed text-slate-200 sm:text-sm">
               {uiLang === "he"
                 ? overlay.npc.greetingHe
                 : uiLang === "en"
@@ -2325,8 +2675,8 @@ export function WordQuest3DAdventure({
                   : overlay.npc.greetingKa}
             </p>
 
-            <div className="flex items-center justify-between gap-2 rounded-2xl border border-sky-400/25 bg-sky-500/10 px-3.5 py-2.5 text-xs">
-              <span className="font-semibold text-sky-200">
+            <div className="flex items-center justify-between gap-2 rounded-xl border border-sky-400/25 bg-sky-500/10 px-3 py-1.5 text-xs">
+              <span className="truncate font-semibold text-sky-200">
                 {learningLang === "he"
                   ? overlay.npc.greetingHe
                   : learningLang === "en"
@@ -2347,21 +2697,22 @@ export function WordQuest3DAdventure({
                     localeForLang(learningLang),
                   )
                 }
-                className="shrink-0 gap-1 rounded-xl border-sky-400/40"
+                className="h-7 shrink-0 gap-1 rounded-lg border-sky-400/40 px-2 text-[11px]"
               >
-                <Volume2 className="h-3.5 w-3.5" />
+                <Volume2 className="h-3 w-3" />
                 <span>{t("მოსმენა")}</span>
               </Button>
             </div>
 
-            <div className="flex flex-wrap justify-end gap-2.5 pt-1">
-              <Button type="button" variant="outline" onClick={() => setOverlay(null)} className="min-h-11 rounded-xl">
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button type="button" size="sm" variant="outline" onClick={() => setOverlay(null)} className="h-9 rounded-xl text-xs">
                 {t("გაგრძელება")}
               </Button>
               <Button
                 type="button"
+                size="sm"
                 onClick={() => setOverlay({ kind: "mission", mission: overlay.mission })}
-                className="min-h-11 rounded-xl bg-gold px-5 font-bold text-primary-foreground shadow-glow"
+                className="h-9 rounded-xl bg-gold px-4 text-xs font-bold text-primary-foreground shadow-glow"
               >
                 {t("დაწყება")}: {t(overlay.mission.titleKey)}
               </Button>
@@ -2370,11 +2721,11 @@ export function WordQuest3DAdventure({
         </div>
       ) : null}
 
-      {/* EMBEDDED LANGUAGE CHALLENGE MODAL */}
+      {/* COMPACT IN-SCENE LANGUAGE CHALLENGE OVERLAY (3D World & Fox Stay Visible Above) */}
       {overlay?.kind === "mission" ? (
         <div
           data-testid="wq3d-mission-modal"
-          className="absolute inset-0 z-40 overflow-y-auto bg-slate-950/88 p-3 sm:p-6"
+          className="pointer-events-none absolute inset-x-2 bottom-2 z-30 flex justify-center sm:inset-x-4 sm:bottom-4"
         >
           <SinglePlayerMission
             island={islandDef}
@@ -2385,6 +2736,7 @@ export function WordQuest3DAdventure({
             onToggleSound={onToggleSound}
             onBack={() => setOverlay(null)}
             onFinish={handleOverlayMissionFinish}
+            compactInScene
           />
         </div>
       ) : null}
@@ -2414,7 +2766,7 @@ export function WordQuest3DAdventure({
         return (
           <div
             data-testid="wq3d-word-rune-modal"
-            className="pointer-events-none absolute inset-x-3 top-20 z-30 flex justify-center md:top-12"
+            className="pointer-events-none absolute inset-x-3 top-24 z-30 flex justify-center md:top-16"
           >
             <div className="pointer-events-auto animate-in slide-in-from-top-3 fade-in duration-200 w-full max-w-[332px] space-y-2 rounded-2xl border border-amber-300/45 bg-slate-950/92 p-2.5 text-slate-100 shadow-[0_14px_38px_rgba(0,0,0,0.68)] sm:max-w-[360px]">
               <div className="flex items-center justify-between gap-2 border-b border-white/10 pb-1.5">
@@ -2567,6 +2919,10 @@ export function WordQuest3DAdventure({
                         learningLang === "he" ? rune.hePointed : learningLang === "en" ? rune.en : rune.ka;
                       const meaning =
                         explanationLang === "he" ? rune.hePointed : explanationLang === "en" ? rune.en : rune.ka;
+                      const gRes =
+                        solved && googleTranslateEnabled && learningLang !== explanationLang
+                          ? getGoogleResult(targetWord, learningLang, explanationLang)
+                          : undefined;
                       return (
                         <div
                           key={rune.id}
@@ -2598,16 +2954,34 @@ export function WordQuest3DAdventure({
                             <p className="mt-0.5 truncate text-[11px] text-slate-300">
                               {solved ? meaning : unlocked ? t(rune.labelKey) : `${t("გაიხსნება დონეზე")} ${tier.level}`}
                             </p>
+                            {gRes?.status === "ok" && (
+                              <p className="mt-0.5 truncate text-[10px] text-sky-300">
+                                Google: {gRes.t}
+                              </p>
+                            )}
                           </div>
                           {solved ? (
-                            <button
-                              type="button"
-                              onClick={() => void sayWord(targetWord, localeForLang(learningLang))}
-                              aria-label={t("მოსმენა")}
-                              className="grid h-8 w-8 shrink-0 place-items-center rounded-xl border border-sky-400/35 bg-sky-500/15 text-sky-200"
-                            >
-                              <Volume2 className="h-3.5 w-3.5" />
-                            </button>
+                            <div className="flex shrink-0 items-center gap-1">
+                              {googleTranslateEnabled && learningLang !== explanationLang && (
+                                <button
+                                  type="button"
+                                  onClick={() => requestGoogleWord(targetWord, learningLang, explanationLang)}
+                                  title="Google Translate"
+                                  aria-label={`Google Translate: ${targetWord}`}
+                                  className="grid h-8 w-8 place-items-center rounded-xl border border-sky-400/35 bg-sky-500/15 text-sky-200 hover:bg-sky-500/25"
+                                >
+                                  <Globe className="h-3.5 w-3.5" />
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() => void sayWord(targetWord, localeForLang(learningLang))}
+                                aria-label={t("მოსმენა")}
+                                className="grid h-8 w-8 shrink-0 place-items-center rounded-xl border border-sky-400/35 bg-sky-500/15 text-sky-200"
+                              >
+                                <Volume2 className="h-3.5 w-3.5" />
+                              </button>
+                            </div>
                           ) : (
                             <Lock className={cn("h-3.5 w-3.5 shrink-0", unlocked ? "text-amber-400" : "text-slate-500")} />
                           )}

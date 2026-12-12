@@ -44,7 +44,17 @@ export async function saveWords(
   for (const word of words) {
     const r = getResult(word, src, target);
     if (r?.status !== "ok") { unavailable.push(word); continue; }
-    const ok = addWord({ id: keyOf(word, src, target), word, meaning: r.t, src, target, source: r.source, example: sentenceAround(context, word), ...(r.pos ? { pos: r.pos } : {}) });
+    const ok = addWord({
+      id: keyOf(word, src, target),
+      word,
+      meaning: r.t,
+      src,
+      target,
+      source: r.source === "dictionary" ? "dictionary" : "ai",
+      example: sentenceAround(context, word),
+      ...(r.pos ? { pos: r.pos } : {}),
+      ...(r.source === "google" ? { note: "Google Translate" } : {}),
+    });
     if (ok) added++; else existing++;
   }
   return { added, existing, unavailable };

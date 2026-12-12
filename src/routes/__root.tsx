@@ -293,6 +293,7 @@ function RootComponent() {
     window.addEventListener("online", onOnline);
 
     const stopAuth = startAuth((event) => {
+      if (event === "TOKEN_REFRESHED") return;
       void router.invalidate();
 
       if (event === "SIGNED_OUT") {

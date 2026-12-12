@@ -37,6 +37,12 @@ import {
   type WordHuntQuestion,
 } from "@/lib/wordquest";
 import type { SubmitMissionClientPayload } from "@/lib/wordquest-client";
+import {
+  getAdaptiveWordProfile,
+  getSolvedWordKeys,
+  recordWordAttempt,
+  resetCourseWordMastery,
+} from "@/lib/wordquest-mastery";
 import { cn } from "@/lib/utils";
 import { LexiFox } from "./LexiFox";
 
@@ -49,6 +55,7 @@ type SinglePlayerMissionProps = {
   onToggleSound: () => void;
   onBack: () => void;
   onFinish: (payload: SubmitMissionClientPayload) => Promise<void> | void;
+  compactInScene?: boolean | undefined;
 };
 
 function localeForLang(lang: Lang): string {
@@ -74,10 +81,30 @@ export function SinglePlayerMission({
   onToggleSound,
   onBack,
   onFinish,
+  compactInScene = false,
 }: SinglePlayerMissionProps) {
   const t = useT();
-  const [seed] = useState(() => `${mission.id}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`);
+  const [resetEpoch, setResetEpoch] = useState(0);
+  const [seed, setSeed] = useState(
+    () => `${mission.id}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+  );
   const [submitting, setSubmitting] = useState(false);
+
+  // Adaptive word-level progression snapshot (computed per mission seed so indices stay stable mid-run)
+  const [masteryProfile, setMasteryProfile] = useState(() =>
+    getAdaptiveWordProfile(learningLang, explanationLang),
+  );
+  const [levelUpToast, setLevelUpToast] = useState<string | null>(null);
+  const solvedSnapshot = useMemo(
+    () => getSolvedWordKeys(learningLang, explanationLang),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [learningLang, explanationLang, seed, resetEpoch],
+  );
+  const initialDifficulty = useMemo(
+    () => getAdaptiveWordProfile(learningLang, explanationLang).preferredDifficulty,
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [learningLang, explanationLang, seed, resetEpoch],
+  );
 
   // Shared HUD state
   const [combo, setCombo] = useState(0);
@@ -85,7 +112,7 @@ export function SinglePlayerMission({
   const [lexiMood, setLexiMood] = useState<LexiMood>("idle");
   const [lexiLine, setLexiLine] = useState(() => t("მზად ხარ? ერთად გავიმარჯვოთ!"));
 
-  // Questions / tasks derived deterministically from seed
+  // Questions / tasks derived deterministically from seed, excluding already-solved words
   const choiceQuestions = useMemo<WordHuntQuestion[]>(() => {
     if (mission.mode === "listening") {
       return buildListeningQuestions({
@@ -94,6 +121,8 @@ export function SinglePlayerMission({
         explanationLang,
         count: mission.questionCount,
         seed,
+        excludeSolvedWords: solvedSnapshot,
+        preferredDifficulty: initialDifficulty,
       });
     }
     if (mission.mode === "word_hunt" || mission.mode === "boss") {
@@ -103,10 +132,21 @@ export function SinglePlayerMission({
         explanationLang,
         count: mission.questionCount,
         seed,
+        excludeSolvedWords: solvedSnapshot,
+        preferredDifficulty: initialDifficulty,
       });
     }
     return [];
-  }, [island.id, learningLang, explanationLang, mission.mode, mission.questionCount, seed]);
+  }, [
+    island.id,
+    learningLang,
+    explanationLang,
+    mission.mode,
+    mission.questionCount,
+    seed,
+    solvedSnapshot,
+    initialDifficulty,
+  ]);
 
   const sentenceTasks = useMemo(() => {
     if (mission.mode !== "sentence_builder") return [];
@@ -116,8 +156,19 @@ export function SinglePlayerMission({
       explanationLang,
       count: mission.questionCount,
       seed,
+      excludeSolvedWords: solvedSnapshot,
+      preferredDifficulty: initialDifficulty,
     });
-  }, [island.id, learningLang, explanationLang, mission.mode, mission.questionCount, seed]);
+  }, [
+    island.id,
+    learningLang,
+    explanationLang,
+    mission.mode,
+    mission.questionCount,
+    seed,
+    solvedSnapshot,
+    initialDifficulty,
+  ]);
 
   const memoryPairs = useMemo(() => {
     if (mission.mode !== "memory") return [];
@@ -127,8 +178,19 @@ export function SinglePlayerMission({
       explanationLang,
       count: mission.questionCount,
       seed,
+      excludeSolvedWords: solvedSnapshot,
+      preferredDifficulty: initialDifficulty,
     });
-  }, [island.id, learningLang, explanationLang, mission.mode, mission.questionCount, seed]);
+  }, [
+    island.id,
+    learningLang,
+    explanationLang,
+    mission.mode,
+    mission.questionCount,
+    seed,
+    solvedSnapshot,
+    initialDifficulty,
+  ]);
 
   const speakingTasks = useMemo(() => {
     if (mission.mode !== "speaking") return [];
@@ -138,8 +200,19 @@ export function SinglePlayerMission({
       explanationLang,
       count: mission.questionCount,
       seed,
+      excludeSolvedWords: solvedSnapshot,
+      preferredDifficulty: initialDifficulty,
     });
-  }, [island.id, learningLang, explanationLang, mission.mode, mission.questionCount, seed]);
+  }, [
+    island.id,
+    learningLang,
+    explanationLang,
+    mission.mode,
+    mission.questionCount,
+    seed,
+    solvedSnapshot,
+    initialDifficulty,
+  ]);
 
   // ---- Choice & Boss state ----
   const [qIdx, setQIdx] = useState(0);
@@ -258,6 +331,20 @@ export function SinglePlayerMission({
       correctAnswer: q.correctAnswer,
     });
 
+    const masteryRes = recordWordAttempt({
+      learningLang,
+      explanationLang,
+      word: q.prompt,
+      correct: isCorrect,
+      responseMs,
+      itemDifficulty: q.difficulty ?? mission.difficulty,
+    });
+    setMasteryProfile(getAdaptiveWordProfile(learningLang, explanationLang));
+    if (masteryRes.leveledUp) {
+      setLevelUpToast(`${t("სიტყვების დონე გაიზარდა!")} Lv.${masteryRes.courseLevel}`);
+      window.setTimeout(() => setLevelUpToast(null), 2600);
+    }
+
     if (isCorrect) {
       const nextCombo = combo + 1;
       setCombo(nextCombo);
@@ -362,6 +449,20 @@ export function SinglePlayerMission({
       targetSentence: task.targetSentence,
       explanation: task.explanation,
     });
+    const sentMastery = recordWordAttempt({
+      learningLang,
+      explanationLang,
+      word: task.targetSentence,
+      correct: isCorrect,
+      responseMs,
+      itemDifficulty: task.difficulty ?? mission.difficulty,
+    });
+    setMasteryProfile(getAdaptiveWordProfile(learningLang, explanationLang));
+    if (sentMastery.leveledUp) {
+      setLevelUpToast(`${t("სიტყვების დონე გაიზარდა!")} Lv.${sentMastery.courseLevel}`);
+      window.setTimeout(() => setLevelUpToast(null), 2600);
+    }
+
     if (isCorrect) {
       const nextCombo = combo + 1;
       setCombo(nextCombo);
@@ -476,6 +577,19 @@ export function SinglePlayerMission({
         setLexiLine(t("ბრავო! სწორი წყვილი იპოვე!"));
         playWordQuestTone("hit", soundEnabled);
 
+        const matchedPair = memoryPairs.find((mp) => mp.id === a.pairId);
+        if (matchedPair) {
+          recordWordAttempt({
+            learningLang,
+            explanationLang,
+            word: matchedPair.word,
+            correct: true,
+            responseMs: 3200,
+            itemDifficulty: matchedPair.difficulty ?? mission.difficulty,
+          });
+          setMasteryProfile(getAdaptiveWordProfile(learningLang, explanationLang));
+        }
+
         if (nextCards.every((c) => c.matched) && !memoryCompleteSentRef.current) {
           memoryCompleteSentRef.current = true;
           const elapsedMs = Math.max(1000, Date.now() - memoryStartRef.current);
@@ -528,20 +642,42 @@ export function SinglePlayerMission({
     };
   }, []);
 
-  const startSpeakingCapture = () => {
+  const startSpeakingCapture = async () => {
     const task = speakingTasks[spIdx];
     if (!task || listeningNow || speakResult) return;
     if (!speechSupported) {
-      setSpeechError("unsupported");
+      setSpeechError(t("ხმის ამოცნობა ამ მოწყობილობაზე მიუწვდომელია"));
       return;
     }
     setSpeechError(null);
     setHeardText(null);
     setListeningNow(true);
+    if (typeof navigator !== "undefined" && navigator.mediaDevices?.getUserMedia) {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        stream.getTracks().forEach((track) => track.stop());
+      } catch {
+        setListeningNow(false);
+        setSpeechError(
+          t("მიკროფონის ნებართვა დაბლოკილია — ჩართე ბრაუზერის პარამეტრებში ან გამოიყენე თვითშემოწმება."),
+        );
+        setLexiMood("thinking");
+        setLexiLine(t("მიკროფონზე წვდომა საჭიროა — ან წაიკითხე ხმამაღლა და მონიშნე ქვემოთ."));
+        return;
+      }
+    }
     stopListenRef.current = listenOnce(localeForLang(learningLang), (res) => {
       setListeningNow(false);
       if ("error" in res) {
-        setSpeechError(res.error);
+        const mapped =
+          res.error === "not-allowed" || res.error === "service-not-allowed"
+            ? t("მიკროფონის ნებართვა დაბლოკილია — ჩართე ბრაუზერის პარამეტრებში ან გამოიყენე თვითშემოწმება.")
+            : res.error === "audio-capture"
+              ? t("მიკროფონი ვერ მოიძებნა ამ მოწყობილობაზე — გამოიყენე თვითშემოწმება ქვემოთ.")
+              : res.error === "no-speech"
+                ? t("ხმა ვერ დაფიქსირდა — ილაპარაკე უფრო ახლოს მიკროფონთან ან გამოიყენე თვითშემოწმება.")
+                : t("მიკროფონი ვერ დაფიქსირდა — შეგიძლია თავიდან სცადო ან წაკითხვა დაადასტურო.");
+        setSpeechError(mapped);
         setLexiMood("thinking");
         setLexiLine(t("მიკროფონი ვერ დაფიქსირდა — შეგიძლია თავიდან სცადო ან წაკითხვა დაადასტურო."));
         return;
@@ -551,6 +687,15 @@ export function SinglePlayerMission({
       setHeardText(bestHeard);
       const passed = bestScore >= 60;
       setSpeakResult({ passed, scorePct: bestScore });
+      recordWordAttempt({
+        learningLang,
+        explanationLang,
+        word: task.targetText,
+        correct: passed,
+        responseMs: 4200,
+        itemDifficulty: mission.difficulty,
+      });
+      setMasteryProfile(getAdaptiveWordProfile(learningLang, explanationLang));
       if (passed) {
         setVerifiedSpeakingCount((c) => c + 1);
         setCombo((c) => c + 1);
@@ -568,7 +713,20 @@ export function SinglePlayerMission({
   };
 
   const confirmHonestSelfPractice = () => {
+    const task = speakingTasks[spIdx];
     if (speakResult) return;
+    if (task) {
+      recordWordAttempt({
+        learningLang,
+        explanationLang,
+        word: task.targetText,
+        correct: true,
+        responseMs: 4200,
+        usedHint: true,
+        itemDifficulty: mission.difficulty,
+      });
+      setMasteryProfile(getAdaptiveWordProfile(learningLang, explanationLang));
+    }
     setVerifiedSpeakingCount((c) => c + 1);
     setSpeakResult({ passed: true, scorePct: null, honestSelfCheck: true });
     setLexiMood("victory");
@@ -627,21 +785,96 @@ export function SinglePlayerMission({
           ? spIdx + (speakResult ? 1 : 0)
           : qIdx + (choiceFeedback ? 1 : 0);
 
-  const pct = totalSteps > 0 ? Math.min(100, Math.round((currentStep / totalSteps) * 100)) : 0;
+  const pct = totalSteps > 0 ? Math.min(100, Math.round((currentStep / totalSteps) * 100)) : 100;
+
+  if (totalSteps === 0) {
+    return (
+      <div
+        data-testid="wordquest-active-mission"
+        className={cn(
+          "mx-auto space-y-3 text-center",
+          compactInScene
+            ? "pointer-events-auto w-full max-w-md rounded-2xl border border-emerald-400/50 bg-slate-950/92 p-4 text-slate-100 shadow-2xl"
+            : "max-w-xl rounded-3xl border border-emerald-500/40 bg-card p-6 shadow-xl",
+        )}
+      >
+        <CheckCircle2 className="mx-auto h-9 w-9 text-emerald-400" />
+        <h3 className="font-display text-lg font-bold">
+          {t("ამ კურსის ყველა სიტყვა უკვე გამოცნობილი გაქვს!")}
+        </h3>
+        <p className="text-xs text-muted-foreground">
+          {t("გამოცნობილი სიტყვები აღარ მეორდება. შენი დონე:")}{" "}
+          <strong className="text-amber-300">
+            Lv.{masteryProfile.courseLevel}/5 ({masteryProfile.levelLabelKa})
+          </strong>
+        </p>
+        <div className="flex flex-wrap justify-center gap-2 pt-1">
+          <Button type="button" onClick={onBack} className="min-h-10 rounded-xl bg-gold px-4 text-primary-foreground">
+            {t("კუნძულზე დაბრუნება")}
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => {
+              resetCourseWordMastery(learningLang, explanationLang);
+              setMasteryProfile(getAdaptiveWordProfile(learningLang, explanationLang));
+              setResetEpoch((n) => n + 1);
+              setSeed(`${mission.id}-reset-${Date.now()}`);
+            }}
+            className="min-h-10 rounded-xl"
+          >
+            <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
+            {t("ხელახალი ვარჯიში")}
+          </Button>
+        </div>
+      </div>
+    );
+  }
 
   return (
-    <div data-testid="wordquest-active-mission" className="mx-auto max-w-3xl space-y-5">
+    <div
+      data-testid="wordquest-active-mission"
+      className={cn(
+        "mx-auto",
+        compactInScene
+          ? "pointer-events-auto w-full max-w-md max-h-[70dvh] overflow-y-auto space-y-1.5 rounded-2xl border border-amber-400/50 bg-slate-950/96 p-2.5 text-slate-100 shadow-[0_18px_46px_rgba(0,0,0,0.85)]"
+          : "max-w-3xl space-y-5",
+      )}
+    >
       {/* Top Mission Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card/85 px-4 py-3 backdrop-blur-md">
-        <Button type="button" variant="ghost" size="sm" onClick={onBack} className="min-h-11 gap-1.5 rounded-xl">
-          <ArrowLeft className="h-4 w-4" />
-          <span>{t("კუნძულზე დაბრუნება")}</span>
+      <div
+        className={cn(
+          "flex items-center justify-between gap-1.5",
+          compactInScene
+            ? "flex-nowrap border-b border-white/10 pb-1.5"
+            : "flex-wrap gap-2 rounded-2xl border border-border bg-card/85 px-4 py-3 backdrop-blur-md",
+        )}
+      >
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          onClick={onBack}
+          className={cn(
+            "gap-1 rounded-xl",
+            compactInScene ? "h-7 max-w-[140px] px-1.5 text-[11px] text-slate-200 hover:bg-slate-800 sm:max-w-none" : "min-h-11 gap-1.5",
+          )}
+        >
+          <ArrowLeft className="h-3.5 w-3.5 shrink-0" />
+          <span className="truncate">{t("კუნძულზე დაბრუნება")}</span>
         </Button>
 
-        <div className="flex items-center gap-3 text-sm font-semibold tabular-nums">
+        <div className="flex shrink-0 items-center gap-1.5 text-xs font-semibold tabular-nums">
+          <span className="rounded-lg border border-emerald-400/35 bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-bold text-emerald-300">
+            Lv.{masteryProfile.courseLevel}/5
+            <span className={compactInScene ? "hidden sm:inline" : "inline"}>
+              {" "}· {masteryProfile.levelLabelKa}
+            </span>
+          </span>
+
           {combo >= 2 ? (
-            <span className="inline-flex items-center gap-1 rounded-xl border border-amber-400/35 bg-amber-500/15 px-2.5 py-1 text-amber-400">
-              <Flame className="h-4 w-4" />
+            <span className="inline-flex items-center gap-0.5 rounded-xl border border-amber-400/35 bg-amber-500/15 px-1.5 py-0.5 text-[10px] text-amber-400">
+              <Flame className="h-3 w-3" />
               {combo}x
             </span>
           ) : null}
@@ -650,61 +883,97 @@ export function SinglePlayerMission({
             type="button"
             onClick={onToggleSound}
             aria-label={t("ხმოვანი ეფექტები")}
-            className="grid h-10 w-10 place-items-center rounded-xl border border-border bg-secondary/70 text-foreground transition-colors hover:bg-secondary"
+            className={cn(
+              "grid place-items-center rounded-xl border border-border bg-secondary/70 text-foreground transition-colors hover:bg-secondary",
+              compactInScene ? "h-7 w-7 border-white/15 bg-slate-900" : "h-10 w-10",
+            )}
           >
-            {soundEnabled ? <Volume2 className="h-4 w-4 text-primary" /> : <VolumeX className="h-4 w-4 text-muted-foreground" />}
+            {soundEnabled ? <Volume2 className="h-3.5 w-3.5 text-primary" /> : <VolumeX className="h-3.5 w-3.5 text-muted-foreground" />}
           </button>
         </div>
       </div>
 
-      {/* Progress & Lexi Companion */}
-      <div className="rounded-3xl border border-border bg-card/90 p-4 shadow-xl md:p-5">
-        <div className="mb-3 flex items-center justify-between gap-2 text-xs font-semibold text-muted-foreground">
-          <span>
-            {t(island.nameKey)} · {t(mission.titleKey)}
-          </span>
-          <span className="tabular-nums">{pct}%</span>
+      {levelUpToast ? (
+        <div className="rounded-xl border border-amber-400/50 bg-amber-500/20 px-2.5 py-1 text-center text-[11px] font-extrabold text-amber-200">
+          ✨ {levelUpToast}
         </div>
-        <div className="h-2.5 w-full overflow-hidden rounded-full bg-secondary">
-          <div
-            style={{ width: `${pct}%` }}
-            className="h-full rounded-full bg-gold transition-all duration-300"
-          />
-        </div>
+      ) : null}
 
-        <div className="mt-4">
-          <LexiFox mood={lexiMood} size="sm" speech={lexiLine} compactBubble />
+      {/* Progress & Lexi Companion (Compact strip inside 3D scene; full card in hub mode) */}
+      {compactInScene ? (
+        <div className="space-y-0.5">
+          <div className="flex items-center justify-between gap-2 text-[10px] font-semibold text-slate-300">
+            <span className="truncate">
+              {island.emblem} {t(mission.titleKey)}
+            </span>
+            <span className="shrink-0 tabular-nums text-amber-300">
+              {currentStep}/{totalSteps} · {pct}%
+            </span>
+          </div>
+          <div className="h-1 w-full overflow-hidden rounded-full bg-slate-800">
+            <div style={{ width: `${pct}%` }} className="h-full rounded-full bg-gold transition-all duration-300" />
+          </div>
         </div>
-      </div>
+      ) : (
+        <div className="rounded-3xl border border-border bg-card/90 p-4 shadow-xl md:p-5">
+          <div className="mb-3 flex items-center justify-between gap-2 text-xs font-semibold text-muted-foreground">
+            <span>
+              {t(island.nameKey)} · {t(mission.titleKey)}
+            </span>
+            <span className="tabular-nums">{pct}%</span>
+          </div>
+          <div className="h-2.5 w-full overflow-hidden rounded-full bg-secondary">
+            <div
+              style={{ width: `${pct}%` }}
+              className="h-full rounded-full bg-gold transition-all duration-300"
+            />
+          </div>
+
+          <div className="mt-4">
+            <LexiFox mood={lexiMood} size="sm" speech={lexiLine} compactBubble />
+          </div>
+        </div>
+      )}
 
       {/* BOSS HUD (for boss mode) */}
       {mission.mode === "boss" ? (
         <div
           className={cn(
-            "rounded-3xl border border-rose-500/35 bg-gradient-to-br from-rose-950/75 via-slate-900 to-amber-950/60 p-4 text-slate-100 shadow-2xl md:p-5",
+            "border border-rose-500/35 bg-gradient-to-br from-rose-950/75 via-slate-900 to-amber-950/60 text-slate-100 shadow-2xl",
+            compactInScene ? "rounded-xl px-2.5 py-1.5" : "rounded-3xl p-4 md:p-5",
             bossHitAnim && "animate-shake",
           )}
         >
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <div className="flex items-center gap-3">
-              <div className="grid h-14 w-14 place-items-center rounded-2xl border border-rose-400/40 bg-rose-500/20 text-3xl shadow-inner">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <div
+                className={cn(
+                  "grid place-items-center rounded-xl border border-rose-400/40 bg-rose-500/20 shadow-inner",
+                  compactInScene ? "h-7 w-7 text-base" : "h-14 w-14 rounded-2xl text-3xl",
+                )}
+              >
                 {island.id === "crystal_mountain" ? "🗿" : island.id === "dragons_challenge" ? "🐉" : "⚔️"}
               </div>
               <div>
-                <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-rose-300">
-                  <Swords className="h-3.5 w-3.5" />
-                  {t("ბოსთან ბრძოლა")}
-                </div>
-                <h3 className="text-lg font-bold">{t(mission.bossNameKey ?? "კუნძულის მცველი")}</h3>
+                {!compactInScene ? (
+                  <div className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-rose-300">
+                    <Swords className="h-3 w-3" />
+                    {t("ბოსთან ბრძოლა")}
+                  </div>
+                ) : null}
+                <h3 className={cn("font-bold", compactInScene ? "text-xs" : "text-lg")}>
+                  {t(mission.bossNameKey ?? "კუნძულის მცველი")}
+                </h3>
               </div>
             </div>
 
-            <div className="flex items-center gap-1.5" aria-label={t("მოთამაშის სიცოცხლე")}>
+            <div className="flex items-center gap-1" aria-label={t("მოთამაშის სიცოცხლე")}>
               {[0, 1, 2].map((h) => (
                 <Heart
                   key={h}
                   className={cn(
-                    "h-5 w-5 transition-transform",
+                    "transition-transform",
+                    compactInScene ? "h-3.5 w-3.5" : "h-4 w-4",
                     h < playerHearts ? "fill-rose-500 text-rose-400 scale-100" : "text-slate-600 scale-90",
                   )}
                 />
@@ -712,17 +981,17 @@ export function SinglePlayerMission({
             </div>
           </div>
 
-          <div className="mt-3">
-            <div className="mb-1 flex justify-between text-xs font-semibold text-rose-200 tabular-nums">
+          <div className={compactInScene ? "mt-1" : "mt-2"}>
+            <div className="mb-0.5 flex justify-between text-[10px] font-semibold text-rose-200 tabular-nums">
               <span>{t("ბოსის სიცოცხლე")}</span>
               <span>
                 {bossHp} / {mission.bossMaxHp ?? 100} HP
               </span>
             </div>
-            <div className="h-3 w-full overflow-hidden rounded-full bg-slate-950/80">
+            <div className={cn("w-full overflow-hidden rounded-full bg-slate-950/80", compactInScene ? "h-1.5" : "h-2")}>
               <div
                 style={{ width: `${Math.round((bossHp / (mission.bossMaxHp ?? 100)) * 100)}%` }}
-                className="h-full rounded-full bg-gradient-to-r from-rose-500 to-amber-400 transition-all duration-300"
+                className="h-full rounded-full bg-gradient-to-r from-red-600 via-orange-500 to-amber-400 transition-all duration-300"
               />
             </div>
           </div>
@@ -731,62 +1000,102 @@ export function SinglePlayerMission({
 
       {/* MODE 1, 2, 6: WORD HUNT / LISTENING QUEST / BOSS BATTLE */}
       {(mission.mode === "word_hunt" || mission.mode === "listening" || mission.mode === "boss") && choiceQuestions[qIdx] ? (
-        <div className="rounded-3xl luxury-card p-5 md:p-7">
+        <div className={cn(compactInScene ? "space-y-1.5" : "rounded-3xl luxury-card p-5 md:p-7")}>
           {(() => {
             const q = choiceQuestions[qIdx]!;
             const isListening = mission.mode === "listening";
             return (
-              <div className="space-y-5">
-                <div className="flex flex-col items-center gap-3 rounded-2xl border border-border bg-secondary/45 p-6 text-center">
-                  <span className="text-4xl" aria-hidden="true">
-                    {q.emoji}
-                  </span>
-
-                  {isListening ? (
+              <div className={cn(compactInScene ? "space-y-1.5" : "space-y-5")}>
+                <div
+                  className={cn(
+                    "flex items-center text-center",
+                    compactInScene
+                      ? "justify-between gap-2 rounded-xl border border-white/10 bg-slate-900/95 px-2.5 py-1.5 text-start"
+                      : "flex-col gap-3 rounded-2xl border border-border bg-secondary/45 p-6",
+                  )}
+                >
+                  {compactInScene ? (
                     <>
-                      <p className="text-sm font-medium text-muted-foreground">
-                        {t("მოუსმინე სიტყვას და აირჩიე სწორი მნიშვნელობა")}
-                      </p>
-                      <Button
-                        type="button"
-                        size="lg"
-                        onClick={() => void sayWord(q.speechText, localeForLang(learningLang))}
-                        className="min-h-12 gap-2 rounded-2xl bg-gold px-6 text-primary-foreground shadow-glow"
-                      >
-                        <Volume2 className="h-5 w-5" />
-                        <span>{t("მოსმენა თავიდან")}</span>
-                      </Button>
-                      {!ttsAvailable ? (
-                        <div className="rounded-xl border border-amber-400/35 bg-amber-500/10 px-3 py-2 text-xs text-amber-300">
-                          {t("ბრაუზერის ხმა ამ მოწყობილობაზე მიუწვდომელია — სიტყვა:")} <strong>{q.prompt}</strong>
+                      <div className="flex min-w-0 items-center gap-2">
+                        <span className="text-lg shrink-0" aria-hidden="true">
+                          {q.emoji}
+                        </span>
+                        <div className="min-w-0">
+                          {isListening ? (
+                            <p className="truncate text-xs font-semibold text-slate-200">
+                              {!ttsAvailable ? q.prompt : t("მოუსმინე სიტყვას და აირჩიე სწორი მნიშვნელობა")}
+                            </p>
+                          ) : (
+                            <h2 className="truncate font-display text-lg font-black text-white sm:text-xl">
+                              {q.prompt}
+                            </h2>
+                          )}
                         </div>
-                      ) : (
-                        <p className="text-xs text-muted-foreground">
-                          {t("მინიშნება: სიტყვის ნახვა შეგიძლია პასუხის შემდეგ")}
-                        </p>
-                      )}
-                    </>
-                  ) : (
-                    <>
-                      <h2 className="font-display text-3xl font-bold tracking-tight md:text-4xl">
-                        {q.prompt}
-                      </h2>
+                      </div>
                       <Button
                         type="button"
                         variant="outline"
                         size="sm"
                         onClick={() => void sayWord(q.speechText, localeForLang(learningLang))}
-                        className="min-h-10 gap-1.5 rounded-xl"
+                        className="h-7 shrink-0 gap-1 rounded-lg border-sky-400/40 bg-sky-500/15 px-2 text-sky-200 hover:bg-sky-500/25"
                       >
-                        <Volume2 className="h-4 w-4 text-primary" />
-                        <span>{t("გახმოვანება")}</span>
+                        <Volume2 className="h-3.5 w-3.5" />
+                        <span className="text-[11px]">{isListening ? t("მოსმენა") : t("გახმოვანება")}</span>
                       </Button>
+                    </>
+                  ) : (
+                    <>
+                      <span className="text-4xl" aria-hidden="true">
+                        {q.emoji}
+                      </span>
+
+                      {isListening ? (
+                        <>
+                          <p className="text-sm font-medium text-muted-foreground">
+                            {t("მოუსმინე სიტყვას და აირჩიე სწორი მნიშვნელობა")}
+                          </p>
+                          <Button
+                            type="button"
+                            size="lg"
+                            onClick={() => void sayWord(q.speechText, localeForLang(learningLang))}
+                            className="min-h-12 gap-2 rounded-2xl bg-gold px-6 text-primary-foreground shadow-glow"
+                          >
+                            <Volume2 className="h-5 w-5" />
+                            <span>{t("მოსმენა თავიდან")}</span>
+                          </Button>
+                          {!ttsAvailable ? (
+                            <div className="rounded-xl border border-amber-400/35 bg-amber-500/10 px-3 py-2 text-xs text-amber-300">
+                              {t("ბრაუზერის ხმა ამ მოწყობილობაზე მიუწვდომელია — სიტყვა:")} <strong>{q.prompt}</strong>
+                            </div>
+                          ) : (
+                            <p className="text-xs text-muted-foreground">
+                              {t("მინიშნება: სიტყვის ნახვა შეგიძლია პასუხის შემდეგ")}
+                            </p>
+                          )}
+                        </>
+                      ) : (
+                        <>
+                          <h2 className="font-display text-3xl font-bold tracking-tight md:text-4xl">
+                            {q.prompt}
+                          </h2>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => void sayWord(q.speechText, localeForLang(learningLang))}
+                            className="min-h-10 gap-1.5 rounded-xl"
+                          >
+                            <Volume2 className="h-4 w-4 text-primary" />
+                            <span>{t("გახმოვანება")}</span>
+                          </Button>
+                        </>
+                      )}
                     </>
                   )}
                 </div>
 
                 {/* 4 Options */}
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div className={cn("grid", compactInScene ? "grid-cols-2 gap-1.5" : "grid-cols-1 gap-3 sm:grid-cols-2")}>
                   {q.options.map((opt) => {
                     const isPicked = selectedChoice === opt;
                     const isRight = opt === q.correctAnswer;
@@ -797,13 +1106,18 @@ export function SinglePlayerMission({
                         disabled={Boolean(choiceFeedback)}
                         onClick={() => submitChoiceAnswer(opt)}
                         className={cn(
-                          "press min-h-[56px] rounded-2xl border p-4 text-start text-base font-semibold transition-all",
+                          "press border font-semibold transition-all",
+                          compactInScene
+                            ? "min-h-9 rounded-lg px-2 py-1.5 text-center text-xs leading-tight"
+                            : "min-h-[56px] rounded-2xl p-4 text-start text-base",
                           !choiceFeedback &&
-                            "border-border bg-secondary/50 hover:border-primary/60 hover:bg-secondary",
+                            (compactInScene
+                              ? "border-white/15 bg-slate-800/90 text-slate-100 hover:border-amber-400/60"
+                              : "border-border bg-secondary/50 hover:border-primary/60 hover:bg-secondary"),
                           choiceFeedback && isRight &&
-                            "border-emerald-500 bg-emerald-500/15 text-emerald-300 shadow-[0_0_20px_rgba(16,185,129,0.2)]",
+                            "border-emerald-500 bg-emerald-500/20 text-emerald-200 shadow-[0_0_20px_rgba(16,185,129,0.2)]",
                           choiceFeedback && isPicked && !isRight &&
-                            "animate-shake border-rose-500 bg-rose-500/15 text-rose-300",
+                            "animate-shake border-rose-500 bg-rose-500/20 text-rose-200",
                           choiceFeedback && !isPicked && !isRight && "opacity-55",
                         )}
                       >
@@ -817,32 +1131,33 @@ export function SinglePlayerMission({
                 {choiceFeedback ? (
                   <div
                     className={cn(
-                      "animate-rise rounded-2xl border p-4",
+                      "animate-rise border",
+                      compactInScene ? "rounded-xl px-2.5 py-2" : "rounded-2xl p-4",
                       choiceFeedback.correct
-                        ? "border-emerald-500/40 bg-emerald-500/10"
-                        : "border-rose-500/40 bg-rose-500/10",
+                        ? "border-emerald-500/40 bg-emerald-500/15"
+                        : "border-rose-500/40 bg-rose-500/15",
                     )}
                   >
-                    <div className="flex items-start gap-3">
+                    <div className={cn("flex items-start", compactInScene ? "gap-2" : "gap-3")}>
                       {choiceFeedback.correct ? (
-                        <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-400" />
+                        <CheckCircle2 className={cn("shrink-0 text-emerald-400", compactInScene ? "mt-0.5 h-4 w-4" : "mt-0.5 h-5 w-5")} />
                       ) : (
-                        <XCircle className="mt-0.5 h-5 w-5 shrink-0 text-rose-400" />
+                        <XCircle className={cn("shrink-0 text-rose-400", compactInScene ? "mt-0.5 h-4 w-4" : "mt-0.5 h-5 w-5")} />
                       )}
-                      <div className="min-w-0 flex-1 space-y-1 text-sm">
-                        <p className="font-bold">
+                      <div className={cn("min-w-0 flex-1", compactInScene ? "space-y-0.5 text-xs" : "space-y-1 text-sm")}>
+                        <p className="font-bold leading-tight">
                           {choiceFeedback.correct
                             ? t("სწორია!")
                             : `${t("სწორი პასუხი:")} ${choiceFeedback.correctAnswer}`}
                         </p>
-                        <p className="text-muted-foreground">
+                        <p className={cn("text-slate-300", compactInScene ? "line-clamp-1 text-[11px]" : "text-muted-foreground")}>
                           <strong>{q.prompt}</strong> — {choiceFeedback.explanation}
                         </p>
                       </div>
                     </div>
 
-                    <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-                      <span className="text-xs font-medium text-muted-foreground">
+                    <div className={cn("flex items-center justify-between gap-2", compactInScene ? "mt-1.5" : "mt-4 flex-wrap gap-3")}>
+                      <span className={cn("font-medium text-slate-300", compactInScene ? "truncate text-[10px]" : "text-xs text-muted-foreground")}>
                         {mission.mode === "boss" && playerHearts <= 0
                           ? t("ბრძოლა დასრულდა — შეგიძლია ხელახლა სცადო")
                           : t("შემდეგი კითხვა ავტომატურად იტვირთება...")}
@@ -851,7 +1166,10 @@ export function SinglePlayerMission({
                         type="button"
                         disabled={submitting}
                         onClick={() => void advanceChoiceQuestion()}
-                        className="min-h-11 rounded-xl bg-gold px-5 text-primary-foreground shadow-glow"
+                        className={cn(
+                          "shrink-0 bg-gold text-primary-foreground shadow-glow",
+                          compactInScene ? "h-8 rounded-lg px-3 text-xs font-bold" : "min-h-11 rounded-xl px-5",
+                        )}
                       >
                         {submitting
                           ? t("ჯილდო ითვლება...")
@@ -870,21 +1188,28 @@ export function SinglePlayerMission({
 
       {/* MODE 3: SENTENCE BUILDER (DRAG & DROP + TAP) */}
       {mission.mode === "sentence_builder" && sentenceTasks[sIdx] ? (
-        <div className="rounded-3xl luxury-card p-5 md:p-7">
+        <div className={cn(compactInScene ? "space-y-1.5" : "rounded-3xl luxury-card p-5 md:p-7")}>
           {(() => {
             const task = sentenceTasks[sIdx]!;
             return (
-              <div className="space-y-5">
-                <div className="rounded-2xl border border-border bg-secondary/45 p-4 text-center">
-                  <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+              <div className={cn(compactInScene ? "space-y-1.5" : "space-y-5")}>
+                <div
+                  className={cn(
+                    "border text-center",
+                    compactInScene ? "rounded-xl border-white/10 bg-slate-900/95 p-2" : "rounded-2xl border-border bg-secondary/45 p-4",
+                  )}
+                >
+                  <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
                     {t("ააწყვე წინადადება")}
                   </p>
-                  <h2 className="mt-1 font-display text-xl font-bold md:text-2xl">
+                  <h2 className={cn("mt-0.5 font-display font-bold", compactInScene ? "text-base" : "mt-1 text-xl md:text-2xl")}>
                     {task.meaningPrompt}
                   </h2>
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    {t("გადმოიტანე ან დააწკაპუნე სიტყვებს სწორი თანმიმდევრობით")}
-                  </p>
+                  {!compactInScene ? (
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      {t("გადმოიტანე ან დააწკაპუნე სიტყვებს სწორი თანმიმდევრობით")}
+                    </p>
+                  ) : null}
                 </div>
 
                 {/* Dropzone / Built Answer Tray */}
@@ -892,14 +1217,17 @@ export function SinglePlayerMission({
                   onDragOver={(e) => e.preventDefault()}
                   onDrop={handleDropToAnswer}
                   data-testid="sentence-dropzone"
-                  className="min-h-[82px] rounded-2xl border-2 border-dashed border-primary/40 bg-secondary/35 p-3.5"
+                  className={cn(
+                    "rounded-xl border-2 border-dashed border-primary/40 bg-secondary/35",
+                    compactInScene ? "min-h-[48px] p-2" : "min-h-[82px] rounded-2xl p-3.5",
+                  )}
                 >
                   {builtTokens.length === 0 ? (
-                    <p className="py-3 text-center text-sm text-muted-foreground">
+                    <p className={cn("text-center text-muted-foreground", compactInScene ? "py-1 text-xs" : "py-3 text-sm")}>
                       {t("აქ ჩაალაგე არჩეული სიტყვები...")}
                     </p>
                   ) : (
-                    <div className="flex flex-wrap gap-2">
+                    <div className="flex flex-wrap gap-1.5">
                       {builtTokens.map((tok) => (
                         <button
                           key={tok.id}
@@ -908,7 +1236,10 @@ export function SinglePlayerMission({
                           onDragStart={(e) => handleDragStart(e, tok.id)}
                           disabled={Boolean(sentenceChecked)}
                           onClick={() => moveTokenToBank(tok.id)}
-                          className="press min-h-11 cursor-grab rounded-xl border border-primary/50 bg-primary/15 px-3.5 py-2 text-sm font-semibold text-foreground active:cursor-grabbing"
+                          className={cn(
+                            "press cursor-grab border border-primary/50 bg-primary/15 font-semibold text-foreground active:cursor-grabbing",
+                            compactInScene ? "min-h-8 rounded-lg px-2.5 py-1 text-xs" : "min-h-11 rounded-xl px-3.5 py-2 text-sm",
+                          )}
                         >
                           {tok.text}
                         </button>
@@ -922,7 +1253,10 @@ export function SinglePlayerMission({
                   onDragOver={(e) => e.preventDefault()}
                   onDrop={handleDropToBank}
                   data-testid="sentence-bank"
-                  className="flex min-h-[54px] flex-wrap gap-2.5 rounded-2xl border border-border/50 bg-secondary/15 p-2.5"
+                  className={cn(
+                    "flex flex-wrap rounded-xl border border-border/50 bg-secondary/15",
+                    compactInScene ? "min-h-[40px] gap-1.5 p-1.5" : "min-h-[54px] gap-2.5 rounded-2xl p-2.5",
+                  )}
                 >
                   {bankTokens.map((tok) => (
                     <button
@@ -932,7 +1266,10 @@ export function SinglePlayerMission({
                       onDragStart={(e) => handleDragStart(e, tok.id)}
                       disabled={Boolean(sentenceChecked)}
                       onClick={() => moveTokenToAnswer(tok.id)}
-                      className="press min-h-11 cursor-grab rounded-xl border border-border bg-card px-4 py-2 text-sm font-semibold shadow-sm hover:border-primary/60 active:cursor-grabbing"
+                      className={cn(
+                        "press cursor-grab border border-border bg-card font-semibold shadow-sm hover:border-primary/60 active:cursor-grabbing",
+                        compactInScene ? "min-h-8 rounded-lg px-2.5 py-1 text-xs text-slate-100 bg-slate-800/90 border-white/15" : "min-h-11 rounded-xl px-4 py-2 text-sm",
+                      )}
                     >
                       {tok.text}
                     </button>
@@ -948,16 +1285,16 @@ export function SinglePlayerMission({
                         setBankTokens(task.shuffledTokens.map((text, idx) => ({ id: `${sIdx}-${idx}`, text })));
                         setBuiltTokens([]);
                       }}
-                      className="min-h-11 gap-1.5 rounded-xl"
+                      className={cn("gap-1.5 rounded-xl", compactInScene ? "h-8 px-2.5 text-xs" : "min-h-11")}
                     >
-                      <RotateCcw className="h-4 w-4" />
+                      <RotateCcw className="h-3.5 w-3.5" />
                       <span>{t("თავიდან")}</span>
                     </Button>
                     <Button
                       type="button"
                       disabled={builtTokens.length === 0}
                       onClick={checkSentence}
-                      className="min-h-11 rounded-xl bg-gold px-6 text-primary-foreground shadow-glow"
+                      className={cn("rounded-xl bg-gold text-primary-foreground shadow-glow", compactInScene ? "h-8 px-4 text-xs" : "min-h-11 px-6")}
                     >
                       {t("შემოწმება")}
                     </Button>
@@ -965,10 +1302,11 @@ export function SinglePlayerMission({
                 ) : (
                   <div
                     className={cn(
-                      "animate-rise rounded-2xl border p-4",
+                      "animate-rise border",
+                      compactInScene ? "rounded-xl p-2 text-xs" : "rounded-2xl p-4",
                       sentenceChecked.correct
-                        ? "border-emerald-500/40 bg-emerald-500/10"
-                        : "border-rose-500/40 bg-rose-500/10",
+                        ? "border-emerald-500/40 bg-emerald-500/15"
+                        : "border-rose-500/40 bg-rose-500/15",
                     )}
                   >
                     <p className="font-bold">
@@ -976,13 +1314,15 @@ export function SinglePlayerMission({
                         ? t("ბრწყინვალეა! წინადადება სწორია.")
                         : `${t("სწორი ვარიანტი:")} ${sentenceChecked.targetSentence}`}
                     </p>
-                    <p className="mt-1 text-sm text-muted-foreground">{sentenceChecked.explanation}</p>
-                    <div className="mt-4 flex justify-end">
+                    <p className={cn("mt-0.5", compactInScene ? "line-clamp-1 text-[11px] text-slate-300" : "mt-1 text-sm text-muted-foreground")}>
+                      {sentenceChecked.explanation}
+                    </p>
+                    <div className={cn("flex justify-end", compactInScene ? "mt-1.5" : "mt-4")}>
                       <Button
                         type="button"
                         disabled={submitting}
                         onClick={() => void nextSentence()}
-                        className="min-h-11 rounded-xl bg-gold px-5 text-primary-foreground shadow-glow"
+                        className={cn("bg-gold text-primary-foreground shadow-glow", compactInScene ? "h-8 rounded-lg px-3 text-xs" : "min-h-11 rounded-xl px-5")}
                       >
                         {submitting
                           ? t("ჯილდო ითვლება...")
@@ -1001,24 +1341,29 @@ export function SinglePlayerMission({
 
       {/* MODE 4: 3D MEMORY MATCH */}
       {mission.mode === "memory" ? (
-        <div className="rounded-3xl luxury-card p-5 md:p-6">
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-secondary/50 px-4 py-2.5 text-sm font-semibold tabular-nums">
+        <div className={cn(compactInScene ? "space-y-1.5" : "rounded-3xl luxury-card p-5 md:p-6")}>
+          <div
+            className={cn(
+              "flex flex-wrap items-center justify-between gap-2 rounded-xl border text-xs font-semibold tabular-nums",
+              compactInScene ? "border-white/10 bg-slate-900/95 px-2.5 py-1 text-[11px]" : "mb-4 rounded-2xl border-border bg-secondary/50 px-4 py-2.5 sm:text-sm",
+            )}
+          >
             <span className="inline-flex items-center gap-1.5">
-              <Sparkles className="h-4 w-4 text-primary" />
+              <Sparkles className="h-3.5 w-3.5 text-primary" />
               {t("ნაპოვნი წყვილები")}: {matchedPairsCount}/{memoryPairs.length}
             </span>
-            <span className="inline-flex items-center gap-4 text-muted-foreground">
+            <span className="inline-flex items-center gap-3 text-muted-foreground">
               <span>
                 {t("სვლები")}: {moves}
               </span>
               <span className="inline-flex items-center gap-1">
-                <Timer className="h-4 w-4" />
+                <Timer className="h-3.5 w-3.5" />
                 {elapsedSec}s
               </span>
             </span>
           </div>
 
-          <div className="wq-perspective grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
+          <div className={cn("wq-perspective grid", compactInScene ? "grid-cols-4 gap-1.5" : "grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4")}>
             {cards.map((card) => {
               const revealed = card.matched || flippedIds.includes(card.uid);
               return (
@@ -1027,7 +1372,7 @@ export function SinglePlayerMission({
                   type="button"
                   onClick={() => flipCard(card.uid)}
                   aria-label={revealed ? card.text : t("დაფარული ბარათი")}
-                  className="group h-24 w-full focus:outline-none sm:h-28"
+                  className={cn("group w-full focus:outline-none", compactInScene ? "h-14 sm:h-16" : "h-24 sm:h-28")}
                 >
                   <div
                     className={cn(
@@ -1036,14 +1381,15 @@ export function SinglePlayerMission({
                     )}
                   >
                     {/* Front (Hidden Back of Card) */}
-                    <div className="backface-hidden absolute inset-0 grid place-items-center rounded-2xl border border-amber-400/35 bg-gradient-to-br from-slate-800 to-slate-900 text-amber-300 shadow-md group-hover:border-amber-300/70">
-                      <HelpCircle className="h-6 w-6 opacity-80" />
+                    <div className="backface-hidden absolute inset-0 grid place-items-center rounded-xl border border-amber-400/35 bg-gradient-to-br from-slate-800 to-slate-900 text-amber-300 shadow-md group-hover:border-amber-300/70">
+                      <HelpCircle className={cn("opacity-80", compactInScene ? "h-4 w-4" : "h-6 w-6")} />
                     </div>
 
                     {/* Back (Revealed Word/Meaning) */}
                     <div
                       className={cn(
-                        "backface-hidden rotate-y-180 absolute inset-0 flex items-center justify-center rounded-2xl border p-2.5 text-center text-sm font-bold shadow-md",
+                        "backface-hidden rotate-y-180 absolute inset-0 flex items-center justify-center rounded-xl border p-1.5 text-center font-bold shadow-md",
+                        compactInScene ? "text-[11px] leading-tight" : "rounded-2xl p-2.5 text-sm",
                         card.matched
                           ? "border-emerald-500/60 bg-emerald-500/15 text-emerald-300"
                           : "border-primary/50 bg-card text-foreground",
@@ -1061,31 +1407,38 @@ export function SinglePlayerMission({
 
       {/* MODE 5: SPEAKING QUEST (REAL MIC + HONEST FALLBACK) */}
       {mission.mode === "speaking" && speakingTasks[spIdx] ? (
-        <div className="rounded-3xl luxury-card p-5 md:p-7">
+        <div className={cn(compactInScene ? "space-y-1.5" : "rounded-3xl luxury-card p-5 md:p-7")}>
           {(() => {
             const task = speakingTasks[spIdx]!;
             return (
-              <div className="space-y-5">
-                <div className="rounded-2xl border border-border bg-secondary/45 p-6 text-center">
-                  <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+              <div className={cn(compactInScene ? "space-y-1.5" : "space-y-5")}>
+                <div
+                  className={cn(
+                    "border text-center",
+                    compactInScene ? "rounded-xl border-white/10 bg-slate-900/95 p-2.5" : "rounded-2xl border-border bg-secondary/45 p-6",
+                  )}
+                >
+                  <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
                     {t("წარმოთქვი ხმამაღლა")}
                   </p>
-                  <h2 className="mt-2 font-display text-3xl font-bold md:text-4xl">
+                  <h2 className={cn("font-display font-bold", compactInScene ? "mt-0.5 text-xl" : "mt-2 text-3xl md:text-4xl")}>
                     {task.targetText}
                   </h2>
-                  <p className="mt-2 text-base font-medium text-primary">
+                  <p className={cn("font-medium text-primary", compactInScene ? "mt-0.5 text-xs" : "mt-2 text-base")}>
                     {task.translationHint}
                   </p>
-                  <p className="mt-1 text-xs text-muted-foreground">{task.explanation}</p>
+                  {!compactInScene ? (
+                    <p className="mt-1 text-xs text-muted-foreground">{task.explanation}</p>
+                  ) : null}
 
-                  <div className="mt-4 flex flex-wrap justify-center gap-3">
+                  <div className={cn("flex flex-wrap justify-center gap-2", compactInScene ? "mt-2" : "mt-4 gap-3")}>
                     <Button
                       type="button"
                       variant="outline"
                       onClick={() => void sayWord(task.speechText, localeForLang(learningLang))}
-                      className="min-h-11 gap-2 rounded-xl"
+                      className={cn("gap-1.5 rounded-xl", compactInScene ? "h-8 px-2.5 text-xs" : "min-h-11 gap-2")}
                     >
-                      <Volume2 className="h-4 w-4 text-primary" />
+                      <Volume2 className="h-3.5 w-3.5 text-primary" />
                       <span>{t("მაგალითის მოსმენა")}</span>
                     </Button>
 
@@ -1093,15 +1446,16 @@ export function SinglePlayerMission({
                       <Button
                         type="button"
                         disabled={listeningNow || Boolean(speakResult)}
-                        onClick={startSpeakingCapture}
+                        onClick={() => void startSpeakingCapture()}
                         className={cn(
-                          "min-h-11 gap-2 rounded-xl px-5 shadow-glow",
+                          "gap-1.5 rounded-xl shadow-glow",
+                          compactInScene ? "h-8 px-3 text-xs" : "min-h-11 gap-2 px-5",
                           listeningNow
                             ? "animate-pulse bg-rose-600 text-white"
                             : "bg-gold text-primary-foreground",
                         )}
                       >
-                        <Mic className="h-4 w-4" />
+                        <Mic className="h-3.5 w-3.5" />
                         <span>{listeningNow ? t("გისმენ...") : t("ჩაწერა მიკროფონით")}</span>
                       </Button>
                     ) : null}
@@ -1110,28 +1464,30 @@ export function SinglePlayerMission({
 
                 {/* Explicit Honest Fallback when browser STT is unavailable or denied */}
                 {(!speechSupported || speechError) && !speakResult ? (
-                  <div className="rounded-2xl border border-amber-400/35 bg-amber-500/10 p-4 text-sm">
-                    <div className="flex items-start gap-2.5">
+                  <div className={cn("rounded-xl border border-amber-400/35 bg-amber-500/10", compactInScene ? "p-2.5 text-xs" : "rounded-2xl p-4 text-sm")}>
+                    <div className="flex items-start gap-2">
                       {!speechSupported ? (
-                        <MicOff className="mt-0.5 h-5 w-5 shrink-0 text-amber-400" />
+                        <MicOff className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
                       ) : (
-                        <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0 text-amber-400" />
+                        <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
                       )}
-                      <div className="space-y-2">
+                      <div className="space-y-1.5">
                         <p className="font-semibold text-foreground">
                           {!speechSupported
                             ? t("ხმის ამოცნობა ამ მოწყობილობაზე მიუწვდომელია")
                             : `${t("მიკროფონის სტატუსი:")} ${speechError}`}
                         </p>
-                        <p className="text-xs text-muted-foreground">
-                          {t("მოუსმინე გამოთქმას, გაიმეორე ხმამაღლა და მონიშნე წაკითხულად ან გადადი შემდეგზე.")}
-                        </p>
-                        <div className="flex flex-wrap gap-2 pt-1">
+                        {!compactInScene ? (
+                          <p className="text-xs text-muted-foreground">
+                            {t("მოუსმინე გამოთქმას, გაიმეორე ხმამაღლა და მონიშნე წაკითხულად ან გადადი შემდეგზე.")}
+                          </p>
+                        ) : null}
+                        <div className="flex flex-wrap gap-1.5">
                           <Button
                             type="button"
                             size="sm"
                             onClick={confirmHonestSelfPractice}
-                            className="min-h-10 rounded-xl bg-gold text-primary-foreground"
+                            className={cn("rounded-lg bg-gold text-primary-foreground", compactInScene ? "h-8 px-2.5 text-xs" : "min-h-10 rounded-xl")}
                           >
                             {t("წავიკითხე ხმამაღლა")}
                           </Button>
@@ -1140,7 +1496,7 @@ export function SinglePlayerMission({
                             size="sm"
                             variant="outline"
                             onClick={() => void advanceSpeaking(true)}
-                            className="min-h-10 rounded-xl"
+                            className={cn("rounded-lg", compactInScene ? "h-8 px-2.5 text-xs" : "min-h-10 rounded-xl")}
                           >
                             {t("გამოტოვება")}
                           </Button>
@@ -1153,10 +1509,11 @@ export function SinglePlayerMission({
                 {speakResult ? (
                   <div
                     className={cn(
-                      "animate-rise rounded-2xl border p-4",
+                      "animate-rise border",
+                      compactInScene ? "rounded-xl p-2 text-xs" : "rounded-2xl p-4",
                       speakResult.passed
-                        ? "border-emerald-500/40 bg-emerald-500/10"
-                        : "border-rose-500/40 bg-rose-500/10",
+                        ? "border-emerald-500/40 bg-emerald-500/15"
+                        : "border-rose-500/40 bg-rose-500/15",
                     )}
                   >
                     <p className="font-bold">
@@ -1167,12 +1524,12 @@ export function SinglePlayerMission({
                           : `${t("სცადე კიდევ ერთხელ")} (${speakResult.scorePct}%)`}
                     </p>
                     {heardText ? (
-                      <p className="mt-1 text-xs text-muted-foreground">
+                      <p className="mt-0.5 text-[11px] text-muted-foreground">
                         {t("დაფიქსირდა:")} &ldquo;{heardText}&rdquo;
                       </p>
                     ) : null}
 
-                    <div className="mt-4 flex flex-wrap justify-end gap-2">
+                    <div className={cn("flex flex-wrap justify-end gap-2", compactInScene ? "mt-1.5" : "mt-4")}>
                       {!speakResult.passed ? (
                         <Button
                           type="button"
@@ -1181,7 +1538,7 @@ export function SinglePlayerMission({
                             setSpeakResult(null);
                             setHeardText(null);
                           }}
-                          className="min-h-11 rounded-xl"
+                          className={cn("rounded-lg", compactInScene ? "h-8 px-2.5 text-xs" : "min-h-11 rounded-xl")}
                         >
                           {t("თავიდან ცდა")}
                         </Button>
@@ -1190,7 +1547,7 @@ export function SinglePlayerMission({
                         type="button"
                         disabled={submitting}
                         onClick={() => void advanceSpeaking(false)}
-                        className="min-h-11 rounded-xl bg-gold px-5 text-primary-foreground shadow-glow"
+                        className={cn("bg-gold text-primary-foreground shadow-glow", compactInScene ? "h-8 rounded-lg px-3 text-xs" : "min-h-11 rounded-xl px-5")}
                       >
                         {submitting
                           ? t("ჯილდო ითვლება...")

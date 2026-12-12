@@ -142,7 +142,20 @@ function KeyWords({ data }: { data: Weekly }) {
             <li key={w} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 rounded-2xl bg-secondary px-4 py-2.5">
               <span dir="rtl" lang="he" className="font-read text-2xl">{w}</span>
               <span className="truncate text-sm">{r?.status === "ok" ? r.t : r?.status === "unavailable" ? <span className="text-muted-foreground">{t("თარგმანი მიუწვდომელია")}</span> : <span className="text-muted-foreground">…</span>}</span>
-              {r?.status === "ok" && <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold", r.source === "dictionary" ? "bg-verified/15 text-verified" : "bg-ai/15 text-ai")}>{r.source === "dictionary" ? t("შემოწმებული") : "AI"}</span>}
+              {r?.status === "ok" && (
+                <span
+                  className={cn(
+                    "shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold",
+                    r.source === "dictionary"
+                      ? "bg-verified/15 text-verified"
+                      : r.source === "google"
+                        ? "bg-sky-500/15 text-sky-400"
+                        : "bg-ai/15 text-ai",
+                  )}
+                >
+                  {r.source === "dictionary" ? t("შემოწმებული") : r.source === "google" ? "Google" : "AI"}
+                </span>
+              )}
             </li>
           );
         })}

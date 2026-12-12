@@ -167,6 +167,7 @@ export type WordHuntQuestion = {
   correctAnswer: string;
   explanation: string;
   emoji: string;
+  difficulty?: DifficultyTier;
 };
 
 export type MemoryPairItem = {
@@ -174,6 +175,7 @@ export type MemoryPairItem = {
   word: string;
   meaning: string;
   explanation: string;
+  difficulty?: DifficultyTier;
 };
 
 export type SentenceTask = {
@@ -183,6 +185,7 @@ export type SentenceTask = {
   tokens: string[];
   shuffledTokens: string[];
   explanation: string;
+  difficulty?: DifficultyTier;
 };
 
 export type SpeakingTask = {
@@ -761,6 +764,27 @@ const EXTRA_VOCAB: WordQuestVocabItem[] = [
   { id: "wq_galaxy", island: "celestial_nexus", difficulty: "hard", ka: "გალაქტიკა", en: "galaxy", he: "גלקסיה", hePointed: "גָּלַקְסְיָה", noteKa: "ვარსკვლავებისა და პლანეტების უზარმაზარი სისტემა", noteEn: "A vast system of billions of glowing stars", noteHe: "מערכת אדירה של כוכבים זוהרים", emoji: "🌌" },
   { id: "wq_infinity", island: "celestial_nexus", difficulty: "hard", ka: "უსასრულობა", en: "infinity", he: "אינסוף", hePointed: "אֵינְסוֹף", noteKa: "საზღვრების არმქონე სივრცე და ცოდნა", noteEn: "Boundless space or endless possibility", noteHe: "מרחב ואפשרויות ללא גבול", emoji: "♾️" },
   { id: "wq_triumph", island: "celestial_nexus", difficulty: "hard", ka: "ტრიუმფი", en: "triumph", he: "תהילה", hePointed: "תְּהִלָּה", noteKa: "დიადი და დამსახურებული გამარჯვება", noteEn: "A great and celebrated victory", noteHe: "ניצחון אדיר ומפואר", emoji: "🌠" },
+  { id: "wq_sun", island: "welcome_island", difficulty: "easy", ka: "მზე", en: "sun", he: "שמש", hePointed: "שֶׁמֶשׁ", noteKa: "დღის მანათობელი ვარსკვლავი", noteEn: "The bright star shining by day", noteHe: "הכוכב המאיר בשמי היום", emoji: "☀️" },
+  { id: "wq_moon", island: "welcome_island", difficulty: "easy", ka: "მთვარე", en: "moon", he: "ירח", hePointed: "יָרֵחַ", noteKa: "ღამის ციური თანამგზავრი", noteEn: "Earth's glowing companion at night", noteHe: "הירח המאיר בלילה", emoji: "🌙" },
+  { id: "wq_wind", island: "welcome_island", difficulty: "easy", ka: "ქარი", en: "wind", he: "רוח", hePointed: "רוּחַ", noteKa: "ჰაერის მოძრავი ნაკადი", noteEn: "Moving stream of fresh air", noteHe: "תנועה של אוויר בטבע", emoji: "💨" },
+  { id: "wq_cloud", island: "welcome_island", difficulty: "easy", ka: "ღრუბელი", en: "cloud", he: "ענן", hePointed: "עָנָן", noteKa: "ცაზე მოცურავე თეთრი მასა", noteEn: "Floating white vapor high in the sky", noteHe: "ענן לבן שמרחף בשמיים", emoji: "☁️" },
+  { id: "wq_leaf", island: "forest_of_words", difficulty: "easy", ka: "ფოთოლი", en: "leaf", he: "עלה", hePointed: "עָלֶה", noteKa: "ხის მწვანე ტოტის ნაწილი", noteEn: "Green blade growing on a tree branch", noteHe: "חלק ירוק שצומח על ענף", emoji: "🍃" },
+  { id: "wq_fox", island: "forest_of_words", difficulty: "easy", ka: "მელა", en: "fox", he: "שועל", hePointed: "שׁוּעָל", noteKa: "ჭკვიანი ტყის ცხოველი ფუმფულა კუდით", noteEn: "Clever woodland animal with a bushy tail", noteHe: "חיית יער חכמה עם זנב פרוותי", emoji: "🦊" },
+  { id: "wq_lantern", island: "forest_of_words", difficulty: "medium", ka: "ფარანი", en: "lantern", he: "פנס", hePointed: "פָּנָס", noteKa: "გზის გასანათებელი სანათი", noteEn: "Portable lamp lighting up a dark path", noteHe: "כלי אור המאיר את הדרך", emoji: "🏮" },
+  { id: "wq_echo", island: "crystal_mountain", difficulty: "medium", ka: "ექო", en: "echo", he: "הד", hePointed: "הֵד", noteKa: "კლდეებიდან დაბრუნებული ხმა", noteEn: "A sound bouncing back off mountain walls", noteHe: "קול החוזר מההרים", emoji: "🔊" },
+  { id: "wq_summit", island: "crystal_mountain", difficulty: "medium", ka: "მწვერვალი", en: "summit", he: "פסגה", hePointed: "פִּסְגָּה", noteKa: "მთის ყველაზე მაღალი წერტილი", noteEn: "The highest peak of a tall mountain", noteHe: "הנקודה הגבוהה ביותר בהר", emoji: "🏔️" },
+  { id: "wq_compass", island: "ocean_of_listening", difficulty: "medium", ka: "კომპასი", en: "compass", he: "מצפן", hePointed: "מַצְפֵּן", noteKa: "ჩრდილოეთის მაჩვენებელი ხელსაწყო", noteEn: "Instrument showing directions for travelers", noteHe: "מכשיר ניווט המצביע על הצפון", emoji: "🧭" },
+  { id: "wq_horizon", island: "ocean_of_listening", difficulty: "medium", ka: "ჰორიზონტი", en: "horizon", he: "אופק", hePointed: "אֹפֶק", noteKa: "ხაზი, სადაც ცა და ზღვა ხვდება ერთმანეთს", noteEn: "The distant line where sky meets sea", noteHe: "הקו הרחוק שבו השמיים פוגשים את הים", emoji: "🌅" },
+  { id: "wq_melody", island: "ocean_of_listening", difficulty: "medium", ka: "მელოდია", en: "melody", he: "מנגינה", hePointed: "מַנְגִּינָה", noteKa: "სასიამოვნო მუსიკალური ხაზი", noteEn: "A sweet sequence of musical notes", noteHe: "רצף נעים של צלילים", emoji: "🎶" },
+  { id: "wq_scroll", island: "sentence_castle", difficulty: "medium", ka: "გრაგნილი", en: "scroll", he: "מגילה", hePointed: "מְגִלָּה", noteKa: "უძველესი ხელნაწერი ქაღალდი", noteEn: "An ancient rolled parchment with writing", noteHe: "קלף עתיק ומגולגל עם כתבים", emoji: "📜" },
+  { id: "wq_shield", island: "dragons_challenge", difficulty: "medium", ka: "ფარი", en: "shield", he: "מגן", hePointed: "מָגֵן", noteKa: "დამცავი იარაღი ბრძოლაში", noteEn: "Protective armor carried for defense", noteHe: "ציוד הגנה מפני פגיעה", emoji: "🛡️" },
+  { id: "wq_flame", island: "dragons_challenge", difficulty: "medium", ka: "ალი", en: "flame", he: "להבה", hePointed: "לֶהָבָה", noteKa: "ცეცხლის მანათობელი ენა", noteEn: "Glowing tongue of fire", noteHe: "לשון אש בוערת ומאירה", emoji: "🕯️" },
+  { id: "wq_constellation", island: "celestial_nexus", difficulty: "hard", ka: "თანავარსკვლავედი", en: "constellation", he: "קבוצת כוכבים", hePointed: "קְבוּצַת כּוֹכָבִים", noteKa: "ცაზე გამოსახული ვარსკვლავთა ჯგუფი", noteEn: "A recognizable pattern of stars in the sky", noteHe: "דפוס כוכבים מוכר בשמי הלילה", emoji: "✨" },
+  { id: "wq_whisper", island: "emerald_sanctuary", difficulty: "medium", ka: "ჩურჩული", en: "whisper", he: "לחישה", hePointed: "לְחִישָׁה", noteKa: "ჩუმი, ნაზი საუბარი", noteEn: "Speaking very softly using gentle breath", noteHe: "דיבור שקט ועדין מאוד", emoji: "🍃" },
+  { id: "wq_clarity", island: "sky_citadel", difficulty: "hard", ka: "სიცხადე", en: "clarity", he: "בהירות", hePointed: "בְּהִירוּת", noteKa: "გონების ან ხედვის სისუფთავე", noteEn: "Sharp clear understanding and transparency", noteHe: "הבנה צלולה וחדה", emoji: "💠" },
+  { id: "wq_journey", island: "legendary_island", difficulty: "medium", ka: "მოგზაურობა", en: "journey", he: "מסע", hePointed: "מַסָּע", noteKa: "გრძელი და საინტერესო გზა", noteEn: "A long meaningful trip full of discovery", noteHe: "דרך ארוכה מלאה בתגליות", emoji: "🗺️" },
+  { id: "wq_discovery", island: "legendary_island", difficulty: "hard", ka: "აღმოჩენა", en: "discovery", he: "תגלית", hePointed: "תַּגְלִית", noteKa: "ახალი და მნიშვნელოვანი ფაქტის პოვნა", noteEn: "Finding something new and extraordinary", noteHe: "מציאת דבר חדש ומפתיע", emoji: "🔭" },
+  { id: "wq_sanctuary", island: "emerald_sanctuary", difficulty: "hard", ka: "თავშესაფარი", en: "sanctuary", he: "מקלט", hePointed: "מִקְלָט", noteKa: "მშვიდი და უსაფრთხო ადგილი", noteEn: "A peaceful and safe place of refuge", noteHe: "מקום שקט, מוגן ובטוח", emoji: "🏞️" },
 ];
 
 const SENTENCE_BANK: WordQuestSentenceItem[] = [
@@ -884,6 +908,39 @@ const SENTENCE_BANK: WordQuestSentenceItem[] = [
     noteKa: "რთული შემასმენელი და მრავლობითი ობიექტები.",
     noteEn: "Plural subject with compound spatial complement.",
     noteHe: "נושא ברבים והשלמה מרחבית.",
+  },
+  {
+    id: "sent_wind",
+    island: "welcome_island",
+    difficulty: "easy",
+    ka: "თბილი ქარი ღრუბლებში ნაზად უბერავს",
+    en: "Warm wind blows gently through the clouds",
+    he: "רוח חמה נושבת בעדינות בין העננים",
+    noteKa: "ზედსართავი სახელი და აწმყო დროის ზმნა.",
+    noteEn: "Simple descriptive noun phrase with adverb.",
+    noteHe: "תואר, פועל בהווה ותואר הפועל.",
+  },
+  {
+    id: "sent_ocean",
+    island: "ocean_of_listening",
+    difficulty: "medium",
+    ka: "ზღვის ტალღები მშვიდ მელოდიას მღერიან",
+    en: "Ocean waves sing a calm melody",
+    he: "גלי הים שרים מנגינה רגועה",
+    noteKa: "პოეტური მეტაფორა და მრავლობითი რიცხვი.",
+    noteEn: "Compound subject with gentle sensory imagery.",
+    noteHe: "צירוף סמיכות ותיאור חושי.",
+  },
+  {
+    id: "sent_journey",
+    island: "legendary_island",
+    difficulty: "medium",
+    ka: "ყოველი ახალი სიტყვა საინტერესო მოგზაურობაა",
+    en: "Every new word is an exciting journey",
+    he: "כל מילה חדשה היא מסע מרתק",
+    noteKa: "მტკიცებითი წინადადება შემასმენლით.",
+    noteEn: "Clear equative sentence with positive adjective.",
+    noteHe: "משפט שמני פשוט וברור.",
   },
 ];
 
@@ -1103,10 +1160,34 @@ export function resolveCourseLangPair(learningLang: Lang, explanationLang: Lang)
   return { learning: learningLang, explanation };
 }
 
+function normFilterKey(text: string): string {
+  return text
+    .normalize("NFD")
+    .replace(/[\u0591-\u05C7\u0300-\u036f]/g, "")
+    .replace(/[?!.,;:'"„“«»()[\]{}]+/g, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toLowerCase();
+}
+
+function isExcludedItem(
+  excludeSolvedWords: ReadonlySet<string> | undefined,
+  id: string,
+  primaryWord: string,
+  speechText?: string,
+): boolean {
+  if (!excludeSolvedWords || excludeSolvedWords.size === 0) return false;
+  if (excludeSolvedWords.has(id)) return true;
+  if (excludeSolvedWords.has(normFilterKey(primaryWord))) return true;
+  if (speechText && excludeSolvedWords.has(normFilterKey(speechText))) return true;
+  return false;
+}
+
 function buildCombinedVocabPool(
   islandId: IslandId,
   learningLang: Lang,
   explanationLang: Lang,
+  preferredDifficulty?: DifficultyTier,
 ): Array<{
   id: string;
   word: string;
@@ -1115,6 +1196,7 @@ function buildCombinedVocabPool(
   explanation: string;
   emoji: string;
   island: IslandId;
+  difficulty: DifficultyTier;
 }> {
   const { learning, explanation } = resolveCourseLangPair(learningLang, explanationLang);
   const starter = getStarterDeck(learning, explanation).map((card, i) => ({
@@ -1127,6 +1209,7 @@ function buildCombinedVocabPool(
       : `${card.word} = ${card.meaning}`,
     emoji: "📘",
     island: "welcome_island" as IslandId,
+    difficulty: (i < 6 ? "easy" : i < 12 ? "medium" : "hard") as DifficultyTier,
   }));
 
   const curated = EXTRA_VOCAB.map((item) => ({
@@ -1137,14 +1220,31 @@ function buildCombinedVocabPool(
     explanation: langNote(item, explanation),
     emoji: item.emoji,
     island: item.island,
+    difficulty: item.difficulty,
   }));
 
-  // Prioritize current island items first, then mix full verified pool so there are always 4 unique options
+  // Prioritize current island & adaptive difficulty tier first, while keeping full verified pool for distractors
   const preferred = curated.filter((x) => x.island === islandId);
   const rest = [...curated.filter((x) => x.island !== islandId), ...starter];
+  const ordered = [...preferred, ...rest];
+  if (preferredDifficulty) {
+    const tierScore = (d: DifficultyTier) => {
+      if (d === preferredDifficulty) return 0;
+      if (preferredDifficulty === "hard") return d === "medium" ? 1 : 2;
+      if (preferredDifficulty === "medium") return d === "hard" ? 1 : 2;
+      return d === "medium" ? 1 : 2;
+    };
+    ordered.sort((a, b) => {
+      const sameIslandA = a.island === islandId ? 0 : 1;
+      const sameIslandB = b.island === islandId ? 0 : 1;
+      if (sameIslandA !== sameIslandB) return sameIslandA - sameIslandB;
+      return tierScore(a.difficulty) - tierScore(b.difficulty);
+    });
+  }
+
   const seen = new Set<string>();
   const merged: typeof curated = [];
-  for (const row of [...preferred, ...rest]) {
+  for (const row of ordered) {
     const key = `${row.word.toLowerCase()}::${row.meaning.toLowerCase()}`;
     if (seen.has(key)) continue;
     seen.add(key);
@@ -1159,16 +1259,38 @@ export function buildWordHuntQuestions(params: {
   explanationLang: Lang;
   count: number;
   seed: string;
+  excludeSolvedWords?: ReadonlySet<string> | undefined;
+  preferredDifficulty?: DifficultyTier | undefined;
 }): WordHuntQuestion[] {
-  const pool = buildCombinedVocabPool(params.islandId, params.learningLang, params.explanationLang);
-  const islandItems = pool.filter((x) => x.island === params.islandId);
+  const pool = buildCombinedVocabPool(
+    params.islandId,
+    params.learningLang,
+    params.explanationLang,
+    params.preferredDifficulty,
+  );
+  const unsolvedPool = pool.filter(
+    (item) => !isExcludedItem(params.excludeSolvedWords, item.id, item.word, item.speechText),
+  );
+  const islandItems = unsolvedPool.filter((x) => x.island === params.islandId);
   const fillerItems = seededShuffle(
-    pool.filter((x) => x.island !== params.islandId),
+    unsolvedPool.filter((x) => x.island !== params.islandId),
     `${params.seed}:fill`,
   );
-  const chosen = [...seededShuffle(islandItems, params.seed), ...fillerItems].slice(
+  const rankTier = (arr: typeof unsolvedPool) => {
+    if (!params.preferredDifficulty) return seededShuffle(arr, params.seed);
+    const matching = seededShuffle(
+      arr.filter((x) => x.difficulty === params.preferredDifficulty),
+      `${params.seed}:pref`,
+    );
+    const remaining = seededShuffle(
+      arr.filter((x) => x.difficulty !== params.preferredDifficulty),
+      `${params.seed}:rem`,
+    );
+    return [...matching, ...remaining];
+  };
+  const chosen = [...rankTier(islandItems), ...fillerItems].slice(
     0,
-    Math.min(params.count, pool.length),
+    Math.min(params.count, unsolvedPool.length),
   );
 
   return chosen.map((item, idx) => {
@@ -1187,6 +1309,7 @@ export function buildWordHuntQuestions(params: {
       correctAnswer: item.meaning,
       explanation: item.explanation,
       emoji: item.emoji,
+      difficulty: item.difficulty,
     };
   });
 }
@@ -1197,6 +1320,8 @@ export function buildListeningQuestions(params: {
   explanationLang: Lang;
   count: number;
   seed: string;
+  excludeSolvedWords?: ReadonlySet<string> | undefined;
+  preferredDifficulty?: DifficultyTier | undefined;
 }): WordHuntQuestion[] {
   return buildWordHuntQuestions(params);
 }
@@ -1207,15 +1332,33 @@ export function buildMemoryPairs(params: {
   explanationLang: Lang;
   count: number;
   seed: string;
+  excludeSolvedWords?: ReadonlySet<string> | undefined;
+  preferredDifficulty?: DifficultyTier | undefined;
 }): MemoryPairItem[] {
-  const pool = buildCombinedVocabPool(params.islandId, params.learningLang, params.explanationLang);
-  return seededShuffle(pool, `${params.seed}:mem`)
-    .slice(0, Math.min(params.count, pool.length))
+  const pool = buildCombinedVocabPool(
+    params.islandId,
+    params.learningLang,
+    params.explanationLang,
+    params.preferredDifficulty,
+  );
+  const unsolved = pool.filter(
+    (item) => !isExcludedItem(params.excludeSolvedWords, item.id, item.word, item.speechText),
+  );
+  const shuffled = seededShuffle(unsolved, `${params.seed}:mem`);
+  const prioritized = params.preferredDifficulty
+    ? [
+        ...shuffled.filter((x) => x.difficulty === params.preferredDifficulty),
+        ...shuffled.filter((x) => x.difficulty !== params.preferredDifficulty),
+      ]
+    : shuffled;
+  return prioritized
+    .slice(0, Math.min(params.count, unsolved.length))
     .map((p) => ({
       id: p.id,
       word: p.word,
       meaning: p.meaning,
       explanation: p.explanation,
+      difficulty: p.difficulty,
     }));
 }
 
@@ -1225,16 +1368,22 @@ export function buildSentenceTasks(params: {
   explanationLang: Lang;
   count: number;
   seed: string;
+  excludeSolvedWords?: ReadonlySet<string> | undefined;
+  preferredDifficulty?: DifficultyTier | undefined;
 }): SentenceTask[] {
   const { learning, explanation } = resolveCourseLangPair(params.learningLang, params.explanationLang);
-  const prioritized = SENTENCE_BANK.filter((s) => s.island === params.islandId);
+  const available = SENTENCE_BANK.filter((s) => {
+    const target = learning === "ka" ? s.ka : learning === "en" ? s.en : s.he;
+    return !isExcludedItem(params.excludeSolvedWords, s.id, target);
+  });
+  const prioritized = available.filter((s) => s.island === params.islandId);
   const others = seededShuffle(
-    SENTENCE_BANK.filter((s) => s.island !== params.islandId),
+    available.filter((s) => s.island !== params.islandId),
     `${params.seed}:sfill`,
   );
   const chosen = [...seededShuffle(prioritized, `${params.seed}:smain`), ...others].slice(
     0,
-    Math.min(params.count, SENTENCE_BANK.length),
+    Math.min(params.count, available.length),
   );
 
   return chosen.map((s, idx) => {
@@ -1253,6 +1402,7 @@ export function buildSentenceTasks(params: {
       tokens,
       shuffledTokens,
       explanation: expl,
+      difficulty: s.difficulty,
     };
   });
 }
@@ -1263,10 +1413,20 @@ export function buildSpeakingTasks(params: {
   explanationLang: Lang;
   count: number;
   seed: string;
+  excludeSolvedWords?: ReadonlySet<string> | undefined;
+  preferredDifficulty?: DifficultyTier | undefined;
 }): SpeakingTask[] {
-  const pool = buildCombinedVocabPool(params.islandId, params.learningLang, params.explanationLang);
-  return seededShuffle(pool, `${params.seed}:spk`)
-    .slice(0, Math.min(params.count, pool.length))
+  const pool = buildCombinedVocabPool(
+    params.islandId,
+    params.learningLang,
+    params.explanationLang,
+    params.preferredDifficulty,
+  );
+  const unsolved = pool.filter(
+    (item) => !isExcludedItem(params.excludeSolvedWords, item.id, item.word, item.speechText),
+  );
+  return seededShuffle(unsolved, `${params.seed}:spk`)
+    .slice(0, Math.min(params.count, unsolved.length))
     .map((item) => ({
       id: item.id,
       targetText: item.word,

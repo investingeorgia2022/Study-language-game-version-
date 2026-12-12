@@ -48,8 +48,13 @@ export const Route = createFileRoute("/settings")({
   component: SettingsPage,
 });
 
-const TOGGLES: { key: keyof Pick<Settings, "aiConsent" | "historyConsent" | "showTranslation">; title: string; text: string }[] = [
+const TOGGLES: { key: keyof Pick<Settings, "aiConsent" | "googleTranslateEnabled" | "historyConsent" | "showTranslation">; title: string; text: string }[] = [
   { key: "aiConsent", title: "AI დამუშავება", text: "უცნობი სიტყვები იგზავნება AI თარგმნის სერვისზე. გამორთვისას მუშაობს მხოლოდ ჩაშენებული ლექსიკონი." },
+  {
+    key: "googleTranslateEnabled",
+    title: "Google Translate (ალტერნატიული თარგმანი)",
+    text: "ჭკვიანი ჰიბრიდული რეჟიმი: AI-ს პარალელურად გაჩვენებს Google Translate-ის ვარიანტს შესადარებლად და ავტომატურად აზღვევს თარგმანს, თუ AI გამორთულია ან მიუწვდომელია.",
+  },
   { key: "historyConsent", title: "კითხვის ისტორიის შენახვა", text: "ამ ბრაუზერში დაიმახსოვრებს ბოლო ტექსტს და პოზიციას. გამორთვისას ისტორია იშლება." },
   { key: "showTranslation", title: "თარგმანი სიტყვის ზემოთ", text: "აქტიური სიტყვის თარგმანი ჩანს პირდაპირ მის ზემოთ." },
 ];
@@ -159,9 +164,9 @@ function SettingsPage() {
                 onCheckedChange={(v) => {
                   const apply = () => {
                     setSettings({ [o.key]: v });
-                    if (o.key === "aiConsent") clearUnavailable();
+                    if (o.key === "aiConsent" || o.key === "googleTranslateEnabled") clearUnavailable();
                   };
-                  if (o.key === "showTranslation") apply();
+                  if (o.key === "showTranslation" || o.key === "googleTranslateEnabled") apply();
                   else guard(apply);
                 }}
               />

@@ -11,9 +11,10 @@ export type Settings = {
   showTranslation: boolean;
   translationMode: TranslationMode;
   autoSaveWords: boolean;
+  googleTranslateEnabled: boolean; // smart Google Translate fallback & comparison
 };
 const KEY = "lv.settings";
-export const DEFAULT_SETTINGS: Settings = { aiConsent: true, historyConsent: false, target: "ka", fontSize: 26, showTranslation: true, translationMode: "all", autoSaveWords: false };
+export const DEFAULT_SETTINGS: Settings = { aiConsent: true, historyConsent: false, target: "ka", fontSize: 26, showTranslation: true, translationMode: "all", autoSaveWords: false, googleTranslateEnabled: false };
 
 const VALID_MODES = new Set<TranslationMode>(["all", "current", "full", "off"]);
 

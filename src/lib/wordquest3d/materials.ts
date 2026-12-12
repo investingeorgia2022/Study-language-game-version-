@@ -62,6 +62,20 @@ export function resolveQualityProfile(
       maxAnisotropy: Math.min(4, maxAniso),
     };
   }
+  if (isCompactMobile && effective === "high") {
+    return {
+      tier: "high",
+      dpr: typeof window !== "undefined" ? Math.min(window.devicePixelRatio || 1, 1.35) : 1.25,
+      shadowMapSize: 1024,
+      shadowsEnabled: true,
+      foliageMultiplier: 0.78,
+      ambientParticleCount: 60,
+      burstPoolSize: 90,
+      enablePhysicalMaterials: false,
+      enableGodRays: true,
+      maxAnisotropy: Math.min(4, maxAniso),
+    };
+  }
   return {
     tier: "high",
     dpr: typeof window !== "undefined" ? Math.min(window.devicePixelRatio || 1, 2) : 1.5,

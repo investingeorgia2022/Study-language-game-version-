@@ -110,6 +110,7 @@ function renderWorkspace(
 describe("WordQuest UI flows", () => {
   beforeEach(() => {
     localStorage.clear();
+    sessionStorage.clear();
     vi.clearAllMocks();
     mockInitialSnapshotRef.current = null;
     mockSubmitWordQuestMission.mockResolvedValue({
@@ -464,6 +465,12 @@ describe("WordQuest UI flows", () => {
     const wordPouchBtn = screen.getByTestId("wq3d-word-pouch-btn");
     expect(wordPouchBtn).toHaveTextContent("დონე 1/3");
 
+    // Floating exit-fullscreen icon-only button is rendered without visible text
+    const floatingExitFs = screen.getByTestId("wq3d-floating-exit-fs");
+    expect(floatingExitFs).toBeInTheDocument();
+    expect(floatingExitFs).toHaveAttribute("aria-label", "სრული ეკრანიდან გამოსვლა");
+    expect(floatingExitFs.textContent?.trim()).toBe("");
+
     const jumpBtn = screen.getByTestId("wq3d-btn-jump");
     const interactBtn = screen.getByTestId("wq3d-btn-interact");
     const strikeBtn = screen.getByTestId("wq3d-btn-strike");
@@ -510,10 +517,38 @@ describe("WordQuest UI flows", () => {
     expect(screen.getByText("ღრუბლების ციტადელი")).toBeInTheDocument();
     expect(screen.getByText("ვარსკვლავური ნექსუსი")).toBeInTheDocument();
 
-    // In headless jsdom without WebGL, graceful fallback appears and navigates back to Island missions cleanly
+    // In headless jsdom without WebGL, graceful fallback appears with retry + exit buttons
+    expect(await screen.findByRole("button", { name: "3D სცენის აღდგენა" })).toBeInTheDocument();
     const fallbackBtn = await screen.findByRole("button", { name: "მისიების გახსნა" });
     expect(screen.getByTestId("wq3d-webgl-fallback")).toBeInTheDocument();
     fireEvent.click(fallbackBtn);
     expect(screen.getByTestId("wordquest-screen-island")).toBeInTheDocument();
+  });
+
+  it("renders compact non-scrolling in-scene SinglePlayerMission options cleanly", () => {
+    const welcome = WORDQUEST_ISLANDS[0]!;
+    const huntMission = welcome.missions[0]!;
+    render(
+      <LangProvider initial="ka">
+        <SinglePlayerMission
+          island={welcome}
+          mission={huntMission}
+          learningLang="en"
+          explanationLang="ka"
+          soundEnabled={false}
+          onToggleSound={vi.fn()}
+          onBack={vi.fn()}
+          onFinish={vi.fn()}
+          compactInScene
+        />
+      </LangProvider>,
+    );
+
+    const card = screen.getByTestId("wordquest-active-mission");
+    expect(card.className).toContain("p-2.5");
+    const compactOpts = screen
+      .getAllByRole("button")
+      .filter((btn) => btn.className.includes("min-h-9"));
+    expect(compactOpts).toHaveLength(4);
   });
 });

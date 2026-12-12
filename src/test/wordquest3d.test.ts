@@ -14,6 +14,7 @@ import {
 } from "@/lib/wordquest3d/cinemaAssets";
 import {
   WordQuestSimulation,
+  computeCompassDirectionAngleDeg,
   loadPersistedWorldState,
   savePersistedWorldState,
   type PlayerInputState,
@@ -220,6 +221,12 @@ describe("WordQuest 3D World & Simulation", () => {
     expect(mobileAuto.shadowMapSize).toBe(1024);
     expect(mobileAuto.foliageMultiplier).toBeLessThan(1);
 
+    const mobileHigh = resolveQualityProfile("high", false, true, 8);
+    expect(mobileHigh.tier).toBe("high");
+    expect(mobileHigh.shadowMapSize).toBeLessThanOrEqual(1024);
+    expect(mobileHigh.enablePhysicalMaterials).toBe(false);
+    expect(mobileHigh.foliageMultiplier).toBeLessThan(1);
+
     const ecoProfile = resolveQualityProfile("eco", false, false, 8);
     expect(ecoProfile.tier).toBe("eco");
     expect(ecoProfile.shadowMapSize).toBe(512);
@@ -319,5 +326,21 @@ describe("WordQuest 3D World & Simulation", () => {
     expect(loadSelectedFoxHero()).toBe("samurai");
     expect(getFoxHeroMeta("samurai").stance).toBe("bipedal");
     expect(getFoxHeroMeta("explorer").stance).toBe("quadruped");
+  });
+
+  it("computes next objective targets and camera-relative compass angles for wandering hint arrow", () => {
+    const sim = new WordQuestSimulation("welcome_island");
+    const target = sim.getNextObjectiveTarget(false);
+    expect(target).not.toBeNull();
+    expect(target?.kind).toBe("word_rune");
+
+    // Target directly north (-Z) from origin with camYaw=0 -> 0 deg (straight ahead)
+    expect(computeCompassDirectionAngleDeg(0, 0, 0, -10, 0)).toBeCloseTo(0, 2);
+    // Target directly east (+X) with camYaw=0 -> 90 deg (right)
+    expect(computeCompassDirectionAngleDeg(0, 0, 10, 0, 0)).toBeCloseTo(90, 2);
+    // Target directly south (+Z) with camYaw=0 -> 180 deg (behind)
+    expect(Math.abs(computeCompassDirectionAngleDeg(0, 0, 0, 10, 0))).toBeCloseTo(180, 2);
+    // Target directly west (-X) with camYaw=0 -> -90 deg (left)
+    expect(computeCompassDirectionAngleDeg(0, 0, -10, 0, 0)).toBeCloseTo(-90, 2);
   });
 });

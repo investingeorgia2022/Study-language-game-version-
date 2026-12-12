@@ -3,9 +3,11 @@ import { useServerFn } from "@tanstack/react-start";
 import { Check, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { googleTranslateWords } from "@/lib/google-translate.functions";
 import { useT } from "@/lib/i18n";
 import { recordLearningEvent } from "@/lib/intelligence";
 import { getActiveProfile } from "@/lib/profiles";
+import { useSettings } from "@/lib/settings";
 import { getResult } from "@/lib/translation-service";
 import { translateWords } from "@/lib/translate.functions";
 import { getChoice, isCorrectTranslation, selectChoice, translationOptions } from "@/lib/word-choices";
@@ -14,7 +16,9 @@ import type { ReactNode } from "react";
 
 export function TranslationChoices({ word, src, target, context, choiceId, aiAllowed, onSelect, children }: { word: string; src: Lang; target: Lang; context: string; choiceId: string; aiAllowed: boolean; onSelect: () => void; children: ReactNode }) {
   const t = useT();
+  const { googleTranslateEnabled } = useSettings();
   const translate = useServerFn(translateWords);
+  const googleWords = useServerFn(googleTranslateWords);
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [options, setOptions] = useState<string[] | null>(null);
@@ -31,12 +35,25 @@ export function TranslationChoices({ word, src, target, context, choiceId, aiAll
     const local = result?.status === "ok" ? translationOptions([result.t, result.ctx ?? ""]) : [];
     setOptions(local);
     setAccepted(local);
-    if (!aiAllowed) return;
+    if (!aiAllowed && !googleTranslateEnabled) return;
     setLoading(true);
     try {
-      const response = await translate({ data: { words: [word], target, context: context.slice(0, 2000), alternatives: true } });
-      const item = response.items[0];
-      if (response.error !== null) setErrorCode(response.error);
+      let item: { t: string | null; ctx?: string; alternatives?: string[]; accepted?: string[] } | undefined;
+      let err: string | null = null;
+      if (aiAllowed) {
+        const response = await translate({ data: { words: [word], target, context: context.slice(0, 2000), alternatives: true } });
+        item = response.items[0];
+        err = response.error;
+      }
+      if ((!item?.t || err) && googleTranslateEnabled) {
+        const gResp = await googleWords({ data: { words: [word], target, source: src } }).catch(() => null);
+        const gItem = gResp?.items[0];
+        if (gItem?.t) {
+          item = gItem;
+          err = null;
+        }
+      }
+      if (err !== null) setErrorCode(err);
       setOptions(translationOptions([...(item?.alternatives ?? []), item?.t ?? "", ...local]));
       if (item?.t) setAccepted(translationOptions([item.t, item.ctx ?? "", ...(item.accepted ?? [])]));
     } catch { setErrorCode("unavailable"); }

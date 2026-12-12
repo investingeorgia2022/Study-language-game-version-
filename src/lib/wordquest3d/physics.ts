@@ -408,6 +408,18 @@ export class WordQuestSimulation {
     };
   }
 
+  /** Marks any word runes whose underlying word was already mastered elsewhere as solved without duplicate popups. */
+  syncExternallySolvedRunes(matcher: (rune: WordRuneSpec) => boolean): number {
+    let added = 0;
+    for (const rune of this.blueprint.wordRunes ?? []) {
+      if (!this.solvedWordRuneSet.has(rune.id) && matcher(rune)) {
+        this.solvedWordRuneSet.add(rune.id);
+        added += 1;
+      }
+    }
+    return added;
+  }
+
   triggerVictory(): void {
     this.player.victoryTimer = 1.6;
   }
@@ -864,6 +876,7 @@ export class WordQuestSimulation {
     }
 
     for (const rune of this.blueprint.wordRunes ?? []) {
+      if (this.solvedWordRuneSet.has(rune.id)) continue;
       const d = Math.hypot(p.x - rune.x, p.z - rune.z);
       if (d <= 3.4) {
         candidates.push({
@@ -872,7 +885,7 @@ export class WordQuestSimulation {
           labelKey: rune.labelKey,
           rune,
           distance: d,
-          solved: this.solvedWordRuneSet.has(rune.id),
+          solved: false,
           unlocked: this.isWordRuneUnlocked(rune.id),
           level: wordLevelForDifficulty(rune.difficulty),
         });
@@ -883,4 +896,138 @@ export class WordQuestSimulation {
     candidates.sort((a, b) => a.distance - b.distance);
     return candidates[0] ?? null;
   }
+
+  /**
+   * Determines the highest-priority remaining objective on the island so a
+   * wandering player can receive a smart directional compass hint.
+   */
+  getNextObjectiveTarget(nextIslandUnlocked: boolean): ObjectiveTarget | null {
+    const p = this.player;
+    const pickClosest = <T extends { x: number; z: number }>(
+      items: T[],
+      mapItem: (item: T, dist: number) => ObjectiveTarget,
+    ): ObjectiveTarget | null => {
+      let best: ObjectiveTarget | null = null;
+      for (const item of items) {
+        const dist = Math.hypot(item.x - p.x, item.z - p.z);
+        if (!best || dist < best.distance) {
+          best = mapItem(item, dist);
+        }
+      }
+      return best;
+    };
+
+    const availableRunes = (this.blueprint.wordRunes ?? []).filter(
+      (r) => !this.solvedWordRuneSet.has(r.id) && this.isWordRuneUnlocked(r.id),
+    );
+    if (availableRunes.length > 0) {
+      return pickClosest(availableRunes, (r, distance) => ({
+        kind: "word_rune",
+        id: r.id,
+        labelKey: r.labelKey,
+        x: r.x,
+        z: r.z,
+        distance,
+        wordPreview: r.en,
+      }));
+    }
+
+    const unopenedChests = this.blueprint.chests.filter((c) => !this.openedChestSet.has(c.id));
+    if (unopenedChests.length > 0) {
+      return pickClosest(unopenedChests, (c, distance) => ({
+        kind: "chest",
+        id: c.id,
+        labelKey: c.labelKey,
+        x: c.x,
+        z: c.z,
+        distance,
+      }));
+    }
+
+    const lockedGates = this.blueprint.gates.filter((g) => !this.unlockedGateSet.has(g.id));
+    if (lockedGates.length > 0) {
+      return pickClosest(lockedGates, (g, distance) => ({
+        kind: "gate",
+        id: g.id,
+        labelKey: g.labelKey,
+        x: g.x,
+        z: g.z,
+        distance,
+      }));
+    }
+
+    if (this.boss && !this.boss.defeated) {
+      return {
+        kind: "boss",
+        id: this.boss.spec.id,
+        labelKey: this.boss.spec.nameKey,
+        x: this.boss.x,
+        z: this.boss.z,
+        distance: Math.hypot(this.boss.x - p.x, this.boss.z - p.z),
+      };
+    }
+
+    if (nextIslandUnlocked) {
+      return {
+        kind: "portal",
+        id: "island_portal",
+        labelKey: "ცის პორტალი",
+        x: this.blueprint.portal.x,
+        z: this.blueprint.portal.z,
+        distance: Math.hypot(this.blueprint.portal.x - p.x, this.blueprint.portal.z - p.z),
+      };
+    }
+
+    if (this.blueprint.npcs.length > 0) {
+      return pickClosest(this.blueprint.npcs, (n, distance) => ({
+        kind: "npc",
+        id: n.id,
+        labelKey: n.nameKey,
+        x: n.x,
+        z: n.z,
+        distance,
+      }));
+    }
+
+    return {
+      kind: "portal",
+      id: "island_portal",
+      labelKey: "ცის პორტალი",
+      x: this.blueprint.portal.x,
+      z: this.blueprint.portal.z,
+      distance: Math.hypot(this.blueprint.portal.x - p.x, this.blueprint.portal.z - p.z),
+    };
+  }
 }
+
+export interface ObjectiveTarget {
+  kind: "word_rune" | "npc" | "chest" | "gate" | "boss" | "portal";
+  id: string;
+  labelKey: string;
+  x: number;
+  z: number;
+  distance: number;
+  wordPreview?: string;
+}
+
+/**
+ * Returns clockwise screen-space angle in degrees (0deg = top/forward, 90deg = right, 180deg = down)
+ * from player position toward target position relative to camera yaw.
+ */
+export function computeCompassDirectionAngleDeg(
+  fromX: number,
+  fromZ: number,
+  toX: number,
+  toZ: number,
+  camYaw: number,
+): number {
+  const dx = toX - fromX;
+  const dz = toZ - fromZ;
+  if (Math.hypot(dx, dz) < 0.001) return 0;
+  const cosY = Math.cos(camYaw);
+  const sinY = Math.sin(camYaw);
+  const screenRight = dx * cosY - dz * sinY;
+  const screenForward = -dx * sinY - dz * cosY;
+  return Math.atan2(screenRight, screenForward) * (180 / Math.PI);
+}
+
