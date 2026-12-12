@@ -199,6 +199,7 @@ function LifeLessonPage() {
   }, []);
 
   const errorMessageFor = (code: string): string => {
+    if (code === "unconfigured") return t("AI სერვისი ამ გარემოში ჯერ არ არის კონფიგურირებული.");
     if (code === "rate_limited") return t("ძალიან ბევრი მოთხოვნა — სცადე ცოტა ხანში.");
     if (code === "credits") return t("AI კრედიტი ამოიწურა.");
     if (code === "empty_transcript")

@@ -8,9 +8,10 @@ export type Source = "dictionary" | "ai";
 export type Result =
   | { status: "loading" }
   | { status: "ok"; t: string; source: Source; ctx?: string; pos?: string; lemma?: string; root?: string; note?: string }
-  | { status: "unavailable"; reason: "no-ai" | "not-found" | "error" | "rate_limited" | "credits" };
+  | { status: "unavailable"; reason: "no-ai" | "unconfigured" | "not-found" | "error" | "rate_limited" | "credits" };
 
 const TRANSIENT_ERROR_COOLDOWN_MS = 8_000;
+const UNCONFIGURED_COOLDOWN_MS = 60_000;
 const RATE_LIMIT_COOLDOWN_MS = 20_000;
 const BATCH_PAUSE_MS = 300;
 const RATE_LIMIT_QUEUE_PAUSE_MS = 5_000;
@@ -18,6 +19,7 @@ const cache = new Map<string, Result>();
 const transientErrorAt = new Map<string, number>();
 const subs = new Set<() => void>();
 let version = 0;
+let aiUnconfiguredUntil = 0;
 const emit = () => { version++; subs.forEach((f) => f()); };
 
 export const keyOf = (word: string, src: Lang, target: Lang) => `${src}>${target}|${normalizeWord(word)}`;
@@ -45,6 +47,18 @@ function schedulePump(delayMs = 0) {
 
 function pump() {
   if (running >= MAX_CONCURRENT || !queue.length) return;
+  if (Date.now() < aiUnconfiguredUntil) {
+    while (queue.length > 0) {
+      const dropped = queue.shift()!;
+      for (const w of dropped.words) {
+        const k = keyOf(w, dropped.src, dropped.target);
+        transientErrorAt.delete(k);
+        cache.set(k, { status: "unavailable", reason: "unconfigured" });
+      }
+    }
+    emit();
+    return;
+  }
   const waitMs = nextBatchAt - Date.now();
   if (waitMs > 0) {
     schedulePump(waitMs);
@@ -76,14 +90,20 @@ async function run(job: Job) {
     : { items: [], error: null as string | null };
 
   if (res.error) {
-    console.warn("[TranslateClient] word translation unavailable", {
-      target: job.target,
-      count: safeWords.length,
-      error: res.error,
-    });
+    if (res.error === "unconfigured") {
+      aiUnconfiguredUntil = Date.now() + UNCONFIGURED_COOLDOWN_MS;
+    } else {
+      console.warn("[TranslateClient] word translation unavailable", {
+        target: job.target,
+        count: safeWords.length,
+        error: res.error,
+      });
+    }
     if (res.error === "rate_limited") {
       nextBatchAt = Math.max(nextBatchAt, Date.now() + RATE_LIMIT_QUEUE_PAUSE_MS);
     }
+  } else {
+    aiUnconfiguredUntil = 0;
   }
 
   const byNorm = new Map<string, (typeof res.items)[number]>();
@@ -106,13 +126,28 @@ async function run(job: Job) {
         ...(it.lemma ? { lemma: it.lemma } : {}), ...(it.root ? { root: it.root } : {}), ...(it.note ? { note: it.note } : {}),
       });
     } else {
-      const reason = res.error === "rate_limited" || res.error === "credits" ? res.error : res.error ? "error" : "not-found";
+      const reason =
+        res.error === "unconfigured" || res.error === "rate_limited" || res.error === "credits"
+          ? res.error
+          : res.error
+            ? "error"
+            : "not-found";
       if (reason === "error" || reason === "rate_limited") {
         transientErrorAt.set(k, now);
       } else {
         transientErrorAt.delete(k);
       }
       cache.set(k, { status: "unavailable", reason });
+    }
+  }
+  if (res.error === "unconfigured" && queue.length > 0) {
+    while (queue.length > 0) {
+      const dropped = queue.shift()!;
+      for (const w of dropped.words) {
+        const k = keyOf(w, dropped.src, dropped.target);
+        transientErrorAt.delete(k);
+        cache.set(k, { status: "unavailable", reason: "unconfigured" });
+      }
     }
   }
   emit();
@@ -122,6 +157,7 @@ function shouldFetchCached(k: string, existing: Result | undefined, aiAllowed: b
   if (!existing) return true;
   if (existing.status !== "unavailable") return false;
   if (existing.reason === "no-ai" && aiAllowed) return true;
+  if (existing.reason === "unconfigured" && aiAllowed && now >= aiUnconfiguredUntil) return true;
   if ((existing.reason === "error" || existing.reason === "rate_limited") && aiAllowed) {
     const failedAt = transientErrorAt.get(k) ?? 0;
     const cooldownMs = existing.reason === "rate_limited" ? RATE_LIMIT_COOLDOWN_MS : TRANSIENT_ERROR_COOLDOWN_MS;
@@ -155,6 +191,14 @@ export function request(words: { text: string; src: Lang }[], targetFor: (src: L
       }
       continue;
     }
+    if (now < aiUnconfiguredUntil) {
+      if (existing?.status !== "unavailable" || existing.reason !== "unconfigured") {
+        transientErrorAt.delete(k);
+        cache.set(k, { status: "unavailable", reason: "unconfigured" });
+        changed = true;
+      }
+      continue;
+    }
     transientErrorAt.delete(k);
     cache.set(k, { status: "loading" });
     changed = true;
@@ -177,6 +221,7 @@ export function retry(word: string, src: Lang, target: Lang, context: string, ai
   const k = keyOf(word, src, target);
   cache.delete(k);
   transientErrorAt.delete(k);
+  aiUnconfiguredUntil = 0;
   nextBatchAt = 0;
   if (pumpTimer !== undefined) {
     clearTimeout(pumpTimer);
@@ -187,6 +232,7 @@ export function retry(word: string, src: Lang, target: Lang, context: string, ai
 
 /** Drop failed entries when consent changes so they can be fetched again. */
 export function clearUnavailable() {
+  aiUnconfiguredUntil = 0;
   for (const [k, v] of cache) {
     if (v.status === "unavailable") {
       cache.delete(k);
@@ -201,6 +247,7 @@ export function resetTranslationCacheForTests() {
   transientErrorAt.clear();
   queue.length = 0;
   running = 0;
+  aiUnconfiguredUntil = 0;
   nextBatchAt = 0;
   if (pumpTimer !== undefined) {
     clearTimeout(pumpTimer);

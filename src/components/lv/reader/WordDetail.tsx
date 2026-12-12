@@ -11,6 +11,7 @@ import { targetFor } from "./targets";
 const LANG_NAME: Record<Lang, string> = { he: "עברית", ka: "ქართული", en: "English" };
 const REASON: Record<string, string> = {
   "no-ai": "ლექსიკონში არ არის, AI დამუშავება კი გამორთულია.",
+  unconfigured: "AI სერვისი ამ გარემოში ჯერ არ არის კონფიგურირებული.",
   "not-found": "სანდო თარგმანი ვერ მოიძებნა.",
   error: "თარგმნის სერვისი დროებით მიუწვდომელია.",
   rate_limited: "ძალიან ბევრი მოთხოვნა — სცადე ცოტა ხანში.",

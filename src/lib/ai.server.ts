@@ -7,6 +7,7 @@ import { ApiError, GoogleGenAI } from "@google/genai";
 import {
   DEFAULT_GENERATION_MODEL,
   DEFAULT_TRANSCRIPTION_MODEL,
+  normalizeConfiguredApiKey,
   resolveGenerationFallbackModel,
 } from "./ai-provider-settings";
 import { resolveRuntimeAiConfig } from "./ai-provider-settings.server";
@@ -65,12 +66,14 @@ let cachedAudioClient: { key: string; client: GoogleGenAI } | null = null;
 let testClientOverride: ((kind: "standard" | "audio") => GeminiClientLike) | null = null;
 let openAiFetchOverride: typeof fetch | null = null;
 const unhealthyPrimaryUntil = new Map<string, number>();
+let lastAuthWarnAt = 0;
 
 export function setGeminiClientOverrideForTests(
   factory: ((kind: "standard" | "audio") => GeminiClientLike) | null,
 ) {
   testClientOverride = factory;
   unhealthyPrimaryUntil.clear();
+  lastAuthWarnAt = 0;
 }
 
 export function setOpenAiFetchOverrideForTests(fetcher: typeof fetch | null) {
@@ -79,6 +82,7 @@ export function setOpenAiFetchOverrideForTests(fetcher: typeof fetch | null) {
 
 export function resetUnhealthyPrimaryCooldownForTests() {
   unhealthyPrimaryUntil.clear();
+  lastAuthWarnAt = 0;
 }
 
 function logAiDiagnostic(
@@ -99,7 +103,7 @@ function logAiDiagnostic(
 }
 
 export function getGeminiApiKey(): string {
-  return process.env["GEMINI_API_KEY"]?.trim() ?? "";
+  return normalizeConfiguredApiKey(process.env["GEMINI_API_KEY"]);
 }
 
 export function getGeminiModel(): string {
@@ -120,7 +124,7 @@ export function isGeminiConfigured(): boolean {
 
 /** Backwards-compatible alias for server callers checking AI readiness. */
 export function isAiGatewayConfigured(): boolean {
-  return Boolean(getGeminiApiKey() || process.env["OPENAI_API_KEY"]?.trim());
+  return Boolean(getGeminiApiKey() || normalizeConfiguredApiKey(process.env["OPENAI_API_KEY"]));
 }
 
 function getClient(
@@ -224,7 +228,11 @@ export function classifyAiError(e: unknown): AiErrorCode {
     status === 403 ||
     /API_KEY_INVALID|API key not valid|PERMISSION_DENIED|UNAUTHENTICATED/i.test(combined)
   ) {
-    console.error("Gemini authentication/configuration failure", status ?? code);
+    const now = Date.now();
+    if (now - lastAuthWarnAt >= UNHEALTHY_PRIMARY_COOLDOWN_MS) {
+      lastAuthWarnAt = now;
+      console.warn("Gemini authentication/configuration failure", status ?? code);
+    }
     return "unconfigured";
   }
 
@@ -499,12 +507,14 @@ async function executeGenerationWithRetryAndFallback<T>(
     return { ok: false, code: fallbackRes.code };
   }
 
-  logAiDiagnostic("error", "primary_failed_no_fallback", {
-    op: opts?.operation ?? "generation",
-    primaryModel,
-    code: primaryRes.code,
-    status: extractHttpStatus(primaryRes.error) ?? null,
-  });
+  if (primaryRes.code !== "unconfigured" && primaryRes.code !== "cancelled") {
+    logAiDiagnostic("error", "primary_failed_no_fallback", {
+      op: opts?.operation ?? "generation",
+      primaryModel,
+      code: primaryRes.code,
+      status: extractHttpStatus(primaryRes.error) ?? null,
+    });
+  }
   return { ok: false, code: primaryRes.code };
 }
 

@@ -133,13 +133,15 @@ Respond ONLY with JSON: {"items":[{"w":"<word exactly as given>","t":"...","ctx"
     },
   );
   if (res.error) {
-    console.warn("[Translate] translateWordsAi provider error", {
-      target,
-      wordCount: words.length,
-      alternatives,
-      error: res.error,
-      durationMs: Date.now() - startedAt,
-    });
+    if (res.error !== "unconfigured" && res.error !== "cancelled") {
+      console.warn("[Translate] translateWordsAi provider error", {
+        target,
+        wordCount: words.length,
+        alternatives,
+        error: res.error,
+        durationMs: Date.now() - startedAt,
+      });
+    }
     return { items: [] as AiWord[], error: res.error };
   }
 

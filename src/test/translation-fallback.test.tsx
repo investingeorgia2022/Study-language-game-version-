@@ -62,9 +62,16 @@ import { ReaderText } from "@/components/lv/reader/ReaderText";
 import { WordDetail } from "@/components/lv/reader/WordDetail";
 import {
   invalidateRuntimeGeminiConfigCache,
+  resolveRuntimeAiConfig,
   setAiProviderStoreOverrideForTests,
 } from "@/lib/ai-provider-settings.server";
-import { runGemini, setGeminiClientOverrideForTests, type GeminiClientLike } from "@/lib/ai.server";
+import {
+  getGeminiApiKey,
+  isGeminiConfigured,
+  runGemini,
+  setGeminiClientOverrideForTests,
+  type GeminiClientLike,
+} from "@/lib/ai.server";
 import { translateText } from "@/lib/ai.functions";
 import { LangProvider } from "@/lib/i18n";
 import { grammarAi } from "@/lib/learning.server";
@@ -617,4 +624,94 @@ describe("Real translation pipeline fallback on primary 503", () => {
     await waitFor(() => expect(screen.getByText("alt:rarequiz")).toBeTruthy());
     quizView.unmount();
   });
+
+  it("treats placeholder API keys as unconfigured without error log floods or 8s retry loops", async () => {
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    process.env["GEMINI_API_KEY"] = "MY_GEMINI_API_KEY";
+    delete process.env["OPENAI_API_KEY"];
+    delete process.env["SUPABASE_URL"];
+    delete process.env["SUPABASE_SERVICE_ROLE_KEY"];
+    invalidateRuntimeGeminiConfigCache();
+
+    expect(getGeminiApiKey()).toBe("");
+    expect(isGeminiConfigured()).toBe(false);
+    const runtime = await resolveRuntimeAiConfig();
+    expect(runtime.ok).toBe(true);
+    if (runtime.ok) {
+      expect(runtime.gemini.apiKey).toBe("");
+      expect(runtime.gemini.source).toBe("none");
+    }
+
+    const res = await translateWordsAi(["everything"], "everything is fine", "ka", false, {
+      retryBaseDelayMs: 0,
+    });
+    expect(res).toEqual({ items: [], error: "unconfigured" });
+
+    let serverCalls = 0;
+    const wordsHandler = async ({ data }: { data: unknown }) => {
+      serverCalls += 1;
+      const d = data as { words: string[]; context: string; target: "he" | "ka" | "en"; alternatives?: boolean };
+      return translateWordsAi(d.words, d.context, d.target, Boolean(d.alternatives), {
+        retryBaseDelayMs: 0,
+      });
+    };
+    directTranslateWordsRef.current = wordsHandler;
+    mockServerHandlers.set(translateWords, wordsHandler);
+    mockServerHandlers.set(translateText, async () => ({ text: "", error: "unconfigured" }));
+
+    // Batch 1 reports unconfigured; Batch 2 is drained locally without hammering the server
+    await whenReady(
+      [
+        { text: "unusualalpha", src: "en" },
+        { text: "unusualbeta", src: "en" },
+      ],
+      () => "ka",
+      "unusualalpha and unusualbeta",
+      true,
+      2_000,
+    );
+    expect(serverCalls).toBe(1);
+    expect(getResult("unusualalpha", "en", "ka")).toEqual({ status: "unavailable", reason: "unconfigured" });
+    expect(getResult("unusualbeta", "en", "ka")).toEqual({ status: "unavailable", reason: "unconfigured" });
+
+    // Even 10s later (past the 8s transient error window), automatic request() stays paused under 60s cooldown
+    const origNow = Date.now;
+    Date.now = () => origNow() + 10_000;
+    try {
+      await whenReady([{ text: "unusualgamma", src: "en" }], () => "ka", "unusualgamma test", true, 2_000);
+      expect(serverCalls).toBe(1);
+      expect(getResult("unusualgamma", "en", "ka")).toEqual({ status: "unavailable", reason: "unconfigured" });
+    } finally {
+      Date.now = origNow;
+    }
+
+    const wd = render(
+      <LangProvider initial="ka">
+        <WordDetail word="unusualalpha" lang="en" preferred="ka" context="unusualalpha" aiAllowed={true} />
+      </LangProvider>,
+    );
+    expect(screen.getByText(/AI სერვისი ამ გარემოში ჯერ არ არის კონფიგურირებული/)).toBeTruthy();
+    wd.unmount();
+
+    const fullView = render(
+      <LangProvider initial="ka">
+        <FullTextTranslation text="Unconfigured test text." target="ka" fontSize={20} aiAllowed={true} />
+      </LangProvider>,
+    );
+    await waitFor(() =>
+      expect(screen.getByText(/AI სერვისი ამ გარემოში ჯერ არ არის კონფიგურირებული/)).toBeTruthy(),
+    );
+    fullView.unmount();
+
+    const allWarnAndErrorLogs = [...warnSpy.mock.calls, ...errorSpy.mock.calls]
+      .flat()
+      .map((v) => (typeof v === "string" ? v : JSON.stringify(v)))
+      .join("\n");
+    expect(allWarnAndErrorLogs).not.toContain("primary_failed_no_fallback");
+    expect(allWarnAndErrorLogs).not.toContain("translateWordsAi provider error");
+    expect(allWarnAndErrorLogs).not.toContain("word translation unavailable");
+  });
 });
+

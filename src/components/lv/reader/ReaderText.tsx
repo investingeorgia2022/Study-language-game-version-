@@ -125,7 +125,7 @@ function WordContextMenu({ word, src, target, context, aiAllowed, onSelect, chil
       onSelect();
       if (!r) {
         request([{ text: word, src }], () => target, context, aiAllowed);
-      } else if (r.status === "unavailable" && r.reason === "error" && aiAllowed) {
+      } else if (r.status === "unavailable" && (r.reason === "error" || r.reason === "unconfigured") && aiAllowed) {
         retry(word, src, target, context, aiAllowed);
       }
     }
@@ -155,8 +155,17 @@ function WordContextMenu({ word, src, target, context, aiAllowed, onSelect, chil
     setGrammarError(null);
     try {
       const res = await runGrammar({ data: { text: sentence.slice(0, 6000), word: word.slice(0, 100), target } });
-      if (res.error || !res.text) setGrammarError(res.error ?? t("გრამატიკული ანალიზი დროებით მიუწვდომელია."));
-      else {
+      if (res.error || !res.text) {
+        setGrammarError(
+          res.error === "unconfigured"
+            ? t("AI სერვისი ამ გარემოში ჯერ არ არის კონფიგურირებული.")
+            : res.error === "rate_limited"
+              ? t("ძალიან ბევრი მოთხოვნა — სცადე ცოტა ხანში.")
+              : res.error === "credits"
+                ? t("AI კრედიტი ამოიწურა.")
+                : t("გრამატიკული ანალიზი დროებით მიუწვდომელია."),
+        );
+      } else {
         setGrammar(res.text);
         recordLearningEvent({
           profileId,
@@ -201,9 +210,11 @@ function WordContextMenu({ word, src, target, context, aiAllowed, onSelect, chil
               <p dir="auto" className="mt-1 text-sm font-medium text-primary">{r.t}</p>
             ) : (
               <p className="mt-1 text-xs text-muted-foreground">
-                {r.reason === "rate_limited"
-                  ? `${t("თარგმანი მიუწვდომელია.")} ${t("ძალიან ბევრი მოთხოვნა — სცადე ცოტა ხანში.")}`
-                  : t("თარგმანი მიუწვდომელია.")}
+                {r.reason === "unconfigured"
+                  ? t("AI სერვისი ამ გარემოში ჯერ არ არის კონფიგურირებული.")
+                  : r.reason === "rate_limited"
+                    ? `${t("თარგმანი მიუწვდომელია.")} ${t("ძალიან ბევრი მოთხოვნა — სცადე ცოტა ხანში.")}`
+                    : t("თარგმანი მიუწვდომელია.")}
               </p>
             )}
           </div>

@@ -341,7 +341,15 @@ function Coach() {
               },
             });
             if (res.error && !res.transcript) {
-              setError(res.error);
+              setError(
+                res.error === "unconfigured"
+                  ? "AI სერვისი ამ გარემოში ჯერ არ არის კონფიგურირებული."
+                  : res.error === "rate_limited"
+                    ? "ძალიან ბევრი მოთხოვნა — სცადე ცოტა ხანში."
+                    : res.error === "credits"
+                      ? "AI კრედიტი ამოიწურა."
+                      : "ჩანაწერის შემოწმება ვერ მოხერხდა.",
+              );
             } else {
               setAssessment({ transcript: res.transcript, tip: res.tip });
               if (res.transcript) applyHeard([res.transcript], true);

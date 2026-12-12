@@ -537,8 +537,8 @@ export class WordQuestSimulation {
     const worldDirX = normX * cosY - normZ * sinY;
     const worldDirZ = -normX * sinY - normZ * cosY;
 
-    const topSpeed = input.sprint ? 9.4 : 6.4;
-    const accel = p.grounded ? 26 : 12;
+    const topSpeed = input.sprint ? 7.6 : 4.8;
+    const accel = p.grounded ? 13 : 8;
 
     if (p.damageTimer <= 0.15) {
       const targetVx = worldDirX * topSpeed;
@@ -553,7 +553,7 @@ export class WordQuestSimulation {
       let diff = targetYaw - p.yaw;
       while (diff > Math.PI) diff -= Math.PI * 2;
       while (diff < -Math.PI) diff += Math.PI * 2;
-      p.yaw += diff * Math.min(1, 12 * safeDt);
+      p.yaw += diff * Math.min(1, 8.5 * safeDt);
     }
 
     // 2. Jumping + Gravity
@@ -797,9 +797,9 @@ export class WordQuestSimulation {
       p.animState = "jumping";
     } else if (p.landingTimer > 0) {
       p.animState = "landing";
-    } else if (horizSpeed > 7.1) {
+    } else if (horizSpeed > 5.4) {
       p.animState = "running";
-    } else if (horizSpeed > 0.6) {
+    } else if (horizSpeed > 0.35) {
       p.animState = "walking";
     } else {
       p.animState = "idle";

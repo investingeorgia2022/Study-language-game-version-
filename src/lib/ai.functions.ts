@@ -40,12 +40,14 @@ export const translateText = createServerFn({ method: "POST" })
       { operation: "translateText" },
     );
     if (r.error || !r.text.trim()) {
-      console.warn("[Translate] translateText unavailable", {
-        target: data.target,
-        inputLength: data.text.length,
-        error: r.error ?? "empty_response",
-        durationMs: Date.now() - startedAt,
-      });
+      if (r.error !== "unconfigured" && r.error !== "cancelled") {
+        console.warn("[Translate] translateText unavailable", {
+          target: data.target,
+          inputLength: data.text.length,
+          error: r.error ?? "empty_response",
+          durationMs: Date.now() - startedAt,
+        });
+      }
       return { text: "", error: r.error ?? "unavailable" };
     }
     console.info("[Translate] translateText completed", {

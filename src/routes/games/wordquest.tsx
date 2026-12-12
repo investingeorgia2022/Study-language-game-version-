@@ -376,99 +376,130 @@ export function WordQuestWorkspace({
   const isAuth = Boolean(authUserId);
 
   return (
-    <main className="mx-auto max-w-6xl space-y-6 px-4 py-6 lg:px-8">
-      {/* Top Adventure Header + Clear Back to LinguaVision Home */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-border bg-card/85 px-4 py-3.5 shadow-lg backdrop-blur-xl">
-        <div className="flex flex-wrap items-center gap-3">
-          <Button asChild variant="outline" size="sm" className="min-h-10 gap-1.5 rounded-xl">
-            <Link to="/">
-              <ArrowLeft className="h-4 w-4" />
-              <span>{t("LinguaVision მთავარი")}</span>
-            </Link>
-          </Button>
+    <main className="mx-auto max-w-6xl space-y-3 px-3 py-3 sm:space-y-5 sm:px-4 sm:py-5 lg:px-8">
+      {/* Compact Symmetrical WordQuest Header */}
+      <div className="rounded-2xl border border-border bg-card/90 px-3 py-2.5 shadow-md backdrop-blur-xl sm:px-4 sm:py-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+            <Button
+              asChild
+              variant="outline"
+              size="sm"
+              className="h-8 shrink-0 gap-1 rounded-lg px-2.5 text-[11px] font-semibold sm:h-9 sm:px-3 sm:text-xs"
+            >
+              <Link to="/" className="whitespace-nowrap">
+                <ArrowLeft className="h-3.5 w-3.5" />
+                <span>{t("LinguaVision მთავარი")}</span>
+              </Link>
+            </Button>
 
-          <button
-            type="button"
-            onClick={() => setScreen("home")}
-            className="flex items-center gap-2 text-start"
-          >
-            <span className="grid h-9 w-9 place-items-center rounded-xl bg-gold text-primary-foreground shadow-glow">
-              <Gamepad2 className="h-5 w-5" />
-            </span>
-            <div>
-              <span className="block font-display text-lg font-extrabold leading-none">
+            <button
+              type="button"
+              onClick={() => setScreen("home")}
+              className="flex min-w-0 items-center gap-2 text-start"
+            >
+              <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-gold text-primary-foreground shadow-sm sm:h-8 sm:w-8">
+                <Gamepad2 className="h-4 w-4" />
+              </span>
+              <span className="truncate font-display text-base font-extrabold leading-none sm:text-lg">
                 WordQuest
               </span>
-              <span className="text-[11px] text-muted-foreground">
-                {t("3D სათავგადასავლო ენის სამყარო")}
+            </button>
+          </div>
+
+          <div className="flex items-center gap-2 sm:gap-3">
+            {/* Compact Desktop Inline Stats */}
+            <div className="hidden items-center gap-3 text-xs font-semibold tabular-nums md:flex">
+              <span className="inline-flex items-center gap-1 text-amber-400">
+                <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
+                {player?.stars ?? 0}
+              </span>
+              <span className="text-border/70" aria-hidden="true">/</span>
+              <span className="inline-flex items-center gap-1 text-yellow-400">
+                <Coins className="h-3.5 w-3.5" />
+                {player?.coins ?? 0}
+              </span>
+              <span className="text-border/70" aria-hidden="true">/</span>
+              <span className="inline-flex items-center gap-1 text-orange-400">
+                <Flame className="h-3.5 w-3.5" />
+                {player?.streak ?? 0}
+              </span>
+              <span className="text-border/70" aria-hidden="true">·</span>
+              <span className="text-primary">
+                Lv.{level} · {player?.xp ?? 0} XP
               </span>
             </div>
-          </button>
+
+            <button
+              type="button"
+              data-testid="wordquest-sound-toggle"
+              onClick={toggleSound}
+              aria-label={t("ხმოვანი ეფექტები")}
+              aria-pressed={soundEnabled}
+              title={soundEnabled ? t("ხმის გამორთვა") : t("ხმის ჩართვა")}
+              className={cn(
+                "press inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border transition-colors sm:h-9 sm:w-9",
+                soundEnabled
+                  ? "border-emerald-400/35 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25"
+                  : "border-border bg-secondary/60 text-muted-foreground hover:text-foreground",
+              )}
+            >
+              {soundEnabled ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
+            </button>
+          </div>
         </div>
 
-        {/* Live Stats HUD */}
-        <div className="flex flex-wrap items-center gap-2 text-xs font-bold tabular-nums">
-          <span className="inline-flex items-center gap-1 rounded-xl border border-amber-400/30 bg-amber-500/15 px-2.5 py-1.5 text-amber-300">
-            <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
+        {/* Compact Symmetrical Mobile Stats Strip */}
+        <div className="mt-2 grid grid-cols-4 items-center divide-x divide-border/60 border-t border-border/60 pt-2 text-center text-[11px] font-bold tabular-nums md:hidden">
+          <span className="inline-flex items-center justify-center gap-1 text-amber-400">
+            <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
             {player?.stars ?? 0}
           </span>
-          <span className="inline-flex items-center gap-1 rounded-xl border border-yellow-500/30 bg-yellow-500/15 px-2.5 py-1.5 text-yellow-300">
-            <Coins className="h-3.5 w-3.5" />
+          <span className="inline-flex items-center justify-center gap-1 text-yellow-400">
+            <Coins className="h-3 w-3" />
             {player?.coins ?? 0}
           </span>
-          <span className="inline-flex items-center gap-1 rounded-xl border border-orange-500/30 bg-orange-500/15 px-2.5 py-1.5 text-orange-300">
-            <Flame className="h-3.5 w-3.5" />
+          <span className="inline-flex items-center justify-center gap-1 text-orange-400">
+            <Flame className="h-3 w-3" />
             {player?.streak ?? 0}
           </span>
-          <span className="inline-flex items-center gap-1 rounded-xl border border-primary/35 bg-primary/15 px-2.5 py-1.5 text-primary">
-            Lv.{level} · {player?.xp ?? 0} XP
+          <span className="truncate px-1 text-primary">
+            Lv.{level} · {player?.xp ?? 0}
           </span>
-          <button
-            type="button"
-            data-testid="wordquest-sound-toggle"
-            onClick={toggleSound}
-            aria-label={t("ხმოვანი ეფექტები")}
-            aria-pressed={soundEnabled}
-            title={soundEnabled ? t("ხმის გამორთვა") : t("ხმის ჩართვა")}
-            className={cn(
-              "press inline-flex min-h-9 min-w-9 items-center justify-center rounded-xl border px-2 py-1.5 transition-colors",
-              soundEnabled
-                ? "border-emerald-400/35 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25"
-                : "border-border bg-secondary/60 text-muted-foreground hover:text-foreground",
-            )}
-          >
-            {soundEnabled ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
-          </button>
         </div>
       </div>
 
-      {/* Sub-navigation bar for primary hubs (hidden during active quiz play) */}
+      {/* Symmetrical Segmented Navigation Grid (2 + 2 + 3 on mobile, 7 equal columns on md+) */}
       {screen !== "playing" ? (
-        <nav aria-label={t("თამაშის სექციები")} className="flex flex-wrap gap-2">
+        <nav
+          aria-label={t("თამაშის სექციები")}
+          className="grid grid-cols-6 gap-1.5 rounded-2xl border border-border/80 bg-card/75 p-1.5 backdrop-blur-sm md:grid-cols-7"
+        >
           {(
             [
-              { id: "home", label: "მთავარი", icon: Gamepad2 },
-              { id: "explore", label: "3D თავგადასავალი", icon: Compass },
-              { id: "map", label: "სამყაროს რუკა", icon: MapIcon },
-              { id: "multiplayer", label: "Multiplayer", icon: Users },
-              { id: "profile", label: "პროფილი", icon: User },
-              { id: "achievements", label: "მიღწევები", icon: Award },
-              { id: "leaderboard", label: "ლიდერბორდი", icon: Trophy },
+              { id: "home", label: "მთავარი", icon: Gamepad2, span: "col-span-3 md:col-span-1" },
+              { id: "explore", label: "3D თავგადასავალი", icon: Compass, span: "col-span-3 md:col-span-1" },
+              { id: "map", label: "სამყაროს რუკა", icon: MapIcon, span: "col-span-3 md:col-span-1" },
+              { id: "multiplayer", label: "Multiplayer", icon: Users, span: "col-span-3 md:col-span-1" },
+              { id: "profile", label: "პროფილი", icon: User, span: "col-span-2 md:col-span-1" },
+              { id: "achievements", label: "მიღწევები", icon: Award, span: "col-span-2 md:col-span-1" },
+              { id: "leaderboard", label: "ლიდერბორდი", icon: Trophy, span: "col-span-2 md:col-span-1" },
             ] as const
-          ).map(({ id, label, icon: Icon }) => (
+          ).map(({ id, label, icon: Icon, span }) => (
             <button
               key={id}
               type="button"
               onClick={() => setScreen(id)}
               className={cn(
-                "press inline-flex min-h-11 items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-bold transition-all sm:text-sm",
+                "press inline-flex h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-2 text-[11px] font-bold transition-all sm:px-2.5 sm:text-xs",
+                span,
                 screen === id
-                  ? "border-transparent bg-gold text-primary-foreground shadow-glow"
-                  : "border-border bg-card/75 text-muted-foreground hover:border-primary/40 hover:text-foreground",
+                  ? "bg-gold text-primary-foreground shadow-sm"
+                  : "text-muted-foreground hover:bg-secondary/60 hover:text-foreground",
               )}
             >
-              <Icon className="h-4 w-4 shrink-0" />
-              <span>{t(label)}</span>
+              <Icon className="h-3.5 w-3.5 shrink-0" />
+              <span className="truncate">{t(label)}</span>
             </button>
           ))}
         </nav>

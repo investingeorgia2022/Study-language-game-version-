@@ -64,9 +64,11 @@ export function TranslationChoices({ word, src, target, context, choiceId, aiAll
       summary: word,
     });
   };
-  const errorText = errorCode === "rate_limited"
-    ? `${t("თარგმანი მიუწვდომელია.")} ${t("ძალიან ბევრი მოთხოვნა — სცადე ცოტა ხანში.")}`
-    : t("თარგმანი მიუწვდომელია. სცადე ხელახლა.");
+  const errorText = errorCode === "unconfigured"
+    ? t("AI სერვისი ამ გარემოში ჯერ არ არის კონფიგურირებული.")
+    : errorCode === "rate_limited"
+      ? `${t("თარგმანი მიუწვდომელია.")} ${t("ძალიან ბევრი მოთხოვნა — სცადე ცოტა ხანში.")}`
+      : t("თარგმანი მიუწვდომელია. სცადე ხელახლა.");
   return <Popover open={open} onOpenChange={(value) => { setOpen(value); if (value) { onSelect(); void load(); } }}>
     <PopoverTrigger asChild><Button variant="ghost" className="h-auto max-w-full whitespace-normal p-0 font-[inherit] text-[length:inherit] leading-[inherit] hover:bg-transparent" aria-label={`${t("თარგმანის არჩევა")}: ${word}`}>{children}</Button></PopoverTrigger>
     <PopoverContent side="top" collisionPadding={12} className="w-72 max-w-[calc(100vw-24px)] rounded-2xl p-3.5 shadow-glow">

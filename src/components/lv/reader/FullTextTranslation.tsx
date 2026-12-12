@@ -86,9 +86,11 @@ export function FullTextTranslation({ text, target, fontSize, aiAllowed }: {
   }, [cacheKey, text, target, aiAllowed, attempt, runTranslate]);
 
   const paragraphs = translated ? translated.split(/\n{1,}/).map((p) => p.trim()).filter(Boolean) : [];
-  const errorText = errorCode === "rate_limited"
-    ? `${t("თარგმანი მიუწვდომელია.")} ${t("ძალიან ბევრი მოთხოვნა — სცადე ცოტა ხანში.")}`
-    : t("თარგმანი მიუწვდომელია. სცადე ხელახლა.");
+  const errorText = errorCode === "unconfigured"
+    ? t("AI სერვისი ამ გარემოში ჯერ არ არის კონფიგურირებული.")
+    : errorCode === "rate_limited"
+      ? `${t("თარგმანი მიუწვდომელია.")} ${t("ძალიან ბევრი მოთხოვნა — სცადე ცოტა ხანში.")}`
+      : t("თარგმანი მიუწვდომელია. სცადე ხელახლა.");
 
   return (
     <section aria-label={t("მთლიანი ტექსტის თარგმნა")}>

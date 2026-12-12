@@ -4,6 +4,17 @@ import { z } from "zod";
 
 export type AiProviderId = "google_gemini" | "openai";
 
+const PLACEHOLDER_API_KEY_RE =
+  /^(?:(?:my|your|sample|example|demo|placeholder|dummy|fake|insert|replace|enter)[_-]?(?:google[_-]?)?(?:gemini|openai)?[_-]?(?:api)?[_-]?key(?:[_-]?here)?|(?:gemini|openai)[_-]api[_-]key(?:[_-]?here)?|replace[_-]?me|change[_-]?me|todo|unset|none|null|undefined)$/i;
+
+export function normalizeConfiguredApiKey(raw: string | undefined | null): string {
+  const trimmed = (raw ?? "").trim();
+  if (!trimmed || PLACEHOLDER_API_KEY_RE.test(trimmed)) {
+    return "";
+  }
+  return trimmed;
+}
+
 export const DEFAULT_GENERATION_MODEL = "gemini-3.5-flash-lite";
 export const DEFAULT_GENERATION_FALLBACK_MODEL = "gemini-4-hydrogen";
 export const DEFAULT_TRANSCRIPTION_MODEL = "gemini-3.5-transcribe";

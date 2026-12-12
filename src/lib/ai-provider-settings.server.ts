@@ -18,6 +18,7 @@ import {
   DEFAULT_GENERATION_MODEL,
   DEFAULT_OPENAI_GENERATION_MODEL,
   DEFAULT_TRANSCRIPTION_MODEL,
+  normalizeConfiguredApiKey,
   resolveGenerationFallbackModel,
   type AccessibleGeminiModel,
   type AccessibleOpenAiModel,
@@ -486,11 +487,11 @@ export function getPersistenceStatus(deps?: AiSettingsServerDeps): AiPersistence
 export async function resolveRuntimeAiConfig(
   deps?: AiSettingsServerDeps,
 ): Promise<RuntimeAiConfigResult> {
-  const envGeminiKey = process.env["GEMINI_API_KEY"]?.trim() ?? "";
+  const envGeminiKey = normalizeConfiguredApiKey(process.env["GEMINI_API_KEY"]);
   const envGeminiModel = process.env["GEMINI_MODEL"]?.trim() || DEFAULT_GENERATION_MODEL;
   const envGeminiFallback = process.env["GEMINI_FALLBACK_MODEL"]?.trim() ?? "";
   const envGeminiTranscribe = process.env["GEMINI_TRANSCRIBE_MODEL"]?.trim() || DEFAULT_TRANSCRIPTION_MODEL;
-  const envOpenAiKey = process.env["OPENAI_API_KEY"]?.trim() ?? "";
+  const envOpenAiKey = normalizeConfiguredApiKey(process.env["OPENAI_API_KEY"]);
   const envOpenAiModel = process.env["OPENAI_MODEL"]?.trim() || DEFAULT_OPENAI_GENERATION_MODEL;
   const envProvider = process.env["AI_PROVIDER"]?.trim().toLowerCase() === "openai" ? "openai" : "google_gemini";
   const envSignature = `${envProvider}|${envGeminiModel}|${envGeminiFallback}|${envGeminiTranscribe}|${envGeminiKey ? "1" : "0"}|${envOpenAiModel}|${envOpenAiKey ? "1" : "0"}`;
@@ -1870,8 +1871,8 @@ export async function getAdminAiProviderSettingsView(
     }
   }
 
-  const envGeminiKey = process.env["GEMINI_API_KEY"]?.trim() ?? "";
-  const envOpenAiKey = process.env["OPENAI_API_KEY"]?.trim() ?? "";
+  const envGeminiKey = normalizeConfiguredApiKey(process.env["GEMINI_API_KEY"]);
+  const envOpenAiKey = normalizeConfiguredApiKey(process.env["OPENAI_API_KEY"]);
   const envOpenAiModel = process.env["OPENAI_MODEL"]?.trim() || DEFAULT_OPENAI_GENERATION_MODEL;
   const envActiveProvider: AiProviderId =
     process.env["AI_PROVIDER"]?.trim().toLowerCase() === "openai" ? "openai" : "google_gemini";
@@ -2076,7 +2077,7 @@ export async function saveAdminAiProviderSettings(
   if (input.provider === "openai") {
     const incomingOpenAiKey = input.openaiApiKey?.trim() || input.apiKey?.trim();
     const effectiveOpenAiKey =
-      incomingOpenAiKey || existingOpenAiKey || (process.env["OPENAI_API_KEY"]?.trim() ?? "");
+      incomingOpenAiKey || existingOpenAiKey || normalizeConfiguredApiKey(process.env["OPENAI_API_KEY"]);
     const nextOpenAiModel = (
       input.openaiModel?.trim() ||
       existing?.openaiMeta?.openaiModel ||
@@ -2180,7 +2181,7 @@ export async function saveAdminAiProviderSettings(
   const incomingKey = input.apiKey?.trim();
   let effectiveKeyForValidation = incomingKey ?? existingGeminiKey;
   if (!effectiveKeyForValidation && !existingGeminiKey) {
-    effectiveKeyForValidation = process.env["GEMINI_API_KEY"]?.trim() ?? "";
+    effectiveKeyForValidation = normalizeConfiguredApiKey(process.env["GEMINI_API_KEY"]);
   }
 
   const genModel = normalizeModelId(
@@ -2529,7 +2530,7 @@ export async function runAdminGeminiConnectionTest(
       provider: "google_gemini",
       scope: "global",
       hasStoredKey: false,
-      hasEnvKey: Boolean(process.env["GEMINI_API_KEY"]?.trim()),
+      hasEnvKey: Boolean(normalizeConfiguredApiKey(process.env["GEMINI_API_KEY"])),
       credentialSource: "none",
       maskedKey: null,
       keyUpdatedAt: null,

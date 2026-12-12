@@ -284,12 +284,18 @@ export function WordQuest3DAdventure({
   const [heroDrawerOpen, setHeroDrawerOpen] = useState(false);
   const [wordPouchOpen, setWordPouchOpen] = useState(false);
   const [overlay, setOverlay] = useState<ActiveOverlay>(null);
+  const overlayRef = useRef<ActiveOverlay>(null);
+  overlayRef.current = overlay;
   const [worldBanner, setWorldBanner] = useState<string | null>(null);
   const [cutsceneVisible, setCutsceneVisible] = useState(true);
   const cutsceneTimerRef = useRef(3.6);
   const autoTriggeredRuneCooldownRef = useRef<Record<string, number>>({});
   const pausedRef = useRef(false);
-  pausedRef.current = overlay !== null || islandDrawerOpen || heroDrawerOpen || wordPouchOpen;
+  pausedRef.current =
+    (overlay !== null && overlay.kind !== "word_rune") ||
+    islandDrawerOpen ||
+    heroDrawerOpen ||
+    wordPouchOpen;
 
   const [hud, setHud] = useState<HudSnapshot>(() => ({
     hearts: 3,
@@ -312,6 +318,8 @@ export function WordQuest3DAdventure({
 
   const keysRef = useRef<Record<string, boolean>>({});
   const joystickVecRef = useRef<{ x: number; z: number }>({ x: 0, z: 0 });
+  const smoothedJoystickRef = useRef<{ x: number; z: number }>({ x: 0, z: 0 });
+  const joyRawMagRef = useRef(0);
   const jumpQueuedRef = useRef(false);
   const strikeQueuedRef = useRef(false);
   const camYawRef = useRef(0);
@@ -582,7 +590,7 @@ export function WordQuest3DAdventure({
       renderer.setPixelRatio(quality.dpr);
       renderer.outputColorSpace = THREE.SRGBColorSpace;
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      renderer.toneMappingExposure = 1.02;
+      renderer.toneMappingExposure = 1.12;
       renderer.shadowMap.enabled = quality.shadowsEnabled;
       renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
@@ -609,7 +617,7 @@ export function WordQuest3DAdventure({
       const roomEnv = new RoomEnvironment();
       const envRT = pmrem.fromScene(roomEnv, 0.04);
       scene.environment = envRT.texture;
-      scene.environmentIntensity = 0.16;
+      scene.environmentIntensity = 0.42;
       roomEnv.dispose();
       pmrem.dispose();
 
@@ -624,16 +632,95 @@ export function WordQuest3DAdventure({
       );
       worldRefsRef.current = worldHandles;
 
-      // Mouse/Touch Camera Orbit directly on WebGL canvas
+      // Pre-allocated 3D steering & raycast helpers (zero per-frame heap allocations)
+      const raycaster = new THREE.Raycaster();
+      const ndcVec = new THREE.Vector2();
+      const tmpFoxWorld = new THREE.Vector3();
+      const tmpFoxProj = new THREE.Vector3();
+      const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+      const tmpRayHit = new THREE.Vector3();
+
+      // Subtle 3D ground steering feedback ring under fox + target waypoint dot
+      const steerRingMat = reg.trackMaterial(
+        new THREE.MeshBasicMaterial({
+          color: "#fbbf24",
+          transparent: true,
+          opacity: 0.72,
+          side: THREE.DoubleSide,
+          depthWrite: false,
+        }),
+      );
+      const steerRingGeo = reg.trackGeometry(new THREE.RingGeometry(0.56, 0.7, 32));
+      steerRingGeo.rotateX(-Math.PI / 2);
+      const foxSteerRing = new THREE.Mesh(steerRingGeo, steerRingMat);
+      foxSteerRing.visible = false;
+      scene.add(foxSteerRing);
+
+      const steerTargetGeo = reg.trackGeometry(new THREE.RingGeometry(0.14, 0.24, 24));
+      steerTargetGeo.rotateX(-Math.PI / 2);
+      const foxSteerTarget = new THREE.Mesh(steerTargetGeo, steerRingMat);
+      foxSteerTarget.visible = false;
+      scene.add(foxSteerTarget);
+
+      // Smart Finger-On-Fox Touch Steering + Camera Orbit directly on WebGL canvas
       let camDragPointerId: number | null = null;
       let camLastX = 0;
       let camLastY = 0;
+
+      let foxTouchPointerId: number | null = null;
+      let foxFingerX = 0;
+      let foxFingerY = 0;
+      let grabBiasX = 0;
+      let grabBiasY = 0;
+      let foxTouchMoved = false;
+      let foxSteerDeadzoneActive = true;
+      let smoothedTouchSteerX = 0;
+      let smoothedTouchSteerZ = 0;
+      let foxTouchSprint = false;
+      let steerTargetWorldX = sim.player.x;
+      let steerTargetWorldZ = sim.player.z;
 
       const onCanvasPointerDown = (e: PointerEvent) => {
         if (cutsceneTimerRef.current > 0) {
           cutsceneTimerRef.current = 0;
           setCutsceneVisible(false);
         }
+
+        // Check if pointer landed on or immediately around the 3D Fox Hero
+        const rect = renderer.domElement.getBoundingClientRect();
+        if (foxTouchPointerId === null && rect.width > 1 && rect.height > 1 && !pausedRef.current) {
+          ndcVec.set(
+            ((e.clientX - rect.left) / rect.width) * 2 - 1,
+            -((e.clientY - rect.top) / rect.height) * 2 + 1,
+          );
+          raycaster.setFromCamera(ndcVec, camera);
+          const foxHits = raycaster.intersectObject(worldHandles.lexiRig.root, true);
+
+          tmpFoxWorld.set(sim.player.x, sim.player.y + 0.52, sim.player.z);
+          tmpFoxProj.copy(tmpFoxWorld).project(camera);
+          const foxScreenX = rect.left + (tmpFoxProj.x * 0.5 + 0.5) * rect.width;
+          const foxScreenY = rect.top + (-tmpFoxProj.y * 0.5 + 0.5) * rect.height;
+          const screenDist = Math.hypot(e.clientX - foxScreenX, e.clientY - foxScreenY);
+          const touchHitRadius = e.pointerType === "touch" ? 94 : 74;
+
+          if (foxHits.length > 0 || (tmpFoxProj.z < 1 && screenDist <= touchHitRadius)) {
+            foxTouchPointerId = e.pointerId;
+            foxFingerX = e.clientX;
+            foxFingerY = e.clientY;
+            grabBiasX = tmpFoxProj.z < 1 ? e.clientX - foxScreenX : 0;
+            grabBiasY = tmpFoxProj.z < 1 ? e.clientY - foxScreenY : 0;
+            foxTouchMoved = false;
+            foxSteerDeadzoneActive = true;
+            foxTouchSprint = false;
+            try {
+              renderer.domElement.setPointerCapture(e.pointerId);
+            } catch {
+              // Ignore synthetic events in tests
+            }
+            return;
+          }
+        }
+
         if (camDragPointerId !== null) return;
         camDragPointerId = e.pointerId;
         camLastX = e.clientX;
@@ -646,6 +733,14 @@ export function WordQuest3DAdventure({
       };
 
       const onCanvasPointerMove = (e: PointerEvent) => {
+        if (foxTouchPointerId === e.pointerId) {
+          if (Math.hypot(e.clientX - foxFingerX, e.clientY - foxFingerY) > 2) {
+            foxTouchMoved = true;
+          }
+          foxFingerX = e.clientX;
+          foxFingerY = e.clientY;
+          return;
+        }
         if (camDragPointerId !== e.pointerId) return;
         const dx = e.clientX - camLastX;
         const dy = e.clientY - camLastY;
@@ -656,6 +751,14 @@ export function WordQuest3DAdventure({
       };
 
       const onCanvasPointerUp = (e: PointerEvent) => {
+        if (foxTouchPointerId === e.pointerId) {
+          foxTouchPointerId = null;
+          foxTouchMoved = false;
+          foxSteerDeadzoneActive = true;
+          foxTouchSprint = false;
+          foxSteerRing.visible = false;
+          foxSteerTarget.visible = false;
+        }
         if (camDragPointerId === e.pointerId) {
           camDragPointerId = null;
         }
@@ -729,8 +832,172 @@ export function WordQuest3DAdventure({
         if (k["KeyQ"]) camYawRef.current += 1.9 * dt;
         if (k["KeyR"]) camYawRef.current -= 1.9 * dt;
 
-        let moveX = joystickVecRef.current.x;
-        let moveZ = joystickVecRef.current.z;
+        // Smart Finger-On-Fox Hybrid Steering (Screen-space relative vector + 3D Ground-plane raycast)
+        let rawTouchMoveX = 0;
+        let rawTouchMoveZ = 0;
+        if (foxTouchPointerId !== null && !pausedRef.current && cutsceneTimerRef.current <= 0) {
+          const rect = renderer.domElement.getBoundingClientRect();
+          if (rect.width > 1 && rect.height > 1) {
+            if (foxTouchMoved) {
+              const decay = Math.exp(-5.5 * dt);
+              grabBiasX *= decay;
+              grabBiasY *= decay;
+            }
+
+            tmpFoxWorld.set(sim.player.x, sim.player.y + 0.5, sim.player.z);
+            tmpFoxProj.copy(tmpFoxWorld).project(camera);
+            const foxCurX = rect.left + (tmpFoxProj.x * 0.5 + 0.5) * rect.width;
+            const foxCurY = rect.top + (-tmpFoxProj.y * 0.5 + 0.5) * rect.height;
+
+            const adjX = foxFingerX - grabBiasX;
+            const adjY = foxFingerY - grabBiasY;
+            const sx = adjX - foxCurX;
+            const sy = adjY - foxCurY;
+            const pullDist = Math.hypot(sx, sy);
+
+            if (foxSteerDeadzoneActive) {
+              if (pullDist > 16) foxSteerDeadzoneActive = false;
+            } else if (pullDist < 11) {
+              foxSteerDeadzoneActive = true;
+            }
+
+            const foxGy = groundHeightAt(
+              bp.islandId,
+              sim.player.x,
+              sim.player.z,
+              sim.unlockedBridgeSet,
+            );
+            foxSteerRing.visible = true;
+            foxSteerRing.position.set(sim.player.x, foxGy + 0.06, sim.player.z);
+            const ringPulse = 1 + Math.sin(sim.elapsed * 7.5) * 0.045;
+            foxSteerRing.scale.setScalar(ringPulse);
+
+            if (!foxSteerDeadzoneActive && pullDist > 1) {
+              const scrMoveX = sx / pullDist;
+              const scrMoveZ = -sy / pullDist;
+              let dirMoveX = scrMoveX;
+              let dirMoveZ = scrMoveZ;
+
+              const cosY = Math.cos(camYawRef.current);
+              const sinY = Math.sin(camYawRef.current);
+
+              // Intersect ray with fox ground plane for true terrain-accurate steering
+              groundPlane.constant = -(sim.player.y + 0.12);
+              ndcVec.set(
+                ((adjX - rect.left) / rect.width) * 2 - 1,
+                -((adjY - rect.top) / rect.height) * 2 + 1,
+              );
+              raycaster.setFromCamera(ndcVec, camera);
+              let hasGroundTarget = false;
+              if (raycaster.ray.intersectPlane(groundPlane, tmpRayHit)) {
+                const wx = tmpRayHit.x - sim.player.x;
+                const wz = tmpRayHit.z - sim.player.z;
+                const wDist = Math.hypot(wx, wz);
+                if (wDist >= 0.35 && wDist <= 22) {
+                  const uwx = wx / wDist;
+                  const uwz = wz / wDist;
+                  // Orthogonal inverse of physics.ts camera-relative forward transform
+                  const rayMoveX = uwx * cosY - uwz * sinY;
+                  const rayMoveZ = -uwx * sinY - uwz * cosY;
+                  if (rayMoveX * scrMoveX + rayMoveZ * scrMoveZ > 0.15) {
+                    dirMoveX = rayMoveX * 0.65 + scrMoveX * 0.35;
+                    dirMoveZ = rayMoveZ * 0.65 + scrMoveZ * 0.35;
+                    const blendLen = Math.hypot(dirMoveX, dirMoveZ);
+                    if (blendLen > 0.001) {
+                      dirMoveX /= blendLen;
+                      dirMoveZ /= blendLen;
+                    }
+                    steerTargetWorldX = tmpRayHit.x;
+                    steerTargetWorldZ = tmpRayHit.z;
+                    hasGroundTarget = true;
+                  }
+                }
+              }
+
+              // Gentle obstacle-slide tangent assist so the fox curves gracefully around trees/rocks
+              let desiredWX = dirMoveX * cosY - dirMoveZ * sinY;
+              let desiredWZ = -dirMoveX * sinY - dirMoveZ * cosY;
+              const currSpeed = Math.hypot(sim.player.vx, sim.player.vz);
+              if (currSpeed < 1.35) {
+                for (const obs of sim.blueprint.obstacles) {
+                  const ox = obs.x - sim.player.x;
+                  const oz = obs.z - sim.player.z;
+                  const oDist = Math.hypot(ox, oz);
+                  if (oDist > 0.05 && oDist < obs.radius + 0.95) {
+                    const ux = ox / oDist;
+                    const uz = oz / oDist;
+                    const headOn = desiredWX * ux + desiredWZ * uz;
+                    if (headOn > 0.48) {
+                      const tx1 = -uz;
+                      const tz1 = ux;
+                      const sideSign = desiredWX * tx1 + desiredWZ * tz1 >= 0 ? 1 : -1;
+                      desiredWX = desiredWX * 0.6 + tx1 * sideSign * 0.4;
+                      desiredWZ = desiredWZ * 0.6 + tz1 * sideSign * 0.4;
+                      const dLen = Math.hypot(desiredWX, desiredWZ);
+                      if (dLen > 0.001) {
+                        desiredWX /= dLen;
+                        desiredWZ /= dLen;
+                      }
+                      dirMoveX = desiredWX * cosY - desiredWZ * sinY;
+                      dirMoveZ = -desiredWX * sinY - desiredWZ * cosY;
+                      break;
+                    }
+                  }
+                }
+              }
+
+              if (!hasGroundTarget) {
+                steerTargetWorldX = sim.player.x + desiredWX * 1.9;
+                steerTargetWorldZ = sim.player.z + desiredWZ * 1.9;
+              }
+              const targetGy = groundHeightAt(
+                bp.islandId,
+                steerTargetWorldX,
+                steerTargetWorldZ,
+                sim.unlockedBridgeSet,
+              );
+              foxSteerTarget.visible = true;
+              foxSteerTarget.position.set(steerTargetWorldX, targetGy + 0.07, steerTargetWorldZ);
+
+              // Progressive speed curve: gentle walk -> brisk trot -> sprint when pulled further
+              const speedMag =
+                pullDist < 55
+                  ? THREE.MathUtils.lerp(0.36, 0.78, (pullDist - 16) / 39)
+                  : THREE.MathUtils.lerp(0.78, 1.0, Math.min(1, (pullDist - 55) / 52));
+              rawTouchMoveX = dirMoveX * speedMag;
+              rawTouchMoveZ = dirMoveZ * speedMag;
+              foxTouchSprint = pullDist > 106;
+            } else {
+              foxTouchSprint = false;
+              foxSteerTarget.visible = false;
+            }
+          }
+        } else {
+          foxTouchSprint = false;
+          foxSteerRing.visible = false;
+          foxSteerTarget.visible = false;
+        }
+
+        smoothedTouchSteerX = THREE.MathUtils.damp(smoothedTouchSteerX, rawTouchMoveX, 11.5, dt);
+        smoothedTouchSteerZ = THREE.MathUtils.damp(smoothedTouchSteerZ, rawTouchMoveZ, 11.5, dt);
+
+        smoothedJoystickRef.current.x = THREE.MathUtils.damp(
+          smoothedJoystickRef.current.x,
+          joystickVecRef.current.x,
+          7.5,
+          dt,
+        );
+        smoothedJoystickRef.current.z = THREE.MathUtils.damp(
+          smoothedJoystickRef.current.z,
+          joystickVecRef.current.z,
+          7.5,
+          dt,
+        );
+
+        let moveX = Math.abs(smoothedJoystickRef.current.x) < 0.008 ? 0 : smoothedJoystickRef.current.x;
+        let moveZ = Math.abs(smoothedJoystickRef.current.z) < 0.008 ? 0 : smoothedJoystickRef.current.z;
+        if (Math.abs(smoothedTouchSteerX) > 0.01) moveX += smoothedTouchSteerX;
+        if (Math.abs(smoothedTouchSteerZ) > 0.01) moveZ += smoothedTouchSteerZ;
         if (k["KeyA"] || k["ArrowLeft"]) moveX -= 1;
         if (k["KeyD"] || k["ArrowRight"]) moveX += 1;
         if (k["KeyW"] || k["ArrowUp"]) moveZ += 1;
@@ -742,12 +1009,14 @@ export function WordQuest3DAdventure({
         strikeQueuedRef.current = false;
 
         if (!pausedRef.current) {
-          const joyMag = Math.hypot(joystickVecRef.current.x, joystickVecRef.current.z);
           const events = sim.step(dt, {
             moveX,
             moveZ,
             camYaw: camYawRef.current,
-            sprint: Boolean(k["ShiftLeft"] || k["ShiftRight"]) || joyMag > 0.85,
+            sprint:
+              Boolean(k["ShiftLeft"] || k["ShiftRight"]) ||
+              joyRawMagRef.current > 0.94 ||
+              foxTouchSprint,
             jumpPressed,
             strikePressed,
           });
@@ -837,6 +1106,14 @@ export function WordQuest3DAdventure({
         worldHandles.keyLight.position.set(sim.player.x + 14, sim.player.y + 22, sim.player.z + 12);
         worldHandles.keyLight.target.position.set(sim.player.x, sim.player.y, sim.player.z);
 
+        // Live wind ripple & fox proximity parting across tall grasses, ferns, reeds & tree crowns
+        worldHandles.updateEnvironment(
+          isReduced ? 0 : sim.elapsed,
+          sim.player.x,
+          sim.player.y,
+          sim.player.z,
+        );
+
         // Subtle wind sway on 3D trees & pines
         if (!isReduced) {
           for (const prop of worldHandles.sceneryProps) {
@@ -913,10 +1190,20 @@ export function WordQuest3DAdventure({
             na.root.rotation.y += yDiff * Math.min(1, dt * 5);
           }
           if (!isReduced) {
-            na.bodyPivot.position.y = 0.92 + Math.sin(sim.elapsed * 2.4 + npc.x) * 0.025;
-            na.tailPivot.rotation.y = Math.sin(sim.elapsed * 3.5 + npc.z) * 0.22;
+            const breath = Math.sin(sim.elapsed * 2.2 + npc.x);
+            if (na.isSeated) {
+              na.bodyPivot.position.y = 0.54;
+              na.bodyPivot.scale.y = 1 + breath * 0.015;
+              na.headPivot.position.y = 0.51 + breath * 0.012;
+              na.headPivot.rotation.x = 0.03 + breath * 0.025;
+              na.tailPivot.rotation.y = Math.sin(sim.elapsed * 2.6 + npc.z) * 0.14;
+              na.markerMesh.position.y = 1.62 + Math.sin(sim.elapsed * 3.0) * 0.09;
+            } else {
+              na.bodyPivot.position.y = 0.88 + breath * 0.02;
+              na.tailPivot.rotation.y = Math.sin(sim.elapsed * 3.5 + npc.z) * 0.22;
+              na.markerMesh.position.y = 2.18 + Math.sin(sim.elapsed * 3.2) * 0.12;
+            }
             na.haloMesh.rotation.z = sim.elapsed * 0.8;
-            na.markerMesh.position.y = 2.45 + Math.sin(sim.elapsed * 3.2) * 0.14;
             na.markerMesh.rotation.y = sim.elapsed * 1.8;
             if (na.weaponGlow) {
               na.weaponGlow.rotation.y = sim.elapsed * 2.5;
@@ -942,14 +1229,15 @@ export function WordQuest3DAdventure({
                   : rune.difficulty === "medium"
                     ? "#f59e0b"
                     : "#10b981";
-            wa.runeMat.color.set(activeColor);
-            wa.runeMat.emissive.set(isSolved ? "#f59e0b" : isLocked ? "#334155" : activeColor);
-            wa.runeMat.emissiveIntensity = isSolved ? 0.36 : isLocked ? 0.12 : 0.32;
+            const stoneTint = isSolved ? "#d8cbb0" : isLocked ? "#858d96" : "#a8b2ba";
+            wa.runeMat.color.set(stoneTint);
+            wa.runeMat.emissive.set(isSolved ? "#d97706" : isLocked ? "#334155" : activeColor);
+            wa.runeMat.emissiveIntensity = isSolved ? 0.14 : isLocked ? 0.04 : 0.12;
             const haloMat = wa.haloMesh.material as THREE.MeshBasicMaterial;
             haloMat.color.set(activeColor);
             haloMat.opacity = isLocked ? 0.2 : 0.45;
             wa.auraSprite.material.color.set(activeColor);
-            wa.auraSprite.material.opacity = isSolved ? 0.1 : isLocked ? 0.02 : 0.08;
+            wa.auraSprite.material.opacity = isSolved ? 0.08 : isLocked ? 0.02 : 0.07;
             const mat = wa.badgeMesh.material as THREE.MeshBasicMaterial;
             mat.map = createWordRuneBadgeTexture(reg, rune, isSolved, isLocked);
             mat.needsUpdate = true;
@@ -957,7 +1245,7 @@ export function WordQuest3DAdventure({
           wa.badgeMesh.quaternion.copy(camera.quaternion);
           if (!isReduced) {
             wa.runeStone.rotation.y = sim.elapsed * (isSolved ? 0.7 : isLocked ? 0.35 : 1.15) + rune.x;
-            wa.runeStone.position.y = 1.18 + Math.sin(sim.elapsed * 2.4 + rune.x) * 0.08;
+            wa.runeStone.position.y = 1.06 + Math.sin(sim.elapsed * 2.4 + rune.x) * 0.07;
             wa.haloMesh.rotation.z = sim.elapsed * (isLocked ? 0.25 : 0.7);
           }
         }
@@ -1080,7 +1368,16 @@ export function WordQuest3DAdventure({
         if (hudSyncAccum >= 0.1) {
           hudSyncAccum = 0;
           const nearby = sim.getNearbyInteractable();
-          if (
+          const currentOverlay = overlayRef.current;
+          if (currentOverlay?.kind === "word_rune") {
+            const runeDist = Math.hypot(
+              sim.player.x - currentOverlay.rune.x,
+              sim.player.z - currentOverlay.rune.z,
+            );
+            if (runeDist > 4.0) {
+              setOverlay(null);
+            }
+          } else if (
             !pausedRef.current &&
             cutsceneTimerRef.current <= 0 &&
             nearby?.kind === "word_rune" &&
@@ -1181,7 +1478,7 @@ export function WordQuest3DAdventure({
   };
 
   const updateJoystickFromPointer = (clientX: number, clientY: number) => {
-    const maxRadius = typeof window !== "undefined" && window.innerWidth < 640 ? 34 : 42;
+    const maxRadius = typeof window !== "undefined" && window.innerWidth < 640 ? 40 : 50;
     const dx = clientX - joyOriginRef.current.x;
     const dy = clientY - joyOriginRef.current.y;
     const dist = Math.hypot(dx, dy);
@@ -1190,9 +1487,19 @@ export function WordQuest3DAdventure({
     const kx = Math.cos(ang) * clamped;
     const ky = Math.sin(ang) * clamped;
 
+    const rawNorm = clamped / maxRadius;
+    joyRawMagRef.current = rawNorm;
+
+    const deadzone = 0.14;
+    let shapedMag = 0;
+    if (rawNorm > deadzone) {
+      const normalized = (rawNorm - deadzone) / (1 - deadzone);
+      shapedMag = Math.pow(normalized, 1.65) * 0.88;
+    }
+
     joystickVecRef.current = {
-      x: kx / maxRadius,
-      z: -ky / maxRadius,
+      x: Math.cos(ang) * shapedMag,
+      z: -Math.sin(ang) * shapedMag,
     };
     setJoyKnob({ x: kx, y: ky, active: true });
   };
@@ -1226,6 +1533,7 @@ export function WordQuest3DAdventure({
   const handleJoystickPointerEnd = (e: React.PointerEvent<HTMLDivElement>) => {
     if (joyPointerIdRef.current !== e.pointerId) return;
     joyPointerIdRef.current = null;
+    joyRawMagRef.current = 0;
     joystickVecRef.current = { x: 0, z: 0 };
     setJoyKnob({ x: 0, y: 0, active: false });
   };
@@ -1698,14 +2006,15 @@ export function WordQuest3DAdventure({
         onPointerCancel={handleJoystickPointerEnd}
         aria-label={t("მოძრაობის ჯოისტიკი")}
         style={{ touchAction: "none" }}
-        className="absolute bottom-3 left-3 z-20 grid h-24 w-24 place-items-center rounded-full border-2 border-white/35 bg-slate-950/45 shadow-xl sm:bottom-5 sm:left-5 sm:h-28 sm:w-28"
+        className="absolute bottom-3 left-3 z-20 grid h-28 w-28 place-items-center rounded-full border-2 border-white/35 bg-slate-950/45 shadow-xl sm:bottom-5 sm:left-5 sm:h-32 sm:w-32"
       >
+        <div className="pointer-events-none absolute inset-4 rounded-full border border-white/15" />
         <div
           style={{
             transform: `translate3d(${joyKnob.x}px, ${joyKnob.y}px, 0)`,
           }}
           className={cn(
-            "h-10 w-10 rounded-full border-2 shadow-lg transition-colors sm:h-12 sm:w-12",
+            "h-11 w-11 rounded-full border-2 shadow-lg transition-colors sm:h-12 sm:w-12",
             joyKnob.active
               ? "border-amber-200 bg-white/65"
               : "border-white/70 bg-white/35",
@@ -2080,7 +2389,7 @@ export function WordQuest3DAdventure({
         </div>
       ) : null}
 
-      {/* ON-PATH WORD ENCOUNTER MODAL */}
+      {/* COMPACT IN-SCENE CASCADING WORD RECOGNITION DROPDOWN (Non-blocking — 3D world & fox stay live) */}
       {overlay?.kind === "word_rune" ? (() => {
         const rune = overlay.rune;
         const promptWord =
@@ -2098,22 +2407,22 @@ export function WordQuest3DAdventure({
         const levelNum = wordLevelForDifficulty(rune.difficulty);
         const diffMeta =
           rune.difficulty === "hard"
-            ? { label: `${t("დონე")} ${levelNum} · ${t("რთული სიტყვა")}`, cls: "border-purple-400/50 bg-purple-500/20 text-purple-200" }
+            ? { label: `${t("დონე")} ${levelNum} · ${t("რთული სიტყვა")}`, cls: "text-purple-300" }
             : rune.difficulty === "medium"
-              ? { label: `${t("დონე")} ${levelNum} · ${t("საშუალო სიტყვა")}`, cls: "border-amber-400/50 bg-amber-500/20 text-amber-200" }
-              : { label: `${t("დონე")} ${levelNum} · ${t("მარტივი სიტყვა")}`, cls: "border-emerald-400/50 bg-emerald-500/20 text-emerald-200" };
+              ? { label: `${t("დონე")} ${levelNum} · ${t("საშუალო სიტყვა")}`, cls: "text-amber-300" }
+              : { label: `${t("დონე")} ${levelNum} · ${t("მარტივი სიტყვა")}`, cls: "text-emerald-300" };
         return (
           <div
             data-testid="wq3d-word-rune-modal"
-            className="absolute inset-0 z-40 grid place-items-center bg-slate-950/82 p-4"
+            className="pointer-events-none absolute inset-x-3 top-20 z-30 flex justify-center md:top-12"
           >
-            <div className="animate-pop w-full max-w-md space-y-4 rounded-3xl border-2 border-amber-400/50 bg-slate-900/95 p-5 text-slate-100 shadow-[0_24px_60px_rgba(0,0,0,0.8)]">
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <span className={cn("rounded-full border px-3 py-1 text-[11px] font-extrabold", diffMeta.cls)}>
+            <div className="pointer-events-auto animate-in slide-in-from-top-3 fade-in duration-200 w-full max-w-[332px] space-y-2 rounded-2xl border border-amber-300/45 bg-slate-950/92 p-2.5 text-slate-100 shadow-[0_14px_38px_rgba(0,0,0,0.68)] sm:max-w-[360px]">
+              <div className="flex items-center justify-between gap-2 border-b border-white/10 pb-1.5">
+                <div className="flex min-w-0 items-center gap-2 text-[11px] font-bold">
+                  <span className={cn("truncate font-extrabold", diffMeta.cls)}>
                     {diffMeta.label}
                   </span>
-                  <span className="text-xs font-bold text-amber-300 tabular-nums">
+                  <span className="shrink-0 text-amber-300/90 tabular-nums">
                     +{rune.rewardXp} XP · +{rune.rewardCoins} 🪙
                   </span>
                 </div>
@@ -2124,38 +2433,40 @@ export function WordQuest3DAdventure({
                     setOverlay(null);
                   }}
                   aria-label={t("დახურვა")}
-                  className="grid h-8 w-8 place-items-center rounded-xl bg-slate-800 text-slate-300 hover:text-white"
+                  className="grid h-6 w-6 shrink-0 place-items-center rounded-lg bg-slate-800/90 text-slate-300 hover:bg-slate-700 hover:text-white"
                 >
-                  <X className="h-4 w-4" />
+                  <X className="h-3.5 w-3.5" />
                 </button>
               </div>
 
-              <div className="rounded-2xl border border-white/10 bg-slate-950/85 px-4 py-5 text-center">
-                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                  {t(rune.labelKey)} — {t("აირჩიე სწორი მნიშვნელობა")}
-                </p>
-                <div className="mt-2 flex items-center justify-center gap-2.5">
-                  <span
-                    dir={learningLang === "he" ? "rtl" : "ltr"}
-                    className="font-display text-3xl font-black tracking-tight text-white"
-                  >
-                    {promptWord}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => void sayWord(promptWord, localeForLang(learningLang))}
-                    aria-label={t("მოსმენა")}
-                    className="grid h-9 w-9 place-items-center rounded-full border border-sky-400/45 bg-sky-500/20 text-sky-200 hover:bg-sky-500/30"
-                  >
-                    <Volume2 className="h-4 w-4" />
-                  </button>
+              <div className="flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-slate-900/90 px-3 py-2">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-baseline gap-x-2">
+                    <span
+                      dir={learningLang === "he" ? "rtl" : "ltr"}
+                      className="font-display text-lg font-black tracking-tight text-white sm:text-xl"
+                    >
+                      {promptWord}
+                    </span>
+                    {phonetic ? (
+                      <span className="text-[11px] font-medium text-amber-300/85">[{phonetic}]</span>
+                    ) : null}
+                  </div>
+                  <p className="truncate text-[10px] font-medium text-slate-400">
+                    {t(rune.labelKey)} — {t("აირჩიე სწორი მნიშვნელობა")}
+                  </p>
                 </div>
-                {phonetic ? (
-                  <p className="mt-1 text-xs font-medium text-amber-300/85">[{phonetic}]</p>
-                ) : null}
+                <button
+                  type="button"
+                  onClick={() => void sayWord(promptWord, localeForLang(learningLang))}
+                  aria-label={t("მოსმენა")}
+                  className="grid h-8 w-8 shrink-0 place-items-center rounded-xl border border-sky-400/40 bg-sky-500/15 text-sky-200 hover:bg-sky-500/25"
+                >
+                  <Volume2 className="h-3.5 w-3.5" />
+                </button>
               </div>
 
-              <div className="grid grid-cols-2 gap-2.5">
+              <div className="grid grid-cols-2 gap-1.5">
                 {overlay.options.map((opt, idx) => {
                   const chosen = overlay.selectedIdx === idx;
                   const showCorrect = overlay.status === "correct" && opt.isCorrect;
@@ -2167,32 +2478,32 @@ export function WordQuest3DAdventure({
                       disabled={overlay.status === "correct"}
                       onClick={() => handleAnswerWordRune(idx)}
                       className={cn(
-                        "press flex min-h-12 items-center justify-center gap-1.5 rounded-2xl border-2 px-3 py-2.5 text-center text-sm font-bold transition-all",
+                        "press flex min-h-9 items-center justify-center gap-1 rounded-xl border px-2.5 py-1.5 text-center text-xs font-bold leading-tight transition-all sm:text-[13px]",
                         showCorrect
-                          ? "border-emerald-400 bg-emerald-500/25 text-emerald-100 shadow-[0_0_16px_rgba(16,185,129,0.45)]"
+                          ? "border-emerald-400 bg-emerald-500/25 text-emerald-100 shadow-[0_0_12px_rgba(16,185,129,0.4)]"
                           : showWrong
                             ? "border-rose-400 bg-rose-500/25 text-rose-100"
                             : "border-white/15 bg-slate-800/85 text-slate-100 hover:border-amber-400/60 hover:bg-slate-800",
                       )}
                     >
-                      {showCorrect ? <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-300" /> : null}
-                      {showWrong ? <XCircle className="h-4 w-4 shrink-0 text-rose-300" /> : null}
-                      <span>{opt.text}</span>
+                      {showCorrect ? <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-300" /> : null}
+                      {showWrong ? <XCircle className="h-3.5 w-3.5 shrink-0 text-rose-300" /> : null}
+                      <span className="line-clamp-2">{opt.text}</span>
                     </button>
                   );
                 })}
               </div>
 
               {overlay.status === "correct" && overlay.lastReward ? (
-                <div className="flex items-center justify-center gap-3 rounded-2xl border border-emerald-400/40 bg-emerald-500/15 py-2 text-xs font-extrabold text-emerald-200 tabular-nums">
-                  <Sparkles className="h-4 w-4 text-amber-300" />
+                <div className="flex items-center justify-center gap-2 rounded-xl border border-emerald-400/40 bg-emerald-500/15 py-1 text-[11px] font-extrabold text-emerald-200 tabular-nums">
+                  <Sparkles className="h-3.5 w-3.5 text-amber-300" />
                   <span>
                     +{overlay.lastReward.score} {t("ქულა")} · +{overlay.lastReward.xp} XP · +{overlay.lastReward.coins} 🪙
                     {overlay.lastReward.combo >= 2 ? ` · 🔥 x${overlay.lastReward.combo}` : ""}
                   </span>
                 </div>
               ) : overlay.status === "wrong" ? (
-                <p className="text-center text-xs font-bold text-rose-300">
+                <p className="text-center text-[11px] font-bold text-rose-300">
                   {t("სცადე კიდევ ერთხელ — მოუსმინე სიტყვას და დააგროვე ქულები!")}
                 </p>
               ) : null}

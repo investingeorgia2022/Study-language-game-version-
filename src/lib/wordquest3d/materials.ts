@@ -312,7 +312,7 @@ export function makeBarkTextures(
   baseHex = "#5c3d2e",
   ridgeHex = "#3d251a",
 ): { map: THREE.CanvasTexture; bumpMap: THREE.CanvasTexture } {
-  const size = 256;
+  const size = 512;
   const col = document.createElement("canvas");
   col.width = size;
   col.height = size;
@@ -325,30 +325,60 @@ export function makeBarkTextures(
 
   ctx.fillStyle = baseHex;
   ctx.fillRect(0, 0, size, size);
-  bCtx.fillStyle = "#909090";
+  bCtx.fillStyle = "#8c8c8c";
   bCtx.fillRect(0, 0, size, size);
 
-  for (let i = 0; i < 52; i++) {
-    const x = (i / 52) * size + (seededRand(i * 3.1) - 0.5) * 5;
-    const w = 2 + seededRand(i * 7.7) * 4;
-    ctx.strokeStyle = i % 3 === 0 ? "rgba(168,125,96,0.32)" : ridgeHex;
+  // Broad vertical bark plate shading
+  for (let i = 0; i < 96; i++) {
+    const x = (i / 96) * size + (seededRand(i * 3.1) - 0.5) * 7;
+    const w = 3 + seededRand(i * 7.7) * 7;
+    const shift = (seededRand(i * 5.3) - 0.5) * 18;
+    ctx.strokeStyle = i % 3 === 0 ? "rgba(176,136,104,0.34)" : ridgeHex;
     ctx.lineWidth = w;
+    ctx.lineCap = "round";
     ctx.beginPath();
     ctx.moveTo(x, 0);
-    ctx.bezierCurveTo(x + 6, size * 0.35, x - 6, size * 0.7, x, size);
+    ctx.bezierCurveTo(x + shift, size * 0.33, x - shift, size * 0.67, x, size);
     ctx.stroke();
 
-    bCtx.strokeStyle = i % 3 === 0 ? "#c8c8c8" : "#3a3a3a";
-    bCtx.lineWidth = w;
+    bCtx.strokeStyle = i % 3 === 0 ? "#d2d2d2" : "#2c2c2c";
+    bCtx.lineWidth = w * 1.1;
     bCtx.beginPath();
     bCtx.moveTo(x, 0);
-    bCtx.bezierCurveTo(x + 6, size * 0.35, x - 6, size * 0.7, x, size);
+    bCtx.bezierCurveTo(x + shift, size * 0.33, x - shift, size * 0.67, x, size);
     bCtx.stroke();
   }
 
+  // Fine fibrous bark cracks, horizontal lenticels, and natural lichen/moss flecks
+  for (let i = 0; i < 240; i++) {
+    const x = seededRand(i * 4.7 + 2) * size;
+    const y = seededRand(i * 9.3 + 5) * size;
+    if (i % 7 === 0) {
+      // Subtle moss/lichen patch on bark ridges
+      ctx.fillStyle = "rgba(74, 108, 56, 0.28)";
+      ctx.beginPath();
+      ctx.ellipse(x, y, 6 + seededRand(i) * 10, 4 + seededRand(i * 2) * 7, seededRand(i * 3) * Math.PI, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      ctx.strokeStyle = i % 2 === 0 ? "rgba(22, 12, 8, 0.45)" : "rgba(210, 175, 145, 0.16)";
+      ctx.lineWidth = 1.2 + seededRand(i * 1.7) * 1.4;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + (seededRand(i * 2.1) - 0.5) * 8, y + 10 + seededRand(i * 6.3) * 18);
+      ctx.stroke();
+
+      bCtx.strokeStyle = i % 2 === 0 ? "#242424" : "#c4c4c4";
+      bCtx.lineWidth = 1.3;
+      bCtx.beginPath();
+      bCtx.moveTo(x, y);
+      bCtx.lineTo(x + (seededRand(i * 2.1) - 0.5) * 8, y + 10 + seededRand(i * 6.3) * 18);
+      bCtx.stroke();
+    }
+  }
+
   return {
-    map: finalizeTexture(col, reg, { srgb: true, repeatX: 2, repeatY: 3, anisotropy }),
-    bumpMap: finalizeTexture(bump, reg, { srgb: false, repeatX: 2, repeatY: 3, anisotropy }),
+    map: finalizeTexture(col, reg, { srgb: true, repeatX: 2, repeatY: 4, anisotropy }),
+    bumpMap: finalizeTexture(bump, reg, { srgb: false, repeatX: 2, repeatY: 4, anisotropy }),
   };
 }
 

@@ -79,6 +79,7 @@ export function OcrReview({ result, extra, previews }: { result: OcrResult; extr
 }
 
 export const OCR_ERRORS: Record<string, string> = {
+  unconfigured: "AI სერვისი ამ გარემოში ჯერ არ არის კონფიგურირებული.",
   rate_limited: "ძალიან ბევრი მოთხოვნა — სცადე ცოტა ხანში.",
   credits: "AI კრედიტი ამოიწურა.",
   unavailable: "ამოცნობის სერვისი დროებით მიუწვდომელია. სცადე ხელახლა.",
