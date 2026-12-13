@@ -1,7 +1,6 @@
 import { translate } from "@/lib/i18n";
 import { queryOptions, useSuspenseQuery } from "@tanstack/react-query";
 import { ClientOnly, createFileRoute, Link, useNavigate, type ErrorComponentProps } from "@tanstack/react-router";
-import { fallback, zodValidator } from "@tanstack/zod-adapter";
 import { useEffect, useMemo, useState } from "react";
 import { BookOpen, BookmarkPlus, CalendarDays, Mic, Sprout } from "lucide-react";
 import { toast } from "sonner";
@@ -18,7 +17,7 @@ import { cn } from "@/lib/utils";
 const weeklyQuery = (israel: boolean) => queryOptions({ queryKey: ["weekly", israel], queryFn: () => getWeekly({ data: { israel } }), staleTime: 3_600_000 });
 
 export const Route = createFileRoute("/weekly")({
-  validateSearch: zodValidator(z.object({ israel: fallback(z.boolean(), true).default(true) })),
+  validateSearch: z.object({ israel: z.boolean().catch(true) }),
   loaderDeps: ({ search }) => ({ israel: search["israel"] }),
   loader: ({ context, deps }) => context.queryClient.ensureQueryData(weeklyQuery(deps.israel)),
   head: ({ match }) => ({
