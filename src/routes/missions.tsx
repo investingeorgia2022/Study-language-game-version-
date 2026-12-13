@@ -2,7 +2,6 @@
 // completion summary, cloud sync (when signed in), and preserved weekly photo-scan missions.
 import { ClientOnly, createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { fallback, zodValidator } from "@tanstack/zod-adapter";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { z } from "zod";
@@ -64,9 +63,9 @@ import { useMyVocab } from "@/lib/vocab";
 
 export const Route = createFileRoute("/missions")({
   validateSearch: z.object({
-      mission: fallback(z.string(), "").default(""),
-      tab: fallback(z.string(), "").default(""),
-    }),
+    mission: z.string().catch(""),
+    tab: z.string().catch(""),
+  }),
   head: ({ match }) =>
     buildRouteSeoHead({
       title: translate(match.context.uiLang, "მისიები — LinguaVision"),
