@@ -1,6 +1,5 @@
 import { translate } from "@/lib/i18n";
 import { ClientOnly, createFileRoute, Link } from "@tanstack/react-router";
-import { fallback, zodValidator } from "@tanstack/zod-adapter";
 import { useMemo, useState } from "react";
 import { CalendarDays, Footprints, Gamepad2, Languages, ListChecks, MapPin, Mic, PenLine, Shuffle, Sprout, TextCursorInput, TreeDeciduous, Volume2 } from "lucide-react";
 import { z } from "zod";
@@ -42,7 +41,7 @@ const MORE = [
 ] as const;
 
 export const Route = createFileRoute("/practice")({
-  validateSearch: zodValidator(z.object({ tab: fallback(z.string(), "quiz").default("quiz") })),
+  validateSearch: z.object({ tab: z.string().catch("quiz") }),
   head: ({ match }) =>
     buildRouteSeoHead({
       title: translate(match.context.uiLang, "პრაქტიკა — LinguaVision"),
