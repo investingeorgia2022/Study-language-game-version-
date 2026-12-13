@@ -1,6 +1,5 @@
 
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { zodValidator } from "@tanstack/zod-adapter";
 import { z } from "zod";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -68,11 +67,9 @@ function stripAuthQueryParams(keys: string[]) {
 }
 
 export const Route = createFileRoute("/auth")({
-  validateSearch: zodValidator(
-    z.object({
-      redirect: z.string().optional(),
-    }),
-  ),
+  validateSearch: z.object({
+    redirect: z.string().optional(),
+  }),
   head: () => ({
     meta: [
       { title: "Sign in — LinguaVision" },
