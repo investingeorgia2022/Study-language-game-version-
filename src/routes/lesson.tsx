@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { zodValidator } from "@tanstack/zod-adapter";
 import { BookOpen, Clock, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { z } from "zod";
@@ -70,7 +69,7 @@ import { useSettings } from "@/lib/settings";
 import { useMyVocab } from "@/lib/vocab";
 
 export const Route = createFileRoute("/lesson")({
-  validateSearch: zodValidator(z.object({ id: z.string().optional() })),
+  validateSearch: z.object({ id: z.string().optional() }),
   head: ({ match }) =>
     buildRouteSeoHead({
       title: translate(match.context.uiLang, "ცხოვრებიდან გაკვეთილამდე — LinguaVision"),
