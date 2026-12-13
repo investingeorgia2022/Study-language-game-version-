@@ -63,12 +63,10 @@ import { useSettings } from "@/lib/settings";
 import { useMyVocab } from "@/lib/vocab";
 
 export const Route = createFileRoute("/missions")({
-  validateSearch: zodValidator(
-    z.object({
+  validateSearch: z.object({
       mission: fallback(z.string(), "").default(""),
       tab: fallback(z.string(), "").default(""),
     }),
-  ),
   head: ({ match }) =>
     buildRouteSeoHead({
       title: translate(match.context.uiLang, "მისიები — LinguaVision"),
