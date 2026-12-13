@@ -1,5 +1,5 @@
 // WordQuest — 3D Fantasy Adventure Language Learning Game (12 integrated screens, Single Player + Multiplayer).
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Component, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { ClientOnly, createFileRoute, Link } from "@tanstack/react-router";
 import { fallback, zodValidator } from "@tanstack/zod-adapter";
 import {
@@ -176,6 +176,68 @@ function WordQuestRoutePage() {
       />
     </ClientOnly>
   );
+}
+
+type WordQuest3DBoundaryProps = {
+  children: ReactNode;
+  title: string;
+  description: string;
+  retryLabel: string;
+  exitLabel: string;
+  onExit: () => void;
+};
+
+class WordQuest3DBoundary extends Component<
+  WordQuest3DBoundaryProps,
+  { hasError: boolean; retryNonce: number }
+> {
+  constructor(props: WordQuest3DBoundaryProps) {
+    super(props);
+    this.state = { hasError: false, retryNonce: 0 };
+  }
+
+  static getDerivedStateFromError() {
+    return { hasError: true };
+  }
+
+  override componentDidCatch(error: unknown) {
+    console.error("[WordQuest3D] Caught scene boundary error:", error);
+  }
+
+  override render() {
+    if (this.state.hasError) {
+      return (
+        <section className="fixed inset-0 z-50 grid place-items-center bg-slate-950 p-6 text-center text-slate-100">
+          <div className="max-w-md space-y-4 rounded-3xl border border-amber-400/45 bg-slate-900 p-6 shadow-2xl">
+            <Compass className="mx-auto h-11 w-11 text-amber-400" />
+            <h2 className="font-display text-xl font-bold">{this.props.title}</h2>
+            <p className="text-sm text-slate-300">{this.props.description}</p>
+            <div className="flex flex-wrap justify-center gap-2.5">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() =>
+                  this.setState((s) => ({ hasError: false, retryNonce: s.retryNonce + 1 }))
+                }
+                className="min-h-10 rounded-xl border-amber-400/50 bg-slate-950 text-amber-200"
+              >
+                <RotateCcw className="mr-1.5 h-4 w-4" />
+                {this.props.retryLabel}
+              </Button>
+              <Button
+                type="button"
+                onClick={this.props.onExit}
+                className="min-h-10 rounded-xl bg-gold text-primary-foreground"
+              >
+                {this.props.exitLabel}
+              </Button>
+            </div>
+          </div>
+        </section>
+      );
+    }
+    return <div key={this.state.retryNonce}>{this.props.children}</div>;
+  }
 }
 
 const SOUND_STORAGE_KEY = "lv.wordquest.sound";
@@ -565,8 +627,8 @@ export function WordQuestWorkspace({
 
       {/* SCREEN 1: GAME HOME */}
       {screen === "home" ? (
-        <div data-testid="wordquest-screen-home" className="space-y-6">
-          <section className="relative overflow-hidden rounded-3xl border border-amber-400/35 bg-slate-950 p-6 text-slate-100 shadow-2xl md:p-8">
+        <div data-testid="wordquest-screen-home" className="space-y-4 sm:space-y-5">
+          <section className="relative overflow-hidden rounded-3xl border border-amber-400/35 bg-slate-950 p-5 text-slate-100 shadow-2xl md:p-6">
             {/* Cinema 3D Animated Panorama Backdrop */}
             <img
               src={CINEMA_CHARACTERS.showcaseBanner}
@@ -580,23 +642,23 @@ export function WordQuestWorkspace({
               className="pointer-events-none absolute inset-0 bg-gradient-to-r from-slate-950/95 via-slate-950/82 to-slate-950/65"
             />
 
-            <div className="relative z-10 grid grid-cols-1 items-center gap-6 lg:grid-cols-[1.2fr_0.8fr]">
-              <div className="space-y-4">
+            <div className="relative z-10 grid grid-cols-1 items-center gap-5 lg:grid-cols-[1.22fr_0.78fr]">
+              <div className="space-y-3.5">
                 <div className="inline-flex items-center gap-2 rounded-full border border-amber-400/35 bg-amber-500/20 px-3 py-1 text-xs font-bold text-amber-300">
                   <Sparkles className="h-3.5 w-3.5" />
                   <span>WordQuest · Cinema 3D Adventure</span>
                 </div>
 
-                <h1 className="font-display text-3xl font-extrabold tracking-tight md:text-5xl">
+                <h1 className="font-display text-2xl font-extrabold tracking-tight sm:text-3xl md:text-4xl">
                   {t("ისწავლე ენები")} <span className="text-gold">{t("თავგადასავლით")}</span>
                 </h1>
 
-                <p className="max-w-xl text-sm leading-relaxed text-slate-200 md:text-base">
+                <p className="max-w-xl text-sm leading-relaxed text-slate-200">
                   {t("იმოგზაურე 10 მცურავ კუნძულზე მელა ლექსისთან ერთად, გაიარე 6 სახის მინი-თამაში, დაამარცხე ბოსები და შეეჯიბრე მეგობრებს რეალურ დროში.")}
                 </p>
 
                 {/* Separate Learning Language & Explanation Language Pickers (Preserves Interface Lang) */}
-                <div className="flex flex-wrap items-center gap-3 pt-1">
+                <div className="grid max-w-md grid-cols-2 gap-2.5 pt-0.5">
                   <div className="space-y-1">
                     <span className="block text-[11px] font-semibold text-slate-300">
                       {t("სასწავლო ენა")}
@@ -610,6 +672,7 @@ export function WordQuestWorkspace({
                         setExplanationLang(pair.explanation);
                       }}
                       label={t("სასწავლო ენა")}
+                      className="w-full justify-between"
                       options={(["en", "he", "ka"] as const).map((l) => ({
                         value: l,
                         label: `${COURSE_LANG_META[l].flag} ${COURSE_LANG_META[l].nativeLabel}`,
@@ -628,6 +691,7 @@ export function WordQuestWorkspace({
                         if (nextExpl !== courseLang) setExplanationLang(nextExpl);
                       }}
                       label={t("განმარტების ენა")}
+                      className="w-full justify-between"
                       options={(["ka", "en", "he"] as const)
                         .filter((l) => l !== courseLang)
                         .map((l) => ({
@@ -638,14 +702,14 @@ export function WordQuestWorkspace({
                   </div>
                 </div>
 
-                <div className="flex flex-wrap gap-3 pt-2">
+                <div className="flex flex-wrap gap-2.5 pt-1">
                   <Button
                     type="button"
                     size="lg"
                     onClick={() => setScreen("explore")}
-                    className="min-h-12 gap-2 rounded-2xl bg-gold px-6 text-base font-bold text-primary-foreground shadow-glow"
+                    className="h-11 gap-2 whitespace-nowrap rounded-xl bg-gold px-5 text-sm font-bold text-primary-foreground shadow-glow"
                   >
-                    <Compass className="h-5 w-5" />
+                    <Compass className="h-4 w-4 shrink-0" />
                     <span>{t("თამაშის დაწყება 3D-ში")}</span>
                   </Button>
 
@@ -654,9 +718,9 @@ export function WordQuestWorkspace({
                     size="lg"
                     variant="outline"
                     onClick={() => setScreen("map")}
-                    className="min-h-12 gap-2 rounded-2xl border-amber-400/50 bg-slate-950/80 px-6 text-base font-bold text-amber-200 hover:bg-slate-900"
+                    className="h-11 gap-2 whitespace-nowrap rounded-xl border-amber-400/50 bg-slate-950/80 px-4 text-sm font-bold text-amber-200 hover:bg-slate-900"
                   >
-                    <MapIcon className="h-5 w-5" />
+                    <MapIcon className="h-4 w-4 shrink-0" />
                     <span>{t("თავგადასავლის რუკა")}</span>
                   </Button>
 
@@ -665,9 +729,9 @@ export function WordQuestWorkspace({
                     size="lg"
                     variant="outline"
                     onClick={() => setScreen("multiplayer")}
-                    className="min-h-12 gap-2 rounded-2xl border-amber-400/50 bg-slate-950/80 px-6 text-base font-bold text-amber-200 hover:bg-slate-900"
+                    className="h-11 gap-2 whitespace-nowrap rounded-xl border-amber-400/50 bg-slate-950/80 px-4 text-sm font-bold text-amber-200 hover:bg-slate-900"
                   >
-                    <Users className="h-5 w-5" />
+                    <Users className="h-4 w-4 shrink-0" />
                     <span>{t("მეგობრებთან შეჯიბრი")}</span>
                   </Button>
                 </div>
@@ -733,14 +797,14 @@ export function WordQuestWorkspace({
           </section>
 
           {/* 10 Cinema 3D Worlds Quick-Launch Gallery */}
-          <section className="rounded-3xl luxury-card space-y-3 p-5 md:p-6">
+          <section className="rounded-3xl luxury-card space-y-3 p-4 md:p-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="font-display text-xl font-bold">{t("Cinema 3D სამყაროები")}</h2>
+              <h2 className="font-display text-lg font-bold sm:text-xl">{t("Cinema 3D სამყაროები")}</h2>
               <span className="text-xs font-medium text-muted-foreground">
                 {t("აირჩიე სცენა და შედი პირდაპირ 3D თავგადასავალში")}
               </span>
             </div>
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-5">
               {WORDQUEST_ISLANDS.map((isl) => {
                 const unlocked = isIslandUnlocked(isl, totalStars);
                 const cinema = getCinemaIslandConfig(isl.id);
@@ -754,7 +818,7 @@ export function WordQuestWorkspace({
                       setScreen(unlocked ? "explore" : "island");
                     }}
                     className={cn(
-                      "press group relative h-28 overflow-hidden rounded-2xl border text-start transition-all",
+                      "press group relative h-24 overflow-hidden rounded-2xl border text-start transition-all sm:h-26",
                       selectedIslandId === isl.id
                         ? "border-amber-400 ring-2 ring-amber-400/35"
                         : "border-border hover:border-amber-400/50",
@@ -778,7 +842,7 @@ export function WordQuestWorkspace({
                         <Lock className="h-3 w-3" />
                       </span>
                     ) : null}
-                    <div className="absolute inset-x-2 bottom-2 text-[11px] leading-tight font-bold text-slate-100">
+                    <div className="absolute inset-x-2 bottom-2 truncate text-[11px] leading-tight font-bold text-slate-100">
                       {t(isl.nameKey)}
                     </div>
                   </button>
@@ -788,9 +852,9 @@ export function WordQuestWorkspace({
           </section>
 
           {/* Daily Missions Strip */}
-          <section className="rounded-3xl luxury-card space-y-4 p-5 md:p-6">
+          <section className="rounded-3xl luxury-card space-y-3 p-4 md:p-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="font-display text-xl font-bold">{t("დღის მისიები")}</h2>
+              <h2 className="font-display text-lg font-bold sm:text-xl">{t("დღის მისიები")}</h2>
               {loadingDash ? (
                 <span className="text-xs text-muted-foreground">{t("იტვირთება...")}</span>
               ) : (
@@ -819,7 +883,7 @@ export function WordQuestWorkspace({
                   <div
                     key={dm.id}
                     className={cn(
-                      "rounded-2xl border p-4",
+                      "flex h-full flex-col justify-between rounded-2xl border p-4",
                       done ? "border-emerald-500/40 bg-emerald-500/10" : "border-border bg-secondary/40",
                     )}
                   >
@@ -827,16 +891,18 @@ export function WordQuestWorkspace({
                       <span className="text-sm font-bold">{t(dm.titleKey)}</span>
                       {done ? <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" /> : null}
                     </div>
-                    <div className="mt-2.5 h-2 w-full overflow-hidden rounded-full bg-secondary">
-                      <div style={{ width: `${progressRatio}%` }} className="h-full rounded-full bg-gold" />
-                    </div>
-                    <div className="mt-2 flex justify-between text-xs text-muted-foreground tabular-nums">
-                      <span>
-                        {Math.min(currentVal, dm.target)} / {dm.target}
-                      </span>
-                      <span className="font-semibold text-amber-400">
-                        +{dm.rewardXp} XP · +{dm.rewardCoins} 🪙
-                      </span>
+                    <div className="mt-3">
+                      <div className="h-2 w-full overflow-hidden rounded-full bg-secondary">
+                        <div style={{ width: `${progressRatio}%` }} className="h-full rounded-full bg-gold" />
+                      </div>
+                      <div className="mt-2 flex justify-between text-xs text-muted-foreground tabular-nums">
+                        <span>
+                          {Math.min(currentVal, dm.target)} / {dm.target}
+                        </span>
+                        <span className="font-semibold text-amber-400">
+                          +{dm.rewardXp} XP · +{dm.rewardCoins} 🪙
+                        </span>
+                      </div>
                     </div>
                   </div>
                 );
@@ -848,27 +914,35 @@ export function WordQuestWorkspace({
 
       {/* SCREEN 1B: REAL-TIME 3D ADVENTURE WORLD */}
       {screen === "explore" ? (
-        <WordQuest3DAdventure
-          islandId={selectedIslandId}
-          learningLang={courseLang}
-          explanationLang={explanationLang}
-          totalStars={totalStars}
-          playerLevel={level}
-          playerXp={player?.xp ?? 0}
-          soundEnabled={soundEnabled}
-          onToggleSound={toggleSound}
-          heroId={selectedHeroId}
-          onSelectHeroId={handleSelectHeroId}
-          onSelectIslandId={(nextId) => {
-            hasHydratedIslandRef.current = true;
-            setSelectedIslandId(nextId);
-            const isl = getIsland(nextId);
-            setSelectedMissionId(isl.missions[0]!.id);
-            void saveWordQuestProfile({ selectedIsland: nextId });
-          }}
-          onCompleteMission={handleComplete3DMission}
-          onOpenMissionHub={() => setScreen("island")}
-        />
+        <WordQuest3DBoundary
+          title={t(selectedIsland.nameKey)}
+          description={t("ამ მოწყობილობაზე 3D WebGL კონტექსტი დროებით მიუწვდომელია — შეგიძლია გააგრძელო მისიების და კუნძულების რეჟიმით.")}
+          retryLabel={t("3D სცენის აღდგენა")}
+          exitLabel={t("მისიების გახსნა")}
+          onExit={() => setScreen("island")}
+        >
+          <WordQuest3DAdventure
+            islandId={selectedIslandId}
+            learningLang={courseLang}
+            explanationLang={explanationLang}
+            totalStars={totalStars}
+            playerLevel={level}
+            playerXp={player?.xp ?? 0}
+            soundEnabled={soundEnabled}
+            onToggleSound={toggleSound}
+            heroId={selectedHeroId}
+            onSelectHeroId={handleSelectHeroId}
+            onSelectIslandId={(nextId) => {
+              hasHydratedIslandRef.current = true;
+              setSelectedIslandId(nextId);
+              const isl = getIsland(nextId);
+              setSelectedMissionId(isl.missions[0]!.id);
+              void saveWordQuestProfile({ selectedIsland: nextId });
+            }}
+            onCompleteMission={handleComplete3DMission}
+            onOpenMissionHub={() => setScreen("island")}
+          />
+        </WordQuest3DBoundary>
       ) : null}
 
       {/* SCREEN 2: WORLD MAP */}
@@ -1327,38 +1401,40 @@ export function WordQuestWorkspace({
       {/* SCREEN 8: ACHIEVEMENTS */}
       {screen === "achievements" ? (
         <div data-testid="wordquest-screen-achievements" className="space-y-4">
-          <div className="rounded-3xl luxury-card p-5 md:p-6">
-            <h2 className="font-display text-2xl font-bold">{t("მიღწევები და მედლები")}</h2>
+          <div className="rounded-3xl luxury-card p-5">
+            <h2 className="font-display text-xl font-bold sm:text-2xl">{t("მიღწევები და მედლები")}</h2>
             <p className="mt-1 text-sm text-muted-foreground">
               {t("გახსენი ჯილდოები მისიების, სერიების და Multiplayer გამარჯვებების შედეგად.")}
             </p>
 
-            <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {ACHIEVEMENTS.map((ach) => {
                 const unlockedRec = achievements.find((a) => a.achievementId === ach.id);
                 return (
                   <div
                     key={ach.id}
                     className={cn(
-                      "rounded-2xl border p-4 transition-colors",
+                      "flex h-full flex-col justify-between rounded-2xl border p-4 transition-colors",
                       unlockedRec
                         ? "border-amber-400/45 bg-amber-500/10"
                         : "border-border bg-secondary/40 opacity-75",
                     )}
                   >
-                    <div className="flex items-center justify-between gap-2">
-                      <Medal
-                        className={cn(
-                          "h-6 w-6",
-                          unlockedRec ? "text-amber-400" : "text-muted-foreground",
-                        )}
-                      />
-                      <span className="text-xs font-bold text-amber-300 tabular-nums">
-                        +{ach.rewardCoins} 🪙
-                      </span>
+                    <div>
+                      <div className="flex items-center justify-between gap-2">
+                        <Medal
+                          className={cn(
+                            "h-6 w-6",
+                            unlockedRec ? "text-amber-400" : "text-muted-foreground",
+                          )}
+                        />
+                        <span className="text-xs font-bold text-amber-300 tabular-nums">
+                          +{ach.rewardCoins} 🪙
+                        </span>
+                      </div>
+                      <h3 className="mt-2.5 font-display text-base font-bold sm:text-lg">{t(ach.titleKey)}</h3>
+                      <p className="mt-1 text-xs text-muted-foreground">{t(ach.descKey)}</p>
                     </div>
-                    <h3 className="mt-3 font-display text-lg font-bold">{t(ach.titleKey)}</h3>
-                    <p className="mt-1 text-xs text-muted-foreground">{t(ach.descKey)}</p>
                     <div className="mt-3 text-[11px] font-semibold">
                       {unlockedRec ? (
                         <span className="text-emerald-400">{t("გახსნილია")} ✓</span>

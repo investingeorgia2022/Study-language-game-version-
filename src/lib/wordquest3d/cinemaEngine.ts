@@ -32,7 +32,12 @@ import {
   enhanceBotanicalCutoutFromPhoto,
   enhanceOpaquePBRFromPhoto,
 } from "./photoTextures";
-import { groundHeightAt, type Island3DBlueprint, type WordRuneSpec } from "./worldData";
+import {
+  groundHeightAt,
+  riverCutMeander,
+  type Island3DBlueprint,
+  type WordRuneSpec,
+} from "./worldData";
 
 export interface CinemaDisposableRegistry {
   trackGeometry: <T extends THREE.BufferGeometry>(g: T) => T;
@@ -651,11 +656,12 @@ function createOpaqueCanopyCoreTextures(
  */
 function createBotanicalFoliageTexture(
   reg: CinemaDisposableRegistry,
-  kind: "grassFern" | "leafSpray" | "pineSpray" | "cloverFern" | "oakCluster",
+  kind: "grassFern" | "leafSpray" | "pineSpray" | "cloverFern" | "oakCluster" | "bushSpray",
   anisotropy: number,
   tintVariant: "green" | "teal" | "lavender" | "frost" = "green",
+  texSize = 512,
 ): THREE.CanvasTexture {
-  const size = 512;
+  const size = texSize;
   const canvas = document.createElement("canvas");
   canvas.width = size;
   canvas.height = size;
@@ -781,13 +787,14 @@ function createBotanicalFoliageTexture(
       ctx.stroke();
       ctx.restore();
     }
-  } else if (kind === "oakCluster") {
-    // Crisp centered sunlit oak leaf rosette fallback prior to photo decode
-    for (let i = 0; i < 210; i++) {
-      const r = Math.sqrt(seededRand(i * 3.17)) * 108;
+  } else if (kind === "oakCluster" || kind === "bushSpray") {
+    // Crisp centered sunlit oak/woodland shrub leaf rosette fallback prior to photo decode
+    const count = kind === "bushSpray" ? 235 : 210;
+    for (let i = 0; i < count; i++) {
+      const r = Math.sqrt(seededRand(i * 3.17)) * (kind === "bushSpray" ? 104 : 108);
       const a = seededRand(i * 7.43) * Math.PI * 2;
       const lx = 128 + Math.cos(a) * r;
-      const ly = 128 + Math.sin(a) * r;
+      const ly = (kind === "bushSpray" ? 134 : 128) + Math.sin(a) * r * (kind === "bushSpray" ? 0.88 : 1);
       const lw = 8.5 + seededRand(i * 2.13) * 8.0;
       const lh = 4.8 + seededRand(i * 5.71) * 4.5;
       const rot = a + (seededRand(i * 4.19) - 0.5) * 1.1;
@@ -838,6 +845,7 @@ function createBotanicalFoliageTexture(
     grassFern: WORDQUEST_PHOTO_URLS.tallGrass,
     cloverFern: WORDQUEST_PHOTO_URLS.wildflowerClover,
     oakCluster: WORDQUEST_PHOTO_URLS.oakCluster,
+    bushSpray: WORDQUEST_PHOTO_URLS.woodlandBush,
   };
   enhanceBotanicalCutoutFromPhoto({
     photoUrl: photoMap[kind],
@@ -1112,13 +1120,14 @@ function createFlaredTrunkGeo(
   height: number,
   seed = 1.0,
 ): THREE.BufferGeometry {
-  const radialSegs = 16;
-  const hSegs = 10;
+  const radialSegs = 20;
+  const hSegs = 14;
   const geo = reg.trackGeometry(new THREE.CylinderGeometry(topR, baseR, height, radialSegs, hSegs, false));
   geo.translate(0, height * 0.5, 0);
   const pos = geo.attributes["position"] as THREE.BufferAttribute;
 
-  const cMoss = new THREE.Color("#698248");
+  const cMoss = new THREE.Color("#5a763a");
+  const cMidBark = new THREE.Color("#ded5ca");
   const cBark = new THREE.Color("#ffffff");
   const tmpColor = new THREE.Color();
   const colors = new Float32Array(pos.count * 3);
@@ -1131,13 +1140,14 @@ function createFlaredTrunkGeo(
     const ang = Math.atan2(vz, vx);
     const r = Math.hypot(vx, vz);
 
-    // Smooth organic trunk lean + root buttress flares hugging ground
-    const leanX = Math.sin(t * Math.PI * 0.8 + seed) * baseR * 0.48;
-    const leanZ = Math.cos(t * Math.PI * 0.7 + seed * 1.4) * baseR * 0.36;
+    // Natural organic S-lean & gentle gnarl along the trunk
+    const leanX = (Math.sin(t * Math.PI * 0.85 + seed) * 0.52 + Math.sin(t * Math.PI * 1.9 + seed * 1.7) * 0.14) * baseR;
+    const leanZ = (Math.cos(t * Math.PI * 0.72 + seed * 1.4) * 0.4 + Math.cos(t * Math.PI * 1.7 + seed * 0.9) * 0.12) * baseR;
     if (r > 0.001) {
-      const rootFlare = 1 + 0.66 * Math.pow(1 - t, 2.4) * (0.55 + 0.45 * Math.cos(ang * 4 + seed));
-      const barkRib = 1 + 0.09 * Math.sin(ang * 6 + t * 5 + seed);
-      const nextR = r * rootFlare * barkRib;
+      const rootFlare = 1 + 0.84 * Math.pow(1 - t, 2.25) * (0.48 + 0.52 * Math.cos(ang * 5 + seed + t * 1.3));
+      const barkRib = 1 + 0.11 * Math.sin(ang * 7 + t * 6.2 + seed) + 0.05 * Math.cos(ang * 11 - t * 4.5);
+      const collarSwell = t > 0.48 && t < 0.78 ? 1 + 0.1 * Math.sin(((t - 0.48) / 0.3) * Math.PI) : 1;
+      const nextR = r * rootFlare * barkRib * collarSwell;
       pos.setX(i, (vx / r) * nextR + leanX);
       pos.setZ(i, (vz / r) * nextR + leanZ);
     } else {
@@ -1145,8 +1155,9 @@ function createFlaredTrunkGeo(
       pos.setZ(i, vz + leanZ);
     }
 
-    const mossMix = THREE.MathUtils.smoothstep(vy, 0.08, 0.92 + 0.25 * Math.sin(ang * 3 + seed));
-    tmpColor.copy(cMoss).lerp(cBark, mossMix);
+    const mossMix = THREE.MathUtils.smoothstep(vy, 0.06, 0.95 + 0.28 * Math.sin(ang * 4 + seed));
+    tmpColor.copy(cMoss).lerp(cMidBark, Math.min(1, mossMix * 1.25));
+    tmpColor.lerp(cBark, THREE.MathUtils.smoothstep(t, 0.25, 0.7));
     colors[i * 3] = tmpColor.r;
     colors[i * 3 + 1] = tmpColor.g;
     colors[i * 3 + 2] = tmpColor.b;
@@ -1392,8 +1403,8 @@ function createReedClumpGeo(reg: CinemaDisposableRegistry): THREE.BufferGeometry
  * Sculpted volumetric billowing foliage lobe (replaces smooth rock-blobs on living trees & bushes).
  */
 /**
- * Sculpted volumetric billowing inner foliage core nested behind outer branch bough sprays,
- * giving broadleaf woodland oaks real solid depth with zero hollow gaps.
+ * Compact, deeply shaded interior foliage core nested deep inside branch forks so tree crowns
+ * retain dark organic shadow depth behind sunlit outer leaf boughs.
  */
 function createOakCrownCoreGeo(
   reg: CinemaDisposableRegistry,
@@ -1403,9 +1414,9 @@ function createOakCrownCoreGeo(
   const geo = reg.trackGeometry(new THREE.IcosahedronGeometry(radius, 3));
   const pos = geo.attributes["position"] as THREE.BufferAttribute;
   const colors = new Float32Array(pos.count * 3);
-  const cBottom = new THREE.Color("#263d1b");
-  const cMid = new THREE.Color("#4f7a2c");
-  const cTop = new THREE.Color("#96bd52");
+  const cBottom = new THREE.Color("#142610");
+  const cMid = new THREE.Color("#25471a");
+  const cTop = new THREE.Color("#48752a");
   const tmp = new THREE.Color();
 
   for (let i = 0; i < pos.count; i++) {
@@ -1417,15 +1428,15 @@ function createOakCrownCoreGeo(
     const ny = vy / len;
     const nz = vz / len;
     const lobe =
-      0.86 +
-      0.16 * Math.sin(nx * 5.2 + seed) * Math.cos(nz * 4.8 - seed * 0.7) +
-      0.1 * Math.cos(ny * 6.4 + nx * 3.1 + seed * 1.4);
-    const squashY = ny < 0 ? 0.68 : 0.88;
+      0.78 +
+      0.22 * Math.sin(nx * 5.2 + seed) * Math.cos(nz * 4.8 - seed * 0.7) +
+      0.14 * Math.cos(ny * 6.4 + nx * 3.1 + seed * 1.4);
+    const squashY = ny < 0 ? 0.64 : 0.84;
     pos.setXYZ(i, vx * lobe, vy * lobe * squashY, vz * lobe);
 
     const sunBias = THREE.MathUtils.clamp((ny + 1) * 0.5, 0, 1);
-    tmp.copy(cBottom).lerp(cMid, THREE.MathUtils.smoothstep(sunBias, 0.12, 0.58));
-    tmp.lerp(cTop, THREE.MathUtils.smoothstep(sunBias, 0.54, 0.96));
+    tmp.copy(cBottom).lerp(cMid, THREE.MathUtils.smoothstep(sunBias, 0.14, 0.58));
+    tmp.lerp(cTop, THREE.MathUtils.smoothstep(sunBias, 0.55, 0.96));
     colors[i * 3] = tmp.r;
     colors[i * 3 + 1] = tmp.g;
     colors[i * 3 + 2] = tmp.b;
@@ -1437,64 +1448,68 @@ function createOakCrownCoreGeo(
 }
 
 /**
- * Airy curved botanical oak bough rosette geometry (4 staggered cupped leaf domes)
- * so sunlight filters between leaves cleanly without revealing rigid flat card intersections.
+ * Shingled 3-frond cupped botanical bough cluster (non-intersecting offset domed leaf fans
+ * facing outward along +Z with smooth spherical normals and twig-base ambient occlusion).
+ * Replaces rigid 4-plane X-crossed cards so crowns read as natural layered leaf sprays from any angle.
  */
-function createOakCanopyRosetteGeo(
+function createCuppedLeafBoughGeo(
   reg: CinemaDisposableRegistry,
   size: number,
   shadowCore = false,
 ): THREE.BufferGeometry {
   const positions: number[] = [];
+  const normals: number[] = [];
   const uvs: number[] = [];
   const colors: number[] = [];
   const indices: number[] = [];
   const grid = 5;
-  const planes = [
-    { yaw: 0.12, tiltX: 0.88, lift: 0.08 * size },
-    { yaw: 1.68, tiltX: -0.74, lift: -0.04 * size },
-    { yaw: 3.24, tiltX: 0.64, lift: 0.05 * size },
-    { yaw: 4.82, tiltX: -0.52, lift: -0.03 * size },
+  const fronds = [
+    { yaw: 0.0, pitch: -0.24, ox: 0.0, oy: 0.04 * size, oz: 0.09 * size, sc: 1.0 },
+    { yaw: -0.54, pitch: -0.38, ox: -0.22 * size, oy: -0.04 * size, oz: -0.04 * size, sc: 0.84 },
+    { yaw: 0.54, pitch: -0.18, ox: 0.22 * size, oy: 0.09 * size, oz: -0.05 * size, sc: 0.86 },
+    { yaw: 0.14, pitch: -0.68, ox: 0.02 * size, oy: 0.2 * size, oz: -0.02 * size, sc: 0.78 },
   ];
-  const cInner = new THREE.Color(shadowCore ? "#4d6d2f" : "#71993e");
-  const cOuter = new THREE.Color(shadowCore ? "#c8df9e" : "#ffffff");
+  const cStem = new THREE.Color(shadowCore ? "#334f1e" : "#4e752a");
+  const cMid = new THREE.Color(shadowCore ? "#6a913e" : "#afd16e");
+  const cTip = new THREE.Color(shadowCore ? "#9cbd66" : "#ffffff");
   const tmp = new THREE.Color();
-
-  const normals: number[] = [];
   const rowStride = grid + 1;
   const nVec = new THREE.Vector3();
-  const spread = size * 1.08;
 
-  for (let p = 0; p < planes.length; p++) {
-    const { yaw, tiltX, lift } = planes[p]!;
-    const cosY = Math.cos(yaw);
-    const sinY = Math.sin(yaw);
-    const cosX = Math.cos(tiltX);
-    const sinX = Math.sin(tiltX);
+  for (let f = 0; f < fronds.length; f++) {
+    const fr = fronds[f]!;
+    const cosY = Math.cos(fr.yaw);
+    const sinY = Math.sin(fr.yaw);
+    const cosX = Math.cos(fr.pitch);
+    const sinX = Math.sin(fr.pitch);
+    const spread = size * fr.sc;
     const baseVertex = positions.length / 3;
 
     for (let iy = 0; iy <= grid; iy++) {
       const v = iy / grid;
-      const py = (v - 0.5) * spread;
+      const py = (v - 0.42) * spread;
       for (let ix = 0; ix <= grid; ix++) {
         const u = ix / grid;
         const px = (u - 0.5) * spread;
-        const dist = Math.min(1, Math.hypot(px, py) / (spread * 0.55));
-        // Natural umbrella dome curvature softening corners + hiding orthogonal cross seams
-        const pz = (1 - dist * dist * 1.35) * spread * 0.2;
+        const dist = Math.min(1, Math.hypot(px, py - 0.06 * spread) / (spread * 0.58));
+        // Natural umbrella camber + gentle organic leaf-spray flutter wave
+        const pz = (1.0 - dist * dist * 1.35) * spread * 0.24 + Math.sin((u + v) * Math.PI * 2 + f) * spread * 0.028;
 
-        const y1 = py * cosX - pz * sinX + lift;
+        const y1 = py * cosX - pz * sinX;
         const z1 = py * sinX + pz * cosX;
-        const x2 = px * cosY + z1 * sinY;
-        const z2 = -px * sinY + z1 * cosY;
+        const x2 = px * cosY + z1 * sinY + fr.ox;
+        const y2 = y1 + fr.oy;
+        const z2 = -px * sinY + z1 * cosY + fr.oz;
 
-        positions.push(x2, y1, z2);
+        positions.push(x2, y2, z2);
         uvs.push(u, v);
 
-        nVec.set(x2, y1 + spread * 0.54, z2).normalize();
+        nVec.set(x2 * 0.62, y2 + spread * 0.55, z2 + spread * 0.52).normalize();
         normals.push(nVec.x, nVec.y, nVec.z);
 
-        tmp.copy(cInner).lerp(cOuter, THREE.MathUtils.smoothstep(dist, 0.06, 0.82));
+        const tipT = THREE.MathUtils.clamp(v * 0.7 + (1 - dist) * 0.24 + (f === 3 ? 0.14 : 0), 0, 1);
+        tmp.copy(cStem).lerp(cMid, THREE.MathUtils.smoothstep(tipT, 0.04, 0.5));
+        tmp.lerp(cTip, THREE.MathUtils.smoothstep(tipT, 0.46, 0.94));
         colors.push(tmp.r, tmp.g, tmp.b);
       }
     }
@@ -1520,10 +1535,10 @@ function createOakCanopyRosetteGeo(
 }
 
 /**
- * Anchored spruce/pine conifer bough radiating along +Z from `(0, 0, 0)` where `u=0.5, v=0`
- * attaches directly into the bark trunk, with natural gravity droop & three dense needle fans.
+ * Anchored 3D cambered spruce/pine conifer bough radiating along +Z from `(0, 0, 0)` with
+ * a sculpted main frond, two shingled lateral needle sub-fronds, and an upper sunlit needle crest.
  */
-function createAnchoredPineBoughGeo(
+function createSculptedPineFrondGeo(
   reg: CinemaDisposableRegistry,
   width: number,
   length: number,
@@ -1534,35 +1549,50 @@ function createAnchoredPineBoughGeo(
   const colors: number[] = [];
   const indices: number[] = [];
   const grid = 4;
-  const rolls = [-0.34, 0, 0.34];
-  const cStem = new THREE.Color("#63854f");
+  const fronds = [
+    { yaw: 0.0, dropOffset: 0.02 * length, roll: 0.0, scW: 1.0, scL: 1.0 },
+    { yaw: -0.28, dropOffset: -0.05 * length, roll: -0.16, scW: 0.78, scL: 0.88 },
+    { yaw: 0.28, dropOffset: -0.05 * length, roll: 0.16, scW: 0.78, scL: 0.88 },
+    { yaw: 0.05, dropOffset: 0.14 * length, roll: 0.08, scW: 0.72, scL: 0.82 },
+  ];
+  const cStem = new THREE.Color("#274420");
+  const cMid = new THREE.Color("#527e3a");
   const cTip = new THREE.Color("#ffffff");
   const tmp = new THREE.Color();
   const nVec = new THREE.Vector3();
 
-  for (let p = 0; p < rolls.length; p++) {
-    const roll = rolls[p]!;
-    const cosR = Math.cos(roll);
-    const sinR = Math.sin(roll);
+  for (let p = 0; p < fronds.length; p++) {
+    const fr = fronds[p]!;
+    const cosY = Math.cos(fr.yaw);
+    const sinY = Math.sin(fr.yaw);
+    const cosR = Math.cos(fr.roll);
+    const sinR = Math.sin(fr.roll);
     const baseVertex = positions.length / 3;
 
     for (let iv = 0; iv <= grid; iv++) {
       const v = iv / grid;
-      const pz = v * length;
-      const droopY = -0.22 * length * v * v + 0.08 * length * Math.sin(v * Math.PI);
-      tmp.copy(cStem).lerp(cTip, THREE.MathUtils.smoothstep(v, 0.08, 0.85));
+      const pz0 = v * length * fr.scL;
+      const droopY =
+        fr.dropOffset * v +
+        (-0.24 * length * v * v + 0.1 * length * Math.sin(v * Math.PI));
+      tmp.copy(cStem).lerp(cMid, THREE.MathUtils.smoothstep(v, 0.05, 0.52));
+      tmp.lerp(cTip, THREE.MathUtils.smoothstep(v, 0.42, 0.92));
 
       for (let iu = 0; iu <= grid; iu++) {
         const u = iu / grid;
-        const px0 = (u - 0.5) * width;
-        const px = px0 * cosR;
-        const py = droopY + px0 * sinR;
+        const px0 = (u - 0.5) * width * fr.scW;
+        const lateralCup = -Math.abs(u - 0.5) * 0.14 * length * v;
+        const pxR = px0 * cosR;
+        const pyR = droopY + lateralCup + px0 * sinR;
 
-        positions.push(px, py, pz);
+        const wx = pxR * cosY + pz0 * sinY;
+        const wz = -pxR * sinY + pz0 * cosY;
+
+        positions.push(wx, pyR, wz);
         uvs.push(u, v);
         colors.push(tmp.r, tmp.g, tmp.b);
 
-        nVec.set(px * 0.6, 0.62 * length, pz * 0.45 + 0.15).normalize();
+        nVec.set(wx * 0.45, 0.78 * length, wz * 0.45 + 0.14).normalize();
         normals.push(nVec.x, nVec.y, nVec.z);
       }
     }
@@ -1589,9 +1619,10 @@ function createAnchoredPineBoughGeo(
 }
 
 /**
- * Upright 2-plane crossed conifer spire crown anchored at `v=0 -> y=0` up to `v=1 -> y=height`.
+ * 4-frond radial shingled conifer spire tip anchored at `y=0` up to `y=height`
+ * so the pine treetop reads as a lush 3D needle cone from every angle.
  */
-function createPineSpireGeo(
+function createConiferCrownTipGeo(
   reg: CinemaDisposableRegistry,
   width: number,
   height: number,
@@ -1601,91 +1632,48 @@ function createPineSpireGeo(
   const uvs: number[] = [];
   const colors: number[] = [];
   const indices: number[] = [];
-  const yaws = [0, Math.PI * 0.5];
-  const cBase = new THREE.Color("#6b8c57");
+  const frondCount = 4;
+  const cBase = new THREE.Color("#3a632f");
   const cTop = new THREE.Color("#ffffff");
+  const tmp = new THREE.Color();
   const nVec = new THREE.Vector3();
+  const grid = 3;
 
-  for (let p = 0; p < yaws.length; p++) {
-    const yaw = yaws[p]!;
-    const dx = Math.cos(yaw) * width * 0.5;
-    const dz = Math.sin(yaw) * width * 0.5;
-    const base = positions.length / 3;
-    const pts: [number, number, number][] = [
-      [-dx, 0, -dz],
-      [dx, 0, dz],
-      [-dx * 0.85, height, -dz * 0.85],
-      [dx * 0.85, height, dz * 0.85],
-    ];
-    for (let k = 0; k < pts.length; k++) {
-      const pt = pts[k]!;
-      positions.push(pt[0], pt[1], pt[2]);
-      nVec.set(pt[0], height * 0.55 + pt[1] * 0.3, pt[2]).normalize();
-      normals.push(nVec.x, nVec.y, nVec.z);
-    }
-    uvs.push(0, 0, 1, 0, 0, 1, 1, 1);
-    colors.push(
-      cBase.r, cBase.g, cBase.b,
-      cBase.r, cBase.g, cBase.b,
-      cTop.r, cTop.g, cTop.b,
-      cTop.r, cTop.g, cTop.b,
-    );
-    indices.push(base, base + 1, base + 3, base, base + 3, base + 2);
-  }
-
-  const geo = reg.trackGeometry(new THREE.BufferGeometry());
-  geo.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
-  geo.setAttribute("normal", new THREE.Float32BufferAttribute(normals, 3));
-  geo.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
-  geo.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
-  geo.setIndex(indices);
-  return geo;
-}
-
-/**
- * Builds a gently curved 3D crossed two-plane botanical foliage spray for outer branch twigs & bushes.
- */
-function createCrossedLeafBoughClusterGeo(reg: CinemaDisposableRegistry, size: number): THREE.BufferGeometry {
-  const positions: number[] = [];
-  const uvs: number[] = [];
-  const indices: number[] = [];
-  const grid = 4;
-  const yawAngles = [0, 1.02];
-
-  for (let p = 0; p < yawAngles.length; p++) {
-    const yaw = yawAngles[p]!;
-    const tiltX = p === 0 ? 0.14 : -0.22;
+  for (let p = 0; p < frondCount; p++) {
+    const yaw = (p / frondCount) * Math.PI * 2 + 0.25;
     const cosY = Math.cos(yaw);
     const sinY = Math.sin(yaw);
-    const cosX = Math.cos(tiltX);
-    const sinX = Math.sin(tiltX);
-    const baseVertex = positions.length / 3;
+    const base = positions.length / 3;
 
-    for (let iy = 0; iy <= grid; iy++) {
-      const v = iy / grid;
-      const py = (v - 0.5) * size;
-      for (let ix = 0; ix <= grid; ix++) {
-        const u = ix / grid;
-        const px = (u - 0.5) * size;
-        const dist = Math.hypot(px, py) / (size * 0.7);
-        const pz = -dist * dist * size * 0.22;
+    for (let iv = 0; iv <= grid; iv++) {
+      const v = iv / grid;
+      const py = v * height;
+      const outR = (1 - v) * width * 0.22 + 0.04;
+      const frondW = width * (1 - v * 0.45);
+      tmp.copy(cBase).lerp(cTop, THREE.MathUtils.smoothstep(v, 0.1, 0.9));
 
-        const y1 = py * cosX - pz * sinX;
-        const z1 = py * sinX + pz * cosX;
-        const x2 = px * cosY + z1 * sinY;
-        const z2 = -px * sinY + z1 * cosY;
+      for (let iu = 0; iu <= grid; iu++) {
+        const u = iu / grid;
+        const lx = (u - 0.5) * frondW;
+        const lz = outR - Math.abs(u - 0.5) * 0.12 * width;
+        const wx = lx * cosY + lz * sinY;
+        const wz = -lx * sinY + lz * cosY;
 
-        positions.push(x2, y1, z2);
+        positions.push(wx, py, wz);
         uvs.push(u, v);
+        colors.push(tmp.r, tmp.g, tmp.b);
+
+        nVec.set(wx * 0.7 + sinY * 0.4, height * 0.58 + py * 0.25, wz * 0.7 + cosY * 0.4).normalize();
+        normals.push(nVec.x, nVec.y, nVec.z);
       }
     }
 
-    const rowStride = grid + 1;
-    for (let iy = 0; iy < grid; iy++) {
-      for (let ix = 0; ix < grid; ix++) {
-        const a = baseVertex + iy * rowStride + ix;
+    const stride = grid + 1;
+    for (let iv = 0; iv < grid; iv++) {
+      for (let iu = 0; iu < grid; iu++) {
+        const a = base + iv * stride + iu;
         const b = a + 1;
-        const c = a + rowStride;
+        const c = a + stride;
         const d = c + 1;
         indices.push(a, b, d, a, d, c);
       }
@@ -1694,9 +1682,10 @@ function createCrossedLeafBoughClusterGeo(reg: CinemaDisposableRegistry, size: n
 
   const geo = reg.trackGeometry(new THREE.BufferGeometry());
   geo.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute("normal", new THREE.Float32BufferAttribute(normals, 3));
   geo.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
   geo.setIndex(indices);
-  geo.computeVertexNormals();
   return geo;
 }
 
@@ -1892,7 +1881,7 @@ function createOrganicSplineGeo(
         center.y + n.y * nx + b.y * ny,
         center.z + n.z * nx + b.z * ny,
       );
-      uvs.push(j / radialSegs, t);
+      uvs.push((j / radialSegs) * 1.4, t * 2.2);
     }
   }
   // Outward CCW winding: (a, d, b) and (b, d, c) so surface normals point OUTWARD!
@@ -2001,7 +1990,7 @@ export interface CinemaWorldHandles {
     speed: number;
     phase: number;
   }>;
-  waterMeshes: Array<{ mesh: THREE.Mesh; texture: THREE.CanvasTexture; isLava: boolean }>;
+  waterMeshes: Array<{ mesh: THREE.Mesh; texture: THREE.CanvasTexture; isLava: boolean; usesShader?: boolean }>;
   bridgeGroups: Map<string, { group: THREE.Group; locked: boolean }>;
   sunbeams: THREE.Mesh[];
   lexiRig: ExplorerFox3DRig;
@@ -2196,20 +2185,30 @@ export function buildCinemaWorld(
         void main() {
           float uCoord;
           if (uIsEquirect > 0.5) {
-            float uWrap = fract(vUv.x + uParallax.x * 0.012);
+            float uWrap = fract(vUv.x + uParallax.x * 0.008);
             uCoord = mix(uUvCrop.x, uUvCrop.z, uWrap);
           } else {
-            float uSmooth = 0.5 - 0.5 * cos((vUv.x - 0.5 + uParallax.x * 0.012) * 6.2831853);
-            uCoord = mix(uUvCrop.x, uUvCrop.z, clamp(uSmooth, 0.0, 1.0));
+            // Un-mirrored center of 16:9 vista faces straight ahead (-Z at vUv.x = 0.75 -> uTile = 2.5)
+            float uTile = vUv.x * 2.0 + 1.0 + uParallax.x * 0.008;
+            uCoord = mix(uUvCrop.x, uUvCrop.z, uTile);
           }
-          float vNorm = clamp((vUv.y - 0.20) / 0.68 + uParallax.y * 0.012, 0.0, 1.0);
+          float vNorm = clamp((vUv.y - 0.25) / 0.54 + uParallax.y * 0.008, 0.0, 1.0);
           float vCoord = mix(uUvCrop.y, uUvCrop.w, vNorm);
-          vec4 texCol = texture2D(uMap, vec2(uCoord, vCoord));
+          vec2 uvSample = vec2(uCoord, vCoord);
+          vec2 texel = vec2(1.0 / 1376.0, 1.0 / 768.0);
+          vec3 cCenter = texture2D(uMap, uvSample).rgb;
+          vec3 cBlur = 0.25 * (
+            texture2D(uMap, uvSample + vec2(texel.x, 0.0)).rgb +
+            texture2D(uMap, uvSample - vec2(texel.x, 0.0)).rgb +
+            texture2D(uMap, uvSample + vec2(0.0, texel.y)).rgb +
+            texture2D(uMap, uvSample - vec2(0.0, texel.y)).rgb
+          );
+          vec3 sharpRgb = clamp(cCenter + (cCenter - cBlur) * 0.48, 0.0, 1.2);
 
-          // Preserve vivid panorama artwork down toward horizon without white/grey fog wash
-          float zenithFade = smoothstep(0.82, 0.98, vUv.y);
-          float horizonFade = 1.0 - smoothstep(0.08, 0.22, vUv.y);
-          vec3 skyCol = mix(texCol.rgb, uSkyTop, zenithFade);
+          // Blend seamlessly into zenith sky color above peaks and horizon tint below island rim
+          float zenithFade = smoothstep(0.77, 0.95, vUv.y);
+          float horizonFade = 1.0 - smoothstep(0.12, 0.27, vUv.y);
+          vec3 skyCol = mix(sharpRgb, uSkyTop, zenithFade);
           skyCol = mix(skyCol, uSkyHorizon * 0.72, horizonFade);
 
           float shaft = pow(max(0.0, sin(vUv.x * 8.0 + vUv.y * 3.5 - uTime * 0.18)), 6.0);
@@ -2229,19 +2228,37 @@ export function buildCinemaWorld(
     loaded.colorSpace = THREE.SRGBColorSpace;
     loaded.wrapS = cfg.isEquirectangular ? THREE.RepeatWrapping : THREE.MirroredRepeatWrapping;
     loaded.wrapT = THREE.ClampToEdgeWrapping;
-    loaded.anisotropy = aniso;
+    loaded.generateMipmaps = true;
+    loaded.minFilter = THREE.LinearMipmapLinearFilter;
+    loaded.magFilter = THREE.LinearFilter;
+    loaded.anisotropy = Math.max(aniso, Math.min(16, rendererAnisotropy || 8));
     extraTextures.push(loaded);
     backdropUniforms.uMap.value = loaded;
   });
 
-  // ---- 3. REALISTIC NATURAL TERRAIN + MOSSY/EARTH TRAIL + CLIFF SKIRT ----
+  // Live Environment Uniforms shared across Terrain Riverbed Caustics, Water, Waterfalls, Wind Sway & Wake
+  const envUniforms = {
+    uWindTime: { value: 0 },
+    uPlayerPos: { value: new THREE.Vector3(bp.spawn.x, 0, bp.spawn.z) },
+  };
+
+  // Natural granite & moss PBR material for rocks, cliffs, boulders & stony riverbeds
+  const graniteMaps = createNaturalGraniteMossTextures(
+    reg,
+    aniso,
+    "#d8dde2",
+    bp.islandId === "dragons_challenge" ? "#6d4838" : "#89b06d",
+  );
+
+  // ---- 3. REALISTIC NATURAL TERRAIN + MOSSY/EARTH TRAIL + STONY RIVERBED ----
   const terrainRadius = bp.radius + 3.5;
   const terrainSize = terrainRadius * 2.1;
-  const terrainSegs = quality.tier === "eco" ? 72 : 112;
+  const terrainSegs = quality.tier === "eco" ? 96 : 168;
   const terrainGeom = reg.trackGeometry(new THREE.PlaneGeometry(terrainSize, terrainSize, terrainSegs, terrainSegs));
   terrainGeom.rotateX(-Math.PI / 2);
 
   const tPos = terrainGeom.attributes["position"] as THREE.BufferAttribute;
+  const tWaterMask = new Float32Array(tPos.count);
   for (let i = 0; i < tPos.count; i++) {
     const vx = tPos.getX(i);
     const vz = tPos.getZ(i);
@@ -2252,7 +2269,26 @@ export function buildCinemaWorld(
       gy = THREE.MathUtils.lerp(gy, -6.5, falloff * falloff);
     }
     tPos.setY(i, gy - 0.01);
+
+    let wMask = 0.0;
+    for (const cut of bp.riverCuts) {
+      if (Math.abs(vx - cut.x) <= cut.width * 0.52) {
+        const { centerZ, halfDepth, xEdgeFade } = riverCutMeander(cut, vx);
+        if (Math.abs(vz - centerZ) <= halfDepth * 1.24 && xEdgeFade > 0.02) {
+          wMask = Math.max(wMask, xEdgeFade);
+        }
+      }
+    }
+    for (const wz of bp.waterZones) {
+      if (wz.kind === "pond" && bp.riverCuts.length === 0) {
+        const nx = (vx - wz.x) / Math.max(0.5, wz.width * 0.56);
+        const nz = (vz - wz.z) / Math.max(0.5, wz.depth * 0.56);
+        if (nx * nx + nz * nz <= 1.2) wMask = 1.0;
+      }
+    }
+    tWaterMask[i] = wMask;
   }
+  terrainGeom.setAttribute("aWaterMask", new THREE.BufferAttribute(tWaterMask, 1));
   terrainGeom.computeVertexNormals();
 
   const tColors = new Float32Array(tPos.count * 3);
@@ -2302,6 +2338,13 @@ export function buildCinemaWorld(
     bp.islandId === "dragons_challenge" ? "#5c2d1b" : "#5e6773",
   );
 
+  const cWetShore = new THREE.Color(
+    bp.islandId === "dragons_challenge" ? "#3b1c12" : "#3a4536",
+  );
+  const cRiverSilt = new THREE.Color(
+    bp.islandId === "dragons_challenge" ? "#26120c" : "#1f2e28",
+  );
+
   for (let i = 0; i < tPos.count; i++) {
     const vx = tPos.getX(i);
     const y = tPos.getY(i);
@@ -2321,6 +2364,17 @@ export function buildCinemaWorld(
       vColor.lerp(cTrailEarth, trailMask * 0.82);
     }
     vColor.lerp(cCliff, (1.0 - slopeFactor) * 0.88);
+    // Wet darkened mossy stone & silt shoreline transition inside meandering river cuts
+    if (tWaterMask[i]! > 0.01) {
+      if (y < 0.18) {
+        const wetT = THREE.MathUtils.smoothstep(0.18 - y, 0.0, 0.28);
+        vColor.lerp(cWetShore, wetT * 0.72);
+      }
+      if (y < -0.1) {
+        const bedT = THREE.MathUtils.smoothstep(-0.1 - y, 0.0, 0.45);
+        vColor.lerp(cRiverSilt, bedT * 0.78);
+      }
+    }
     // Subtle natural soil/moss mottled micro-variation across terrain hills & grass beds
     const groundMottle =
       Math.sin(vx * 0.9 + vz * 0.7) * 0.032 + Math.cos(vx * 2.1 - vz * 1.9) * 0.024;
@@ -2344,17 +2398,65 @@ export function buildCinemaWorld(
       vertexColors: true,
     }),
   );
+  const hasPondOnly = bp.waterZones.some((w) => w.kind === "pond") && bp.riverCuts.length === 0;
+  const hasLavaRiver = bp.waterZones.some((w) => w.kind === "lava");
+  groundMat.customProgramCacheKey = () =>
+    `wq-terrain-riverbed-${hasLavaRiver ? "lava" : hasPondOnly ? "pond" : "river"}`;
+  groundMat.onBeforeCompile = (shader) => {
+    shader.uniforms["uWindTime"] = envUniforms.uWindTime;
+    shader.uniforms["uBedMap"] = { value: graniteMaps.map };
+    shader.uniforms["uWaterLevel"] = { value: hasPondOnly ? 0.54 : -0.14 };
+    shader.uniforms["uIsLava"] = { value: hasLavaRiver ? 1.0 : 0.0 };
+    shader.vertexShader = shader.vertexShader
+      .replace(
+        "#include <common>",
+        `#include <common>
+        attribute float aWaterMask;
+        varying vec3 vTerrainWorldPos;
+        varying float vWaterMask;`,
+      )
+      .replace(
+        "#include <begin_vertex>",
+        `#include <begin_vertex>
+        vWaterMask = aWaterMask;
+        vTerrainWorldPos = (modelMatrix * vec4(transformed, 1.0)).xyz;`,
+      );
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        "#include <common>",
+        `#include <common>
+        uniform float uWindTime;
+        uniform sampler2D uBedMap;
+        uniform float uWaterLevel;
+        uniform float uIsLava;
+        varying vec3 vTerrainWorldPos;
+        varying float vWaterMask;`,
+      )
+      .replace(
+        "#include <color_fragment>",
+        `#include <color_fragment>
+        if (vWaterMask > 0.02 && uIsLava < 0.5) {
+          float wetShoreT = smoothstep(uWaterLevel + 0.24, uWaterLevel - 0.04, vTerrainWorldPos.y) * vWaterMask;
+          float bedT = smoothstep(uWaterLevel + 0.04, uWaterLevel - 0.22, vTerrainWorldPos.y) * vWaterMask;
+          vec2 bedUv = vTerrainWorldPos.xz * 0.44;
+          vec3 pebbleSample = texture2D(uBedMap, bedUv).rgb;
+          float pGrain = fract(sin(dot(floor(vTerrainWorldPos.xz * 6.5), vec2(12.9898, 78.233))) * 43758.5453);
+          vec3 riverStoneCol = pebbleSample * mix(vec3(0.28, 0.34, 0.31), vec3(0.48, 0.52, 0.44), pGrain);
+          diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 0.5, wetShoreT * 0.68);
+          diffuseColor.rgb = mix(diffuseColor.rgb, riverStoneCol, bedT * 0.96);
+          float subDepth = max(0.0, uWaterLevel - vTerrainWorldPos.y);
+          float c1 = sin(vTerrainWorldPos.x * 4.4 - uWindTime * 2.1 + sin(vTerrainWorldPos.z * 3.7 + uWindTime * 1.4));
+          float c2 = cos(vTerrainWorldPos.z * 5.1 + uWindTime * 1.7 + cos(vTerrainWorldPos.x * 3.8 - uWindTime * 2.2));
+          float caustic = pow(clamp(0.5 + 0.5 * (c1 * c2), 0.0, 1.0), 4.0);
+          float causticMask = smoothstep(0.02, 0.16, subDepth) * (1.0 - smoothstep(0.55, 1.3, subDepth));
+          diffuseColor.rgb += vec3(0.16, 0.32, 0.28) * caustic * causticMask * bedT;
+        }`,
+      );
+  };
   const groundMesh = new THREE.Mesh(terrainGeom, groundMat);
   groundMesh.receiveShadow = true;
   scene.add(groundMesh);
 
-  // Natural granite & moss PBR material for rocks, cliffs & boulders (bright sunlit rock albedo so vertexColors show naturally!)
-  const graniteMaps = createNaturalGraniteMossTextures(
-    reg,
-    aniso,
-    "#d8dde2",
-    bp.islandId === "dragons_challenge" ? "#6d4838" : "#89b06d",
-  );
   const mossyRockMat = reg.trackMaterial(
     new THREE.MeshStandardMaterial({
       map: graniteMaps.map,
@@ -2415,69 +2517,476 @@ export function buildCinemaWorld(
     });
   }
 
-  // Water / Lava Rivers with submerged riverbed silt & physical water reflections
+  // Real Flowing Water / Lava Rivers with Stationary 3D Riverbed Stones, Fresnel Reflections,
+  // Animated Underwater Caustics, Shoreline Foam & Smooth Cliff Integration
   const waterMeshes: CinemaWorldHandles["waterMeshes"] = [];
-  const riverBedMat = reg.trackMaterial(
-    new THREE.MeshStandardMaterial({
-      map: graniteMaps.map,
-      color: "#152b2d",
-      roughness: 0.95,
-      metalness: 0.02,
-    }),
-  );
-  for (const wz of bp.waterZones) {
-    const isLava = wz.kind === "lava";
-    if (!isLava) {
-      const bed = new THREE.Mesh(reg.trackGeometry(new THREE.PlaneGeometry(wz.width, wz.depth, 4, 4)), riverBedMat);
-      bed.rotation.x = -Math.PI / 2;
-      bed.position.set(wz.x, -0.34, wz.z);
-      bed.receiveShadow = true;
-      scene.add(bed);
-    }
-    const wTex = makeWaterRippleTexture(matReg, isLava ? "lava" : "ocean", aniso);
-    const wMat = reg.trackMaterial(
-      !isLava && quality.enablePhysicalMaterials
-        ? new THREE.MeshPhysicalMaterial({
-            map: wTex,
-            bumpMap: wTex,
-            bumpScale: 0.045,
-            color: "#1d8fe6",
-            emissive: "#0369a1",
-            emissiveIntensity: 0.22,
-            roughness: 0.06,
-            metalness: 0.16,
-            transmission: 0.18,
-            thickness: 0.65,
-            clearcoat: 0.72,
-            clearcoatRoughness: 0.08,
-            ior: 1.33,
-            transparent: true,
-            opacity: 0.86,
-          })
-        : new THREE.MeshStandardMaterial({
-            map: wTex,
-            bumpMap: wTex,
-            bumpScale: isLava ? 0.08 : 0.045,
-            color: isLava ? "#ff7b29" : "#1e88e5",
-            emissive: isLava ? "#ea580c" : "#0284c7",
-            emissiveIntensity: isLava ? 0.95 : 0.28,
-            roughness: isLava ? 0.35 : 0.07,
-            metalness: isLava ? 0.08 : 0.42,
-            transparent: !isLava,
-            opacity: isLava ? 1 : 0.86,
-          }),
+  const dummyRiver = new THREE.Object3D();
+  const riverColorTmp = new THREE.Color();
+
+  const nonLavaZones = bp.waterZones.filter((w) => w.kind !== "lava");
+  if (nonLavaZones.length > 0) {
+    const riverCobbleGeo = createNaturalSteppingStoneGeo(reg, 7.4);
+    const wetRiverRockMat = reg.trackMaterial(
+      new THREE.MeshStandardMaterial({
+        map: graniteMaps.map,
+        bumpMap: graniteMaps.bumpMap,
+        bumpScale: 0.14,
+        color: "#b4beb8",
+        roughness: 0.26,
+        metalness: 0.08,
+      }),
     );
-    const wMesh = new THREE.Mesh(reg.trackGeometry(new THREE.PlaneGeometry(wz.width, wz.depth, 18, 18)), wMat);
-    wMesh.rotation.x = -Math.PI / 2;
-    wMesh.position.set(wz.x, -0.18, wz.z);
-    wMesh.receiveShadow = true;
-    scene.add(wMesh);
-    waterMeshes.push({ mesh: wMesh, texture: wTex, isLava });
+    const cobbleCount = quality.tier === "eco" ? 160 : 320;
+    const cobbleInst = new THREE.InstancedMesh(riverCobbleGeo, wetRiverRockMat, cobbleCount);
+    cobbleInst.receiveShadow = true;
+    cobbleInst.castShadow = true;
+
+    for (let ci = 0; ci < cobbleCount; ci++) {
+      const wz = nonLavaZones[ci % nonLavaZones.length]!;
+      const isPondNoCut = wz.kind === "pond" && bp.riverCuts.length === 0;
+      let placed = false;
+      let isBankMoss = false;
+
+      if (isPondNoCut) {
+        // Natural mossy stone-rimmed alpine spring basin around flat ponds (e.g. Crystal Mountain)
+        const ang = (ci / cobbleCount) * Math.PI * 2 + seededRand(ci * 2.9) * 0.25;
+        const rimT = ci % 4 === 0 ? 0.35 + seededRand(ci * 4.1) * 0.5 : 0.92 + seededRand(ci * 5.7) * 0.18;
+        const rx = wz.x + Math.cos(ang) * wz.width * 0.46 * rimT;
+        const rz = wz.z + Math.sin(ang) * wz.depth * 0.46 * rimT;
+        const gy = groundHeightAt(bp.islandId, rx, rz, new Set());
+        if (Math.hypot(rx, rz) < bp.radius - 1.2) {
+          isBankMoss = rimT > 0.88;
+          dummyRiver.position.set(rx, gy + (isBankMoss ? 0.08 : -0.02), rz);
+          dummyRiver.rotation.set(
+            (seededRand(ci * 1.3) - 0.5) * 0.25,
+            seededRand(ci * 4.9) * Math.PI * 2,
+            (seededRand(ci * 6.7) - 0.5) * 0.25,
+          );
+          const sc = isBankMoss ? 0.65 + seededRand(ci * 3.1) * 0.75 : 0.34 + seededRand(ci * 3.1) * 0.44;
+          dummyRiver.scale.set(sc * 1.18, sc * 0.78, sc * 0.95);
+          placed = true;
+        }
+      } else {
+        const matchCut =
+          bp.riverCuts.find((c) => Math.abs(c.z - wz.z) < 2.5) ?? bp.riverCuts[0];
+        const maxSpanX = Math.min(
+          wz.width * 0.46,
+          Math.sqrt(Math.max(4, (bp.radius - 2.4) ** 2 - wz.z ** 2)),
+        );
+        // Place extra springhead boulders on upstream -X end so the creek emerges cleanly from rocks
+        const isSpringhead = ci % 14 === 0;
+        const rx = isSpringhead
+          ? wz.x - maxSpanX * (0.86 + seededRand(ci * 2.13) * 0.12)
+          : wz.x + (seededRand(ci * 3.71) - 0.5) * 2 * maxSpanX;
+        const meander = matchCut
+          ? riverCutMeander(matchCut, rx)
+          : { centerZ: wz.z, halfDepth: wz.depth * 0.5, xEdgeFade: 1 };
+
+        // Mix submerged riverbed stones (visible through clear water!), protruding midstream rocks, and shoreline boulders
+        const role = ci % 5;
+        const bankSign = ci % 2 === 0 ? -1 : 1;
+        let rzOffset: number;
+        if (isSpringhead) {
+          rzOffset = (seededRand(ci * 5.13) - 0.5) * meander.halfDepth * 1.5;
+        } else if (role === 0 || role === 1) {
+          // Shoreline mossy granite boulders right along the curved waterline
+          rzOffset = bankSign * meander.halfDepth * (0.7 + seededRand(ci * 5.13) * 0.36);
+          isBankMoss = true;
+        } else if (role === 2) {
+          // Larger mid-stream river rocks breaking the current
+          rzOffset = (seededRand(ci * 7.31) - 0.5) * meander.halfDepth * 0.92;
+        } else {
+          // Submerged flat cobbles on the riverbed visible through translucent water
+          rzOffset = (seededRand(ci * 9.17) - 0.5) * meander.halfDepth * 1.3;
+        }
+        const rz = meander.centerZ + rzOffset;
+        const gy = groundHeightAt(bp.islandId, rx, rz, new Set());
+        const onBridgeZone = bp.bridges.some(
+          (br) => Math.abs(rx - br.x) < br.width * 0.65 && Math.abs(rz - br.z) < br.length * 0.65,
+        );
+        if (!onBridgeZone && Math.hypot(rx, rz) < bp.radius - 2.2 && gy < 0.52) {
+          const sinkY = role === 2 || isBankMoss || isSpringhead ? 0.06 : -0.02;
+          dummyRiver.position.set(rx, gy + sinkY, rz);
+          dummyRiver.rotation.set(
+            (seededRand(ci * 2.1) - 0.5) * 0.24,
+            seededRand(ci * 6.3) * Math.PI * 2,
+            (seededRand(ci * 4.7) - 0.5) * 0.24,
+          );
+          const sc = isSpringhead
+            ? 0.75 + seededRand(ci * 4.1) * 0.85
+            : isBankMoss
+              ? 0.58 + seededRand(ci * 8.1) * 0.82
+              : role === 2
+                ? 0.54 + seededRand(ci * 3.7) * 0.62
+                : 0.28 + seededRand(ci * 8.1) * 0.44;
+          dummyRiver.scale.set(
+            sc * (0.98 + seededRand(ci * 1.7) * 0.42),
+            sc * (role === 2 || isBankMoss ? 0.88 : 0.56),
+            sc,
+          );
+          placed = true;
+        }
+      }
+
+      if (!placed) {
+        dummyRiver.position.set(0, -99, 0);
+        dummyRiver.scale.setScalar(0.001);
+      }
+      dummyRiver.updateMatrix();
+      cobbleInst.setMatrixAt(ci, dummyRiver.matrix);
+      riverColorTmp
+        .set(ci % 3 === 0 ? "#7c8580" : ci % 3 === 1 ? "#677269" : "#8b948e")
+        .lerp(
+          new THREE.Color(isBankMoss ? "#3f6234" : "#405445"),
+          (isBankMoss ? 0.52 : 0.28) * (0.4 + seededRand(ci * 9.3) * 0.6),
+        );
+      cobbleInst.setColorAt(ci, riverColorTmp);
+    }
+    cobbleInst.instanceMatrix.needsUpdate = true;
+    if (cobbleInst.instanceColor) cobbleInst.instanceColor.needsUpdate = true;
+    scene.add(cobbleInst);
   }
 
-  // 3D Cascading Waterfalls plunging off island cliffs
+  const skyTopCol = new THREE.Color(cfg.skyTop);
+  const skyHorizCol = new THREE.Color(cfg.skyHorizon);
+  const waterShallowCol = new THREE.Color(
+    bp.islandId === "emerald_sanctuary"
+      ? "#2eb88a"
+      : bp.islandId === "crystal_mountain"
+        ? "#38a8c4"
+        : bp.islandId === "celestial_nexus"
+          ? "#3b82d6"
+          : "#238d82",
+  );
+  const waterDeepCol = new THREE.Color(
+    bp.islandId === "emerald_sanctuary"
+      ? "#073b2f"
+      : bp.islandId === "ocean_of_listening"
+        ? "#073b54"
+        : "#092c36",
+  );
+  const waterSunDir = new THREE.Vector3(18, 28, 16).normalize();
+
+  for (const wz of bp.waterZones) {
+    const isLava = wz.kind === "lava";
+    const isPondNoCut = wz.kind === "pond" && bp.riverCuts.length === 0;
+    const waterY = isPondNoCut ? 0.54 : -0.14;
+    const geoWidth = isPondNoCut ? wz.width : wz.width + 2.0;
+    const geoDepth = isPondNoCut ? wz.depth : wz.depth + 4.4;
+    const segX = Math.min(180, Math.max(48, Math.round(geoWidth * 2.8)));
+    const segZ = isPondNoCut ? 36 : 48;
+    const wGeo = reg.trackGeometry(new THREE.PlaneGeometry(geoWidth, geoDepth, segX, segZ));
+    wGeo.rotateX(-Math.PI / 2);
+
+    const wPos = wGeo.attributes["position"] as THREE.BufferAttribute;
+    const aDepth = new Float32Array(wPos.count);
+    const aCliffFade = new Float32Array(wPos.count);
+    const rightRimReach = Math.sqrt(Math.max(4, (bp.radius - 2.35) ** 2 - wz.z ** 2));
+    const maxRightX = Math.min(wz.width * 0.48, rightRimReach);
+    const minLeftX = -Math.min(wz.width * 0.49, Math.sqrt(Math.max(4, (bp.radius - 2.5) ** 2 - wz.z ** 2)));
+
+    for (let i = 0; i < wPos.count; i++) {
+      let lx = wPos.getX(i);
+      const lz = wPos.getZ(i);
+      const wx = wz.x + lx;
+      const wzCoord = wz.z + lz;
+
+      if (isPondNoCut) {
+        // Smooth organic oval alpine spring contour
+        const nx = lx / Math.max(0.5, wz.width * 0.48);
+        const nz = lz / Math.max(0.5, wz.depth * 0.48);
+        const r2 = nx * nx + nz * nz;
+        aDepth[i] = Math.max(0, 0.85 * (1.0 - r2));
+        aCliffFade[i] = THREE.MathUtils.clamp(1.0 - Math.pow(Math.sqrt(r2), 4.0), 0, 1);
+      } else {
+        // Clamp river mesh inside the island rim so it meets the springhead & waterfall cleanly with ZERO floating edge
+        const clampedWx = THREE.MathUtils.clamp(wx, minLeftX, maxRightX);
+        lx = clampedWx - wz.x;
+        wPos.setX(i, lx);
+
+        const bedY = groundHeightAt(bp.islandId, clampedWx, wzCoord, new Set());
+        const rawDepth = Math.max(0, waterY - bedY);
+        const leftRimFade =
+          clampedWx < minLeftX + 1.8
+            ? THREE.MathUtils.clamp((clampedWx - minLeftX) / 1.8, 0.0, 1.0)
+            : 1.0;
+        const rightRimFade =
+          clampedWx > maxRightX - 0.75
+            ? THREE.MathUtils.clamp((maxRightX - clampedWx) / 0.75, 0.0, 1.0)
+            : 1.0;
+        aDepth[i] = rawDepth;
+        aCliffFade[i] = Math.min(leftRimFade, rightRimFade);
+      }
+    }
+    wGeo.setAttribute("aDepth", new THREE.BufferAttribute(aDepth, 1));
+    wGeo.setAttribute("aCliffFade", new THREE.BufferAttribute(aCliffFade, 1));
+    wGeo.computeVertexNormals();
+
+    const wTex = makeWaterRippleTexture(matReg, isLava ? "lava" : "ocean", aniso);
+    const wMat = reg.trackMaterial(
+      isLava
+        ? new THREE.ShaderMaterial({
+            uniforms: {
+              uWindTime: envUniforms.uWindTime,
+            },
+            transparent: true,
+            depthWrite: false,
+            vertexShader: `
+              attribute float aDepth;
+              attribute float aCliffFade;
+              uniform float uWindTime;
+              varying vec3 vWorldPos;
+              varying float vDepth;
+              varying float vFade;
+              void main() {
+                vec3 p = position;
+                float flow = uWindTime * 1.25;
+                float swell = (sin(p.x * 0.72 - flow + p.z * 0.45) * 0.075 + cos(p.x * 1.4 - flow * 1.3) * 0.032) * smoothstep(0.05, 0.42, aDepth) * aCliffFade;
+                p.y += swell;
+                vec4 worldP = modelMatrix * vec4(p, 1.0);
+                vWorldPos = worldP.xyz;
+                vDepth = aDepth;
+                vFade = aCliffFade;
+                gl_Position = projectionMatrix * viewMatrix * worldP;
+              }
+            `,
+            fragmentShader: `
+              uniform float uWindTime;
+              varying vec3 vWorldPos;
+              varying float vDepth;
+              varying float vFade;
+
+              float hash2(vec2 p) {
+                return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+              }
+              float noise2(vec2 p) {
+                vec2 i = floor(p);
+                vec2 f = fract(p);
+                vec2 u = f * f * (3.0 - 2.0 * f);
+                return mix(
+                  mix(hash2(i), hash2(i + vec2(1.0, 0.0)), u.x),
+                  mix(hash2(i + vec2(0.0, 1.0)), hash2(i + vec2(1.0, 1.0)), u.x),
+                  u.y
+                );
+              }
+              float fbm(vec2 p) {
+                float v = 0.0;
+                float a = 0.5;
+                for (int i = 0; i < 4; i++) {
+                  v += a * noise2(p);
+                  p *= 2.03;
+                  a *= 0.5;
+                }
+                return v;
+              }
+
+              void main() {
+                float edgeAlpha = smoothstep(0.01, 0.14, vDepth) * vFade;
+                if (edgeAlpha < 0.01) discard;
+                vec2 flowP = vWorldPos.xz * vec2(0.45, 0.65) - vec2(uWindTime * 0.28, 0.0);
+                float crust = fbm(flowP + fbm(flowP * 1.6 + uWindTime * 0.14));
+                float heat = smoothstep(0.32, 0.72, crust);
+                float crack = smoothstep(0.42, 0.58, abs(crust - 0.52) * 3.2);
+                vec3 magmaHot = vec3(1.18, 0.72, 0.14);
+                vec3 magmaRed = vec3(0.92, 0.24, 0.04);
+                vec3 basalt = vec3(0.11, 0.06, 0.05);
+                vec3 col = mix(magmaHot, magmaRed, heat);
+                col = mix(col, basalt, crack * 0.85);
+                col += vec3(0.45, 0.18, 0.02) * (1.0 - crack) * (0.6 + 0.4 * sin(uWindTime * 3.0 + vWorldPos.x));
+                gl_FragColor = vec4(col, edgeAlpha);
+                #include <tonemapping_fragment>
+                #include <colorspace_fragment>
+              }
+            `,
+          })
+        : new THREE.ShaderMaterial({
+            uniforms: {
+              uWindTime: envUniforms.uWindTime,
+              uPlayerPos: envUniforms.uPlayerPos,
+              uSkyTop: { value: skyTopCol },
+              uSkyHorizon: { value: skyHorizCol },
+              uShallowCol: { value: waterShallowCol },
+              uDeepCol: { value: waterDeepCol },
+              uSunDir: { value: waterSunDir },
+              uIsPond: { value: isPondNoCut ? 1.0 : 0.0 },
+            },
+            transparent: true,
+            depthWrite: false,
+              vertexShader: `
+              attribute float aDepth;
+              attribute float aCliffFade;
+              uniform float uWindTime;
+              uniform float uIsPond;
+              uniform vec3 uPlayerPos;
+              varying vec3 vWorldPos;
+              varying float vDepth;
+              varying float vFade;
+              varying float vWaveCrest;
+              void main() {
+                vec3 p = position;
+                float mask = smoothstep(0.03, 0.30, aDepth) * aCliffFade;
+                float ampScale = mix(1.0, 0.44, uIsPond);
+                float t = uWindTime;
+                // Natural directional mountain-river swells + cross-ripples
+                float s1 = sin(p.x * 0.96 - t * 2.55 + p.z * 0.58);
+                float c1 = (pow(0.5 + 0.5 * s1, 1.65) * 2.0 - 1.0) * 0.095;
+                float s2 = sin(p.x * 1.85 - t * 3.25 - p.z * 1.24) * 0.048;
+                float s3 = cos(p.z * 2.35 + p.x * 0.55 - t * 2.2) * 0.028;
+                float totalWave = (c1 + s2 + s3) * ampScale;
+                p.y += totalWave * mask;
+                vec4 worldP = modelMatrix * vec4(p, 1.0);
+                // Concentric splash swell where Lexi wades/swims
+                float pDist = length(worldP.xz - uPlayerPos.xz);
+                if (pDist < 2.2 && uPlayerPos.y < worldP.y + 0.35) {
+                  float ring = sin(pDist * 11.0 - t * 7.5) * (1.0 - smoothstep(0.25, 2.2, pDist)) * 0.045;
+                  worldP.y += ring * mask;
+                  totalWave += ring;
+                }
+                vWorldPos = worldP.xyz;
+                vDepth = aDepth;
+                vFade = aCliffFade;
+                vWaveCrest = totalWave * mask;
+                gl_Position = projectionMatrix * viewMatrix * worldP;
+              }
+            `,
+            fragmentShader: `
+              uniform float uWindTime;
+              uniform vec3 uPlayerPos;
+              uniform vec3 uSkyTop;
+              uniform vec3 uSkyHorizon;
+              uniform vec3 uShallowCol;
+              uniform vec3 uDeepCol;
+              uniform vec3 uSunDir;
+              uniform float uIsPond;
+              varying vec3 vWorldPos;
+              varying float vDepth;
+              varying float vFade;
+              varying float vWaveCrest;
+
+              float hash2(vec2 p) {
+                return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+              }
+              float noise2(vec2 p) {
+                vec2 i = floor(p);
+                vec2 f = fract(p);
+                vec2 u = f * f * (3.0 - 2.0 * f);
+                return mix(
+                  mix(hash2(i), hash2(i + vec2(1.0, 0.0)), u.x),
+                  mix(hash2(i + vec2(0.0, 1.0)), hash2(i + vec2(1.0, 1.0)), u.x),
+                  u.y
+                );
+              }
+              float fbm(vec2 p) {
+                float v = 0.0;
+                float a = 0.5;
+                for (int i = 0; i < 4; i++) {
+                  v += a * noise2(p);
+                  p *= 2.07;
+                  a *= 0.5;
+                }
+                return v;
+              }
+
+              float waveHeight(vec2 p, float t, float flowDir) {
+                float h = 0.0;
+                h += sin(p.x * 0.96 - t * 2.55 * flowDir + p.y * 0.58) * 0.056;
+                h += sin(p.x * 1.95 - t * 3.25 * flowDir - p.y * 1.32) * 0.036;
+                h += cos(p.x * 3.9 - t * 4.1 * flowDir + p.y * 2.6) * 0.021;
+                h += sin(p.x * 7.6 + p.y * 5.4 - t * 5.0 * flowDir) * 0.011;
+                h += (noise2(p * 3.6 - vec2(t * 1.25 * flowDir, t * 0.25)) - 0.5) * 0.032;
+                h += (noise2(p * 7.8 - vec2(t * 1.8 * flowDir, -t * 0.34)) - 0.5) * 0.017;
+                return h;
+              }
+
+              void main() {
+                float edgeAlpha = smoothstep(0.005, 0.085, vDepth) * vFade;
+                if (edgeAlpha < 0.01) discard;
+
+                float flowDir = mix(1.0, 0.3, uIsPond);
+                float t = uWindTime;
+                vec2 wp = vWorldPos.xz;
+
+                // Crisp multi-octave wave surface normal
+                float eps = 0.05;
+                float hC = waveHeight(wp, t, flowDir);
+                float hX = waveHeight(wp + vec2(eps, 0.0), t, flowDir);
+                float hZ = waveHeight(wp + vec2(0.0, eps), t, flowDir);
+                vec3 N = normalize(vec3((hC - hX) / eps * 2.55, 1.0, (hC - hZ) / eps * 2.55));
+
+                // Concentric & V-shaped wake ripples + splash foam around swimming/wading fox
+                float pDist = length(wp - uPlayerPos.xz);
+                float wakeFoam = 0.0;
+                if (pDist < 2.6 && uPlayerPos.y < vWorldPos.y + 0.38) {
+                  float fadeW = 1.0 - smoothstep(0.25, 2.6, pDist);
+                  float ringWave = sin(pDist * 15.0 - t * 9.0);
+                  float wakeSlope = ringWave * fadeW * 0.24;
+                  vec2 wDir = normalize(wp - uPlayerPos.xz + vec2(0.001));
+                  N = normalize(N + vec3(wDir.x * wakeSlope, 0.0, wDir.y * wakeSlope));
+                  float collarRing = smoothstep(0.28, 0.85, sin(pDist * 13.0 - t * 8.5)) * (1.0 - smoothstep(0.45, 1.75, pDist));
+                  float splashNoise = noise2(wp * 5.2 - vec2(t * 2.2, 0.0));
+                  wakeFoam = clamp(collarRing * (0.45 + 0.65 * splashNoise) + (1.0 - smoothstep(0.32, 0.72, pDist)) * 0.55, 0.0, 0.92);
+                }
+
+                vec3 V = normalize(cameraPosition - vWorldPos);
+                float NoV = max(dot(N, V), 0.001);
+                float fresnel = 0.03 + 0.86 * pow(1.0 - NoV, 4.4);
+
+                // Authentic pine-forest & cool-sky reflection (NEVER milky beige/amber horizon washout!)
+                vec3 R = reflect(-V, N);
+                float skyUp = clamp(R.y * 1.4, 0.0, 1.0);
+                vec3 pineCanopyRefl = vec3(0.07, 0.19, 0.13);
+                vec3 alpineSkyRefl = mix(vec3(0.36, 0.62, 0.74), uSkyTop * 0.78 + vec3(0.08, 0.16, 0.24), skyUp);
+                vec3 reflCol = mix(pineCanopyRefl, alpineSkyRefl, smoothstep(0.04, 0.52, R.y));
+
+                // Crystal-clear translucent mountain-river color (emerald-teal shallows -> deep slate-teal)
+                float depthT = smoothstep(0.04, 0.88, vDepth);
+                vec3 waterBody = mix(uShallowCol, uDeepCol, depthT);
+                waterBody += vec3(0.06, 0.22, 0.18) * clamp(vWaveCrest * 4.5, 0.0, 0.28);
+
+                // Crisp sunlit specular sparkles across wave facets
+                vec3 H = normalize(uSunDir + V);
+                float specTight = pow(max(dot(N, H), 0.0), 260.0) * 2.45;
+                float specBroad = pow(max(dot(N, H), 0.0), 46.0) * 0.22;
+                vec3 specCol = vec3(1.0, 0.98, 0.90) * (specTight + specBroad);
+
+                // Lacy natural whitewater rapids, shoreline riffles, and wave-crest whitecaps
+                vec2 flowUv = wp * vec2(0.85, 2.55) - vec2(t * 1.55 * flowDir, t * 0.18);
+                float laceA = fbm(flowUv + fbm(flowUv * 1.7 + vec2(0.0, t * 0.45)));
+                float lacePattern = smoothstep(0.58, 0.82, laceA);
+
+                float shoreBand = 1.0 - smoothstep(0.015, 0.22, vDepth);
+                float shoreFoam = smoothstep(0.42, 0.78, shoreBand * (0.45 + 0.8 * laceA));
+
+                float crestFoam = smoothstep(0.046, 0.11, vWaveCrest) * smoothstep(0.46, 0.76, laceA) * 0.78;
+                float riffleFoam = lacePattern * smoothstep(0.14, 0.55, vDepth) * (1.0 - smoothstep(0.65, 1.15, vDepth)) * 0.46;
+
+                float totalFoam = clamp(shoreFoam * 0.78 + crestFoam + riffleFoam + wakeFoam, 0.0, 1.0);
+
+                // Gentle reflection blend + crisp foam overlay while preserving riverbed visibility underneath!
+                vec3 col = mix(waterBody, reflCol, clamp(fresnel * 0.46, 0.05, 0.52)) + specCol;
+                col = mix(col, vec3(0.95, 0.99, 1.0), totalFoam * 0.92);
+
+                float waterAlpha = mix(0.26, 0.62, depthT) + fresnel * 0.15;
+                float alpha = edgeAlpha * clamp(mix(waterAlpha, 0.92, totalFoam), 0.20, 0.94);
+                gl_FragColor = vec4(col, alpha);
+                #include <tonemapping_fragment>
+                #include <colorspace_fragment>
+              }
+            `,
+          }),
+    );
+
+    const wMesh = new THREE.Mesh(wGeo, wMat);
+    wMesh.position.set(wz.x, waterY, wz.z);
+    wMesh.receiveShadow = true;
+    scene.add(wMesh);
+    waterMeshes.push({ mesh: wMesh, texture: wTex, isLava, usesShader: true });
+  }
+
+  // 3D Cascading Waterfalls plunging cleanly from the curved downstream river cliff edge with crest & plunge mist
   const waterfallPositions: Array<{
     x: number;
+    yTop: number;
     z: number;
     width: number;
     height: number;
@@ -2486,61 +2995,152 @@ export function buildCinemaWorld(
   }> = [];
   if (bp.waterZones.length > 0) {
     for (const wz of bp.waterZones) {
+      if (wz.kind === "pond" && bp.riverCuts.length === 0) continue;
       const isLava = wz.kind === "lava";
-      const edgeX = wz.x > 0 ? wz.x + wz.width * 0.46 : wz.x - wz.width * 0.46;
-      const edgeZ = wz.z;
+      const rimReach = Math.sqrt(Math.max(4, (bp.radius - 2.35) ** 2 - wz.z ** 2));
+      const edgeX = Math.min(wz.width * 0.48, rimReach) - 0.25;
+      const matchCut = bp.riverCuts.find((c) => Math.abs(c.z - wz.z) < 2.5) ?? bp.riverCuts[0];
+      const edgeZ = matchCut ? riverCutMeander(matchCut, edgeX).centerZ : wz.z;
       waterfallPositions.push({
         x: edgeX,
+        yTop: -0.14,
         z: edgeZ,
-        width: Math.min(6.8, wz.depth * 0.8),
-        height: 12.5,
-        yaw: edgeX > 0 ? -Math.PI / 2 : Math.PI / 2,
+        width: Math.min(5.6, wz.depth * 0.74),
+        height: 11.8,
+        yaw: Math.PI / 2,
         isLava,
       });
     }
   } else {
     waterfallPositions.push({
       x: bp.radius * 0.72,
+      yTop: 0.4,
       z: -bp.radius * 0.52,
-      width: 4.8,
+      width: 4.4,
       height: 11.5,
-      yaw: -Math.PI * 0.6,
+      yaw: Math.PI * 0.4,
       isLava: bp.islandId === "dragons_challenge",
     });
   }
 
+  const mistTex = createSoftCloudTexture(reg, "#e0f2fe");
   for (const wf of waterfallPositions) {
     const wfTex = makeWaterRippleTexture(matReg, wf.isLava ? "lava" : "ocean", aniso);
-    wfTex.wrapS = THREE.RepeatWrapping;
-    wfTex.wrapT = THREE.RepeatWrapping;
-    wfTex.repeat.set(1, 3);
     const wfMat = reg.trackMaterial(
-      new THREE.MeshStandardMaterial({
-        map: wfTex,
-        color: wf.isLava ? "#fb923c" : "#38bdf8",
-        emissive: wf.isLava ? "#ea580c" : "#0284c7",
-        emissiveIntensity: wf.isLava ? 1.0 : 0.48,
-        roughness: 0.14,
-        metalness: 0.14,
+      new THREE.ShaderMaterial({
+        uniforms: {
+          uWindTime: envUniforms.uWindTime,
+          uIsLava: { value: wf.isLava ? 1.0 : 0.0 },
+        },
         transparent: true,
-        opacity: 0.92,
+        depthWrite: false,
         side: THREE.DoubleSide,
+        vertexShader: `
+          uniform float uWindTime;
+          varying vec2 vUv;
+          void main() {
+            vUv = uv;
+            vec3 p = position;
+            float ripple = sin(uv.y * 16.0 + uWindTime * 7.5 + uv.x * 8.0) * 0.06 * (1.0 - uv.y * 0.6);
+            p.z += ripple;
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+          }
+        `,
+        fragmentShader: `
+          uniform float uWindTime;
+          uniform float uIsLava;
+          varying vec2 vUv;
+
+          float hash2(vec2 p) {
+            return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+          }
+          float noise2(vec2 p) {
+            vec2 i = floor(p);
+            vec2 f = fract(p);
+            vec2 u = f * f * (3.0 - 2.0 * f);
+            return mix(
+              mix(hash2(i), hash2(i + vec2(1.0, 0.0)), u.x),
+              mix(hash2(i + vec2(0.0, 1.0)), hash2(i + vec2(1.0, 1.0)), u.x),
+              u.y
+            );
+          }
+
+          void main() {
+            float speed = mix(2.2, 0.9, uIsLava);
+            vec2 flowUv = vec2(vUv.x * 5.0, vUv.y * 3.2 + uWindTime * speed);
+            float streak1 = noise2(flowUv * vec2(2.6, 0.85));
+            float streak2 = noise2(flowUv * vec2(5.2, 1.4) + vec2(1.7, uWindTime * 0.8));
+            float foam = smoothstep(0.45, 0.88, streak1 * 0.6 + streak2 * 0.55);
+
+            // Aerated white-water spill lip at the top crest & misty spray fade at the bottom
+            float topLip = smoothstep(0.84, 0.99, vUv.y);
+            float bottomFade = smoothstep(0.0, 0.24, vUv.y);
+            float sideFeather = smoothstep(0.0, 0.14, vUv.x) * smoothstep(1.0, 0.86, vUv.x);
+
+            if (uIsLava > 0.5) {
+              vec3 lavaCol = mix(vec3(0.95, 0.28, 0.05), vec3(1.15, 0.78, 0.18), clamp(foam + topLip * 0.4, 0.0, 1.0));
+              gl_FragColor = vec4(lavaCol, bottomFade * sideFeather * 0.95);
+            } else {
+              vec3 baseCol = mix(vec3(0.08, 0.56, 0.72), vec3(0.58, 0.92, 0.98), streak1 * 0.65);
+              vec3 foamCol = vec3(0.94, 0.98, 1.0);
+              vec3 col = mix(baseCol, foamCol, clamp(foam * 0.78 + topLip * 0.85, 0.0, 1.0));
+              float alpha = bottomFade * sideFeather * clamp(0.62 + foam * 0.34 + topLip * 0.28, 0.0, 0.94);
+              gl_FragColor = vec4(col, alpha);
+            }
+            #include <tonemapping_fragment>
+            #include <colorspace_fragment>
+          }
+        `,
       }),
     );
-    const wfGeo = reg.trackGeometry(new THREE.PlaneGeometry(wf.width, wf.height, 12, 20));
+
+    const wfGeo = reg.trackGeometry(new THREE.PlaneGeometry(wf.width, wf.height, 18, 28));
     const wfPos = wfGeo.attributes["position"] as THREE.BufferAttribute;
     for (let p = 0; p < wfPos.count; p++) {
       const vy = wfPos.getY(p);
-      const topP = (vy + wf.height * 0.5) / wf.height;
-      const arcOut = Math.sin(topP * Math.PI) * 0.65;
-      wfPos.setZ(p, wfPos.getZ(p) + arcOut);
+      const dropT = 1.0 - (vy + wf.height * 0.5) / wf.height; // 0 at top lip, 1 at base
+      const parabolicOut = Math.sqrt(Math.max(0, dropT)) * 1.15;
+      wfPos.setZ(p, wfPos.getZ(p) + parabolicOut);
     }
     wfGeo.computeVertexNormals();
     const wfMesh = new THREE.Mesh(wfGeo, wfMat);
-    wfMesh.position.set(wf.x, -wf.height * 0.44, wf.z);
+    wfMesh.position.set(wf.x, wf.yTop - wf.height * 0.5, wf.z);
     wfMesh.rotation.y = wf.yaw;
     scene.add(wfMesh);
-    waterMeshes.push({ mesh: wfMesh, texture: wfTex, isLava: wf.isLava });
+    waterMeshes.push({ mesh: wfMesh, texture: wfTex, isLava: wf.isLava, usesShader: true });
+
+    // Frothy crest mist & plunge pool spray puffs
+    if (!wf.isLava) {
+      const mistMat = reg.trackMaterial(
+        new THREE.SpriteMaterial({
+          map: mistTex,
+          color: "#f0f9ff",
+          transparent: true,
+          opacity: 0.44,
+          depthWrite: false,
+        }),
+      );
+      for (let m = 0; m < 3; m++) {
+        const crestPuff = new THREE.Sprite(mistMat);
+        const offsetAlongWidth = (m - 1) * (wf.width * 0.28);
+        crestPuff.position.set(
+          wf.x + Math.cos(wf.yaw) * offsetAlongWidth + Math.sin(wf.yaw) * 0.35,
+          wf.yTop + 0.05,
+          wf.z - Math.sin(wf.yaw) * offsetAlongWidth + Math.cos(wf.yaw) * 0.35,
+        );
+        crestPuff.scale.set(wf.width * 0.55, 0.95, 1);
+        scene.add(crestPuff);
+
+        const basePuff = new THREE.Sprite(mistMat);
+        basePuff.position.set(
+          wf.x + Math.cos(wf.yaw) * offsetAlongWidth + Math.sin(wf.yaw) * 1.15,
+          wf.yTop - wf.height * 0.9,
+          wf.z - Math.sin(wf.yaw) * offsetAlongWidth + Math.cos(wf.yaw) * 1.15,
+        );
+        basePuff.scale.set(wf.width * 0.85, 2.2, 1);
+        scene.add(basePuff);
+      }
+    }
   }
 
   // ---- 4. WEATHERED TRAIL STEPPING STONES, TIMBER BRIDGES, BOTANICAL FERNS & WILDFLOWERS ----
@@ -2847,19 +3447,15 @@ export function buildCinemaWorld(
           ? "frost"
           : "green";
 
-  // Live Wind + Player Proximity Parting + Subsurface Leaf Backlight Shader
-  const envUniforms = {
-    uWindTime: { value: 0 },
-    uPlayerPos: { value: new THREE.Vector3(bp.spawn.x, 0, bp.spawn.z) },
-  };
+  // Subsurface Leaf Backlight + Wind Shader (reusing hoisted envUniforms)
   const backlightRgbGlsl =
     foliageVariant === "lavender"
-      ? "vec3(0.08, 0.05, 0.14)"
+      ? "vec3(0.05, 0.03, 0.09)"
       : foliageVariant === "teal"
-        ? "vec3(0.02, 0.12, 0.08)"
+        ? "vec3(0.015, 0.065, 0.045)"
         : foliageVariant === "frost"
-          ? "vec3(0.04, 0.09, 0.13)"
-          : "vec3(0.088, 0.138, 0.022)";
+          ? "vec3(0.025, 0.055, 0.08)"
+          : "vec3(0.042, 0.068, 0.012)";
   const attachWindSwayShader = (
     mat: THREE.Material,
     opts: {
@@ -2949,12 +3545,22 @@ export function buildCinemaWorld(
   };
 
   const isInWaterBox = (px: number, pz: number, pad = 1.25): boolean => {
+    for (const cut of bp.riverCuts) {
+      if (Math.abs(px - cut.x) < cut.width * 0.5 + pad) {
+        const { centerZ, halfDepth, xEdgeFade } = riverCutMeander(cut, px);
+        if (xEdgeFade > 0.05 && Math.abs(pz - centerZ) < halfDepth + pad) {
+          return true;
+        }
+      }
+    }
     for (const wz of bp.waterZones) {
-      if (
-        Math.abs(px - wz.x) < wz.width * 0.5 + pad &&
-        Math.abs(pz - wz.z) < wz.depth * 0.5 + pad
-      ) {
-        return true;
+      if (wz.kind === "pond" && bp.riverCuts.length === 0) {
+        if (
+          Math.abs(px - wz.x) < wz.width * 0.5 + pad &&
+          Math.abs(pz - wz.z) < wz.depth * 0.5 + pad
+        ) {
+          return true;
+        }
       }
     }
     return false;
@@ -3026,10 +3632,10 @@ export function buildCinemaWorld(
       const gy = groundHeightAt(bp.islandId, gx, gz, new Set());
       const trailMid = Math.sin(gz * 0.25) * 0.55;
       if (
-        gy < 0.02 ||
+        gy < 0.08 ||
         Math.hypot(gx, gz) > bp.radius - 1.9 ||
         (gz > -21 && gz < 20 && Math.abs(gx - trailMid) < 1.32) ||
-        isInWaterBox(gx, gz, 0.85)
+        isInWaterBox(gx, gz, 0.25)
       ) {
         dummy.position.set(0, -99, 0);
         dummy.scale.setScalar(0.001);
@@ -3137,10 +3743,16 @@ export function buildCinemaWorld(
     tallGrassInst.receiveShadow = true;
     const skirtHosts = bp.obstacles.filter((o) => o.kind === "rock" || o.kind === "tree" || o.kind === "pine");
     for (let i = 0; i < tallGrassCount; i++) {
-      // Cluster along trail margins, boulder/tree skirts & open meadows so tall swaying grass frames the close-up view
+      // Cluster along curved riverbanks, trail margins, boulder/tree skirts & open meadows
       let gx: number;
       let gz: number;
-      if (i % 4 === 1 && skirtHosts.length > 0) {
+      if (i % 6 === 0 && bp.riverCuts.length > 0) {
+        const cut = bp.riverCuts[i % bp.riverCuts.length]!;
+        const side = i % 12 === 0 ? -1 : 1;
+        gx = cut.x + (seededRand(i * 4.13) - 0.5) * cut.width * 0.82;
+        const m = riverCutMeander(cut, gx);
+        gz = m.centerZ + side * (m.halfDepth + 0.22 + seededRand(i * 7.89) * 0.85);
+      } else if (i % 4 === 1 && skirtHosts.length > 0) {
         const host = skirtHosts[i % skirtHosts.length]!;
         const ang = seededRand(i * 6.47) * Math.PI * 2;
         const dist = host.radius * (host.scale ?? 1) * (0.92 + seededRand(i * 3.11) * 0.72);
@@ -3160,10 +3772,10 @@ export function buildCinemaWorld(
       const gy = groundHeightAt(bp.islandId, gx, gz, new Set());
       const trailMid = Math.sin(gz * 0.25) * 0.55;
       if (
-        gy < 0.04 ||
+        gy < 0.08 ||
         Math.hypot(gx, gz) > bp.radius - 2.0 ||
         (gz > -21 && gz < 20 && Math.abs(gx - trailMid) < 1.28) ||
-        isInWaterBox(gx, gz, 0.95)
+        isInWaterBox(gx, gz, 0.16)
       ) {
         dummy.position.set(0, -99, 0);
         dummy.scale.setScalar(0.001);
@@ -3272,11 +3884,15 @@ export function buildCinemaWorld(
     for (let i = 0; i < reedCount; i++) {
       const wz = nonLavaWaters[i % nonLavaWaters.length]!;
       const edgeSide = i % 2 === 0 ? -1 : 1;
-      const rx = wz.x + (seededRand(i * 3.7) - 0.5) * wz.width * 0.88;
-      const rz = wz.z + edgeSide * (wz.depth * 0.5 + 0.18 + seededRand(i * 5.9) * 0.72);
+      const rx = wz.x + (seededRand(i * 3.7) - 0.5) * wz.width * 0.82;
+      const matchCut = bp.riverCuts.find((c) => Math.abs(c.z - wz.z) < 2.5) ?? bp.riverCuts[0];
+      const meander = matchCut
+        ? riverCutMeander(matchCut, rx)
+        : { centerZ: wz.z, halfDepth: wz.depth * 0.5, xEdgeFade: 1 };
+      const rz = meander.centerZ + edgeSide * (meander.halfDepth * 0.94 + 0.14 + seededRand(i * 5.9) * 0.65);
       const gy = groundHeightAt(bp.islandId, rx, rz, new Set());
       const trailMid = Math.sin(rz * 0.25) * 0.55;
-      if (gy < -0.18 || Math.abs(rx - trailMid) < 1.8 || Math.hypot(rx, rz) > bp.radius - 1.6) {
+      if (gy < -0.05 || Math.abs(rx - trailMid) < 1.8 || Math.hypot(rx, rz) > bp.radius - 2.0) {
         dummy.position.set(0, -99, 0);
         dummy.scale.setScalar(0.001);
       } else {
@@ -3296,9 +3912,9 @@ export function buildCinemaWorld(
   }
 
   // ---- 5. REALISTIC LIVING WOODLAND TREES, BOTANICAL BUSHES, MOSSY BOULDERS, CRYSTALS ----
-  const barkMaps = makeBarkTextures(matReg, aniso, "#8e735a", "#4a3626");
-  barkMaps.map.repeat.set(3, 4);
-  barkMaps.bumpMap.repeat.set(3, 4);
+  const barkMaps = makeBarkTextures(matReg, aniso, "#7d5e45", "#3b281a");
+  barkMaps.map.repeat.set(2, 3);
+  barkMaps.bumpMap.repeat.set(2, 3);
   enhanceOpaquePBRFromPhoto({
     photoUrl: WORDQUEST_PHOTO_URLS.oakBark,
     colCanvas: barkMaps.map.image as HTMLCanvasElement,
@@ -3311,36 +3927,38 @@ export function buildCinemaWorld(
     new THREE.MeshStandardMaterial({
       map: barkMaps.map,
       bumpMap: barkMaps.bumpMap,
-      bumpScale: 0.24,
-      color: "#cbbca9",
+      bumpScale: 0.34,
+      color: "#b89f84",
       roughness: 0.94,
       metalness: 0.02,
       vertexColors: true,
     }),
   );
 
-  const leafSprayTex = createBotanicalFoliageTexture(reg, "leafSpray", aniso, foliageVariant);
-  const oakClusterTex = createBotanicalFoliageTexture(reg, "oakCluster", aniso, foliageVariant);
-  const pineSprayTex = createBotanicalFoliageTexture(reg, "pineSpray", aniso, foliageVariant);
+  const treeTexSize = quality.tier === "eco" ? 512 : 1024;
+  const leafSprayTex = createBotanicalFoliageTexture(reg, "leafSpray", aniso, foliageVariant, treeTexSize);
+  const oakClusterTex = createBotanicalFoliageTexture(reg, "oakCluster", aniso, foliageVariant, treeTexSize);
+  const bushSprayTex = createBotanicalFoliageTexture(reg, "bushSpray", aniso, foliageVariant, treeTexSize);
+  const pineSprayTex = createBotanicalFoliageTexture(reg, "pineSpray", aniso, foliageVariant, treeTexSize);
   const oakCoreTex = createOpaqueCanopyCoreTextures(reg, aniso, foliageVariant);
   const foliageEmissiveHex =
     foliageVariant === "lavender"
-      ? "#24163b"
+      ? "#1a102b"
       : foliageVariant === "teal"
-        ? "#0c2b22"
+        ? "#081e17"
         : foliageVariant === "frost"
-          ? "#182830"
-          : "#1d3812";
+          ? "#101c22"
+          : "#13260b";
 
   const oakCoreMat = reg.trackMaterial(
     new THREE.MeshStandardMaterial({
       map: oakCoreTex.map,
       bumpMap: oakCoreTex.bumpMap,
       bumpScale: 0.14,
-      color: "#d9eba8",
+      color: "#8ab054",
       emissive: foliageEmissiveHex,
-      emissiveIntensity: 0.11,
-      roughness: 0.9,
+      emissiveIntensity: 0.025,
+      roughness: 0.94,
       metalness: 0.0,
       vertexColors: true,
     }),
@@ -3348,7 +3966,7 @@ export function buildCinemaWorld(
   attachWindSwayShader(oakCoreMat, {
     cacheKey: "oak-crown-core",
     maxHeight: 5.0,
-    amp: 0.045,
+    amp: 0.04,
     speed: 1.65,
     playerBendStrength: 0,
     isInstanced: false,
@@ -3356,14 +3974,16 @@ export function buildCinemaWorld(
     enableBacklight: false,
   });
 
+  // Outer sunlit broadleaf boughs use forked natural oak twig photography (`leafSprayTex`)
+  // for crisp individual leaves & airy open silhouette rather than solid round card blobs
   const oakCanopyMat = reg.trackMaterial(
     new THREE.MeshStandardMaterial({
-      map: oakClusterTex,
-      alphaTest: 0.34,
-      color: "#eef8d8",
+      map: leafSprayTex,
+      alphaTest: 0.42,
+      color: "#eef6d8",
       emissive: foliageEmissiveHex,
-      emissiveIntensity: 0.16,
-      roughness: 0.84,
+      emissiveIntensity: 0.035,
+      roughness: 0.82,
       metalness: 0.0,
       vertexColors: true,
       side: THREE.DoubleSide,
@@ -3372,7 +3992,7 @@ export function buildCinemaWorld(
   attachWindSwayShader(oakCanopyMat, {
     cacheKey: "oak-rosette",
     maxHeight: 5.0,
-    amp: 0.075,
+    amp: 0.072,
     speed: 1.9,
     playerBendStrength: 0,
     isInstanced: false,
@@ -3380,14 +4000,15 @@ export function buildCinemaWorld(
     enableBacklight: true,
   });
 
+  // Shaded inner crown boughs sit behind outer twigs for authentic 3D forest depth
   const oakShadeMat = reg.trackMaterial(
     new THREE.MeshStandardMaterial({
       map: oakClusterTex,
-      alphaTest: 0.36,
-      color: "#c5de9e",
+      alphaTest: 0.42,
+      color: "#8eb064",
       emissive: foliageEmissiveHex,
-      emissiveIntensity: 0.1,
-      roughness: 0.9,
+      emissiveIntensity: 0.025,
+      roughness: 0.92,
       metalness: 0.0,
       vertexColors: true,
       side: THREE.DoubleSide,
@@ -3396,30 +4017,31 @@ export function buildCinemaWorld(
   attachWindSwayShader(oakShadeMat, {
     cacheKey: "oak-rosette-shade",
     maxHeight: 5.0,
-    amp: 0.06,
+    amp: 0.055,
     speed: 1.75,
     playerBendStrength: 0,
     isInstanced: false,
     isCanopyCrown: true,
-    enableBacklight: true,
+    enableBacklight: false,
   });
 
   const oakTwigMat = reg.trackMaterial(
     new THREE.MeshStandardMaterial({
       map: leafSprayTex,
-      alphaTest: 0.34,
-      color: "#f3fbe4",
+      alphaTest: 0.42,
+      color: "#f2f8e0",
       emissive: foliageEmissiveHex,
-      emissiveIntensity: 0.14,
-      roughness: 0.84,
+      emissiveIntensity: 0.035,
+      roughness: 0.82,
       metalness: 0.0,
+      vertexColors: true,
       side: THREE.DoubleSide,
     }),
   );
   attachWindSwayShader(oakTwigMat, {
     cacheKey: "oak-twig",
     maxHeight: 5.0,
-    amp: 0.09,
+    amp: 0.082,
     speed: 2.05,
     playerBendStrength: 0,
     isInstanced: false,
@@ -3427,12 +4049,37 @@ export function buildCinemaWorld(
     enableBacklight: true,
   });
 
+  const bushSprayMat = reg.trackMaterial(
+    new THREE.MeshStandardMaterial({
+      map: bushSprayTex,
+      alphaTest: 0.42,
+      color: "#e6f2d4",
+      emissive: foliageEmissiveHex,
+      emissiveIntensity: 0.03,
+      roughness: 0.86,
+      metalness: 0.0,
+      vertexColors: true,
+      side: THREE.DoubleSide,
+    }),
+  );
+  attachWindSwayShader(bushSprayMat, {
+    cacheKey: "woodland-bush-spray",
+    maxHeight: 2.2,
+    amp: 0.052,
+    speed: 1.95,
+    playerBendStrength: 0.35,
+    isInstanced: false,
+    isCanopyCrown: false,
+    enableBacklight: true,
+  });
+
   const pineCanopyMat = reg.trackMaterial(
     new THREE.MeshStandardMaterial({
       map: pineSprayTex,
-      alphaTest: 0.36,
+      alphaTest: 0.42,
+      color: "#e6f3d8",
       emissive: foliageEmissiveHex,
-      emissiveIntensity: 0.13,
+      emissiveIntensity: 0.03,
       roughness: 0.88,
       metalness: 0.0,
       vertexColors: true,
@@ -3442,7 +4089,7 @@ export function buildCinemaWorld(
   attachWindSwayShader(pineCanopyMat, {
     cacheKey: "pine-sprig",
     maxHeight: 5.0,
-    amp: 0.065,
+    amp: 0.06,
     speed: 1.8,
     playerBendStrength: 0,
     isInstanced: false,
@@ -3458,24 +4105,26 @@ export function buildCinemaWorld(
         alphaTest,
       }),
     );
-  const oakClusterDepthMat = createFoliageDepthMat(oakClusterTex, 0.34);
-  const oakCanopyDepthMat = createFoliageDepthMat(leafSprayTex, 0.34);
-  const pineCanopyDepthMat = createFoliageDepthMat(pineSprayTex, 0.36);
+  const oakClusterDepthMat = createFoliageDepthMat(oakClusterTex, 0.42);
+  const oakCanopyDepthMat = createFoliageDepthMat(leafSprayTex, 0.42);
+  const bushSprayDepthMat = createFoliageDepthMat(bushSprayTex, 0.42);
+  const pineCanopyDepthMat = createFoliageDepthMat(pineSprayTex, 0.42);
   const foliageDepthMap = new Map<THREE.Material, THREE.MeshDepthMaterial>([
-    [oakCanopyMat, oakClusterDepthMat],
+    [oakCanopyMat, oakCanopyDepthMat],
     [oakShadeMat, oakClusterDepthMat],
     [oakTwigMat, oakCanopyDepthMat],
+    [bushSprayMat, bushSprayDepthMat],
     [pineCanopyMat, pineCanopyDepthMat],
   ]);
 
-  const oakCrownCoreGeo = createOakCrownCoreGeo(reg, 0.92, 1.3);
-  const oakRosetteLarge = createOakCanopyRosetteGeo(reg, 1.95, false);
-  const oakRosetteMedium = createOakCanopyRosetteGeo(reg, 1.48, false);
-  const oakRosetteShade = createOakCanopyRosetteGeo(reg, 1.72, true);
-  const oakRosetteBush = createOakCanopyRosetteGeo(reg, 0.96, false);
-  const oakTwigCardGeo = createCrossedLeafBoughClusterGeo(reg, 1.25);
-  const pineBoughGeo = createAnchoredPineBoughGeo(reg, 1.56, 1.76);
-  const pineSpireGeo = createPineSpireGeo(reg, 1.22, 1.45);
+  const oakCrownCoreGeo = createOakCrownCoreGeo(reg, 0.56, 1.3);
+  const oakRosetteLarge = createCuppedLeafBoughGeo(reg, 1.65, false);
+  const oakRosetteMedium = createCuppedLeafBoughGeo(reg, 1.28, false);
+  const oakRosetteShade = createCuppedLeafBoughGeo(reg, 1.44, true);
+  const oakRosetteBush = createCuppedLeafBoughGeo(reg, 0.92, false);
+  const oakTwigCardGeo = createCuppedLeafBoughGeo(reg, 1.08, false);
+  const pineBoughGeo = createSculptedPineFrondGeo(reg, 1.48, 1.72);
+  const pineSpireGeo = createConiferCrownTipGeo(reg, 1.18, 1.5);
 
   const crystalMat = reg.trackMaterial(
     quality.enablePhysicalMaterials
@@ -3711,29 +4360,33 @@ export function buildCinemaWorld(
     }
 
     if (kind === "pine") {
-      // 8 dense conical whorls of radial anchored mountain spruce boughs + upright spire top
-      const tiers = 8;
+      // 9 staggered radial whorls of cambered 3D spruce fronds + 4-frond radial crown spire
+      const tiers = 9;
       for (let t = 0; t < tiers; t++) {
         const tierRatio = t / (tiers - 1);
-        const tierY = trunkH * (0.21 + tierRatio * 0.72);
-        const tierScale = (1.26 - tierRatio * 0.78) * scMul;
+        const tierY = trunkH * (0.19 + tierRatio * 0.74);
+        const tierScale = (1.28 - tierRatio * 0.8) * scMul;
 
         const innerTuft = new THREE.Mesh(pineSpireGeo, pineCanopyMat);
-        innerTuft.position.set(0, tierY - 0.18 * tierScale, 0);
+        innerTuft.position.set(0, tierY - 0.16 * tierScale, 0);
         innerTuft.rotation.y = seedIdx + t * 0.85;
-        innerTuft.scale.set(0.68 * tierScale, 0.78 * tierScale, 0.68 * tierScale);
+        innerTuft.scale.set(0.62 * tierScale, 0.72 * tierScale, 0.62 * tierScale);
         target.add(innerTuft);
 
-        const branchesInTier = t < 3 ? 7 : t < 6 ? 5 : 4;
+        const branchesInTier = t < 3 ? 8 : t < 6 ? 6 : 5;
         for (let k = 0; k < branchesInTier; k++) {
-          const ang = (k / branchesInTier) * Math.PI * 2 + t * 0.74 + seedIdx * 1.1;
-          const bLen = 1.18 * tierScale;
+          const ang =
+            (k / branchesInTier) * Math.PI * 2 +
+            t * 0.78 +
+            seedIdx * 1.1 +
+            (seededRand(seedIdx + t * 7 + k) - 0.5) * 0.22;
+          const bLen = 1.14 * tierScale;
           const twigGeo = createOrganicSplineGeo(
             reg,
             [
               new THREE.Vector3(0, tierY, 0),
-              new THREE.Vector3(Math.cos(ang) * bLen * 0.55, tierY - 0.1 * tierScale, Math.sin(ang) * bLen * 0.55),
-              new THREE.Vector3(Math.cos(ang) * bLen, tierY - 0.14 * tierScale, Math.sin(ang) * bLen),
+              new THREE.Vector3(Math.cos(ang) * bLen * 0.55, tierY - 0.08 * tierScale, Math.sin(ang) * bLen * 0.55),
+              new THREE.Vector3(Math.cos(ang) * bLen, tierY - 0.13 * tierScale, Math.sin(ang) * bLen),
             ],
             [trunkBaseR * 0.24, trunkBaseR * 0.13, trunkBaseR * 0.05],
             6,
@@ -3744,20 +4397,25 @@ export function buildCinemaWorld(
           const bough = new THREE.Mesh(pineBoughGeo, pineCanopyMat);
           bough.position.set(0, tierY, 0);
           bough.rotation.y = Math.PI * 0.5 - ang;
-          bough.rotation.x = -0.1 + tierRatio * 0.16;
-          bough.scale.set(tierScale, tierScale, tierScale);
+          bough.rotation.x = -0.06 + tierRatio * 0.18 + (seededRand(k * 3.1 + t) - 0.5) * 0.08;
+          bough.scale.set(
+            tierScale * (0.94 + seededRand(k * 2.1 + t) * 0.16),
+            tierScale,
+            tierScale * (0.94 + seededRand(k * 4.3 + t) * 0.16),
+          );
           target.add(bough);
         }
       }
 
       const leaderSpire = new THREE.Mesh(pineSpireGeo, pineCanopyMat);
-      leaderSpire.position.set(0, trunkH * 0.91, 0);
+      leaderSpire.position.set(0, trunkH * 0.9, 0);
       leaderSpire.rotation.y = seedIdx * 0.9;
-      leaderSpire.scale.setScalar(0.92 * scMul);
+      leaderSpire.scale.setScalar(0.95 * scMul);
       target.add(leaderSpire);
     } else {
-      // Natural Broadleaf Woodland Oak: optional Y-forked twin trunk (Ref Photos 1 & 2) + wide airy boughs
+      // Natural Broadleaf Woodland Oak: optional Y-forked twin trunk + outward-cupped layered bough clusters
       const branchTips: THREE.Vector3[] = [new THREE.Vector3(0, trunkH * 1.12, 0)];
+      const crownCenter = new THREE.Vector3(0, trunkH * 0.92, 0);
       const hasTwinFork = seedIdx % 2 === 0;
       if (hasTwinFork) {
         const forkYaw = seedIdx * 1.35 + 0.55;
@@ -3776,7 +4434,7 @@ export function buildCinemaWorld(
         const forkGeo = createOrganicSplineGeo(
           reg,
           [new THREE.Vector3(0, forkStartY, 0), forkMid, forkTop],
-          [trunkBaseR * 0.64, trunkBaseR * 0.42, trunkBaseR * 0.22],
+          [trunkBaseR * 0.66, trunkBaseR * 0.42, trunkBaseR * 0.22],
           10,
           10,
         );
@@ -3791,7 +4449,7 @@ export function buildCinemaWorld(
         branchTips.push(subEnd);
         target.add(
           new THREE.Mesh(
-            createOrganicSplineGeo(reg, [forkMid, subEnd], [trunkBaseR * 0.3, trunkBaseR * 0.1], 7, 6),
+            createOrganicSplineGeo(reg, [forkMid, subEnd], [trunkBaseR * 0.32, trunkBaseR * 0.1], 7, 6),
             barkMat,
           ),
         );
@@ -3800,146 +4458,151 @@ export function buildCinemaWorld(
       const limbCount = 5;
       for (let b = 0; b < limbCount; b++) {
         const bAng = (b / limbCount) * Math.PI * 2 + seedIdx * 0.9 + (seededRand(seedIdx + b * 2.1) - 0.5) * 0.35;
-        const bStartY = trunkH * (0.48 + (b % 3) * 0.09);
-        const reach = (1.62 + seededRand(seedIdx * 3 + b) * 0.55) * scMul;
+        const bStartY = trunkH * (0.46 + (b % 3) * 0.09);
+        const reach = (1.66 + seededRand(seedIdx * 3 + b) * 0.56) * scMul;
+        const collarPt = new THREE.Vector3(
+          Math.cos(bAng) * trunkBaseR * 0.45,
+          bStartY + 0.16 * scMul,
+          Math.sin(bAng) * trunkBaseR * 0.45,
+        );
         const midPt = new THREE.Vector3(
-          Math.cos(bAng) * reach * 0.52,
-          bStartY + 0.62 * scMul,
-          Math.sin(bAng) * reach * 0.52,
+          Math.cos(bAng) * reach * 0.54,
+          bStartY + 0.64 * scMul,
+          Math.sin(bAng) * reach * 0.54,
         );
         const endPt = new THREE.Vector3(
           Math.cos(bAng) * reach,
-          bStartY + (1.12 + seededRand(b * 4.7) * 0.4) * scMul,
+          bStartY + (1.14 + seededRand(b * 4.7) * 0.42) * scMul,
           Math.sin(bAng) * reach,
         );
         branchTips.push(endPt);
 
         const branchGeo = createOrganicSplineGeo(
           reg,
-          [new THREE.Vector3(0, bStartY, 0), midPt, endPt],
-          [trunkBaseR * 0.48, trunkBaseR * 0.29, trunkBaseR * 0.12],
-          8,
-          8,
+          [new THREE.Vector3(0, bStartY - 0.06 * scMul, 0), collarPt, midPt, endPt],
+          [trunkBaseR * 0.62, trunkBaseR * 0.42, trunkBaseR * 0.25, trunkBaseR * 0.1],
+          10,
+          12,
         );
         target.add(new THREE.Mesh(branchGeo, barkMat));
 
         for (const side of [-1, 1] as const) {
-          const subAng = bAng + side * (0.52 + seededRand(b * 3 + side) * 0.22);
+          const subAng = bAng + side * (0.52 + seededRand(b * 3 + side) * 0.24);
           const forkTip = new THREE.Vector3(
-            midPt.x + Math.cos(subAng) * 0.88 * scMul,
-            midPt.y + (0.72 + (side > 0 ? 0.24 : 0.06)) * scMul,
-            midPt.z + Math.sin(subAng) * 0.88 * scMul,
+            midPt.x + Math.cos(subAng) * 0.9 * scMul,
+            midPt.y + (0.74 + (side > 0 ? 0.24 : 0.06)) * scMul,
+            midPt.z + Math.sin(subAng) * 0.9 * scMul,
           );
           branchTips.push(forkTip);
           const subGeo = createOrganicSplineGeo(
             reg,
             [midPt, forkTip],
             [trunkBaseR * 0.24, trunkBaseR * 0.08],
+            7,
             6,
-            5,
           );
           target.add(new THREE.Mesh(subGeo, barkMat));
         }
       }
 
-      // 4 sculpted opaque inner foliage volumes nested inside primary fork so canopy has real substance
-      for (let ci = 0; ci < 4; ci++) {
-        const cAng = (ci / 4) * Math.PI * 2 + seedIdx * 0.85;
-        const cDist = (ci === 0 ? 0.15 : 0.72) * scMul;
+      // 5 compact darkened interior shadow-leaf masses tucked deep inside the primary fork
+      for (let ci = 0; ci < 5; ci++) {
+        const cAng = (ci / 5) * Math.PI * 2 + seedIdx * 0.85;
+        const cDist = (ci === 0 ? 0.12 : 0.62) * scMul;
         const coreVolume = new THREE.Mesh(oakCrownCoreGeo, oakCoreMat);
         coreVolume.position.set(
           Math.cos(cAng) * cDist,
-          trunkH * (ci === 0 ? 1.06 : 0.92 + (ci % 2) * 0.08),
+          trunkH * (ci === 0 ? 1.04 : 0.92 + (ci % 2) * 0.07),
           Math.sin(cAng) * cDist,
         );
         coreVolume.rotation.y = cAng + seedIdx;
         coreVolume.scale.set(
-          (ci === 0 ? 1.15 : 0.94) * scMul,
+          (ci === 0 ? 0.98 : 0.84) * scMul,
+          (ci === 0 ? 0.85 : 0.72) * scMul,
           (ci === 0 ? 0.96 : 0.82) * scMul,
-          (ci === 0 ? 1.12 : 0.92) * scMul,
         );
         target.add(coreVolume);
       }
 
-      // 6 airy shaded inner-crown leaf bough layers (letting sunlight peek between limbs!)
-      for (let si = 0; si < 6; si++) {
-        const sAng = (si / 6) * Math.PI * 2 + seedIdx * 0.6;
-        const sDist = (si < 2 ? 0.34 : 0.78 + (si % 2) * 0.26) * scMul;
-        const shadeRosette = new THREE.Mesh(oakRosetteShade, oakShadeMat);
-        shadeRosette.position.set(
+      const orientOutward = (mesh: THREE.Object3D, pos: THREE.Vector3, rollJitter: number, pitchJitter = 0) => {
+        const outDir = pos.clone().sub(crownCenter);
+        if (outDir.lengthSq() < 0.01) outDir.set(0, 1, 0);
+        outDir.y += 0.22;
+        outDir.normalize();
+        const lookAtTarget = pos.clone().add(outDir);
+        mesh.position.copy(pos);
+        mesh.lookAt(lookAtTarget);
+        mesh.rotateZ(rollJitter);
+        mesh.rotateX(pitchJitter);
+      };
+
+      // 8 shaded inner-crown bough clusters oriented outward around upper forks
+      for (let si = 0; si < 8; si++) {
+        const sAng = (si / 8) * Math.PI * 2 + seedIdx * 0.6;
+        const sDist = (si < 2 ? 0.36 : 0.88 + (si % 2) * 0.24) * scMul;
+        const sPos = new THREE.Vector3(
           Math.cos(sAng) * sDist,
-          trunkH * (0.86 + (si < 2 ? 0.18 : (si % 3) * 0.06)),
+          trunkH * (0.88 + (si < 2 ? 0.18 : (si % 3) * 0.06)),
           Math.sin(sAng) * sDist,
         );
-        shadeRosette.rotation.set(
-          (seededRand(seedIdx + si * 2.1) - 0.5) * 0.45,
-          sAng + seededRand(si * 4.1) * 1.2,
-          (seededRand(seedIdx + si * 3.7) - 0.5) * 0.4,
+        const shadeBough = new THREE.Mesh(oakRosetteShade, oakShadeMat);
+        orientOutward(
+          shadeBough,
+          sPos,
+          (seededRand(si * 3.1 + seedIdx) - 0.5) * 0.75,
+          (seededRand(si * 2.3 + seedIdx) - 0.5) * 0.32,
         );
-        shadeRosette.scale.set(
-          (0.95 + seededRand(si * 5.3) * 0.28) * scMul,
-          (0.74 + seededRand(si * 2.9) * 0.2) * scMul,
-          (0.95 + seededRand(si * 5.3) * 0.28) * scMul,
-        );
-        target.add(shadeRosette);
+        shadeBough.scale.setScalar((0.9 + seededRand(si * 5.3) * 0.26) * scMul);
+        target.add(shadeBough);
       }
 
-      // Outer sunlit airy oak leaf sprays anchored around wide branch forks
+      // Outer sunlit oak leaf sprays anchored around wide branch tips (multi-angled botanical silhouette)
       for (let ti = 0; ti < branchTips.length; ti++) {
         const tip = branchTips[ti]!;
         const outerMain = new THREE.Mesh(
           ti % 3 === 0 ? oakRosetteLarge : oakRosetteMedium,
-          oakCanopyMat,
+          ti % 4 === 1 ? oakTwigMat : oakCanopyMat,
         );
-        outerMain.position.copy(tip);
-        outerMain.rotation.set(
-          (seededRand(seedIdx * 2 + ti) - 0.5) * 0.55,
-          seededRand(seedIdx + ti * 3.1) * Math.PI * 2,
-          (seededRand(seedIdx * 5 + ti) - 0.5) * 0.45,
+        orientOutward(
+          outerMain,
+          tip,
+          (seededRand(seedIdx * 2 + ti) - 0.5) * 0.85,
+          (seededRand(seedIdx * 4 + ti) - 0.5) * 0.36,
         );
-        outerMain.scale.set(
-          (0.86 + seededRand(ti * 4.1) * 0.34) * scMul,
-          (0.68 + seededRand(ti * 2.3) * 0.22) * scMul,
-          (0.86 + seededRand(ti * 4.1) * 0.34) * scMul,
-        );
+        outerMain.scale.setScalar((0.92 + seededRand(ti * 4.1) * 0.3) * scMul);
         target.add(outerMain);
 
-        if (ti % 2 === 1) {
-          const companion = new THREE.Mesh(oakRosetteMedium, oakCanopyMat);
-          companion.position.set(
-            tip.x + (seededRand(ti * 6.1) - 0.5) * 0.72 * scMul,
-            tip.y + 0.3 * scMul,
-            tip.z + (seededRand(ti * 8.3) - 0.5) * 0.72 * scMul,
-          );
-          companion.rotation.set(
-            (seededRand(ti * 3.7) - 0.5) * 0.5,
-            seededRand(ti * 7.1) * Math.PI * 2,
-            0,
-          );
-          companion.scale.set(
-            (0.76 + seededRand(ti * 2.9) * 0.28) * scMul,
-            (0.64 + seededRand(ti * 1.9) * 0.2) * scMul,
-            (0.76 + seededRand(ti * 2.9) * 0.28) * scMul,
-          );
-          target.add(companion);
-        }
+        // Sunlit upper-crown & side companion leaf spray for airy natural canopy silhouette
+        const companionPos = new THREE.Vector3(
+          tip.x + (seededRand(ti * 6.1) - 0.5) * 0.68 * scMul,
+          tip.y + (0.28 + seededRand(ti * 1.9) * 0.28) * scMul,
+          tip.z + (seededRand(ti * 8.3) - 0.5) * 0.68 * scMul,
+        );
+        const companion = new THREE.Mesh(oakRosetteMedium, oakCanopyMat);
+        orientOutward(
+          companion,
+          companionPos,
+          (seededRand(ti * 3.7) - 0.5) * 0.9,
+          -0.25 + (seededRand(ti * 5.1) - 0.5) * 0.3,
+        );
+        companion.scale.setScalar((0.84 + seededRand(ti * 2.9) * 0.26) * scMul);
+        target.add(companion);
       }
 
-      // 12 crisp sunlit leaf twig fans extending along lower outer woodland skirt
-      for (let tw = 0; tw < 12; tw++) {
-        const phi = (tw / 12) * Math.PI * 2 + seedIdx * 1.3;
-        const twigSpray = new THREE.Mesh(oakTwigCardGeo, oakTwigMat);
-        twigSpray.position.set(
-          Math.cos(phi) * (1.55 + (tw % 2) * 0.42) * scMul,
-          trunkH * (0.8 + (tw % 3) * 0.11),
-          Math.sin(phi) * (1.55 + (tw % 2) * 0.42) * scMul,
+      // 16 crisp outer sunlit twig sprays framing the airy canopy skirt & apex
+      for (let tw = 0; tw < 16; tw++) {
+        const phi = (tw / 16) * Math.PI * 2 + seedIdx * 1.3;
+        const elev = tw < 5 ? trunkH * (1.14 + (tw % 2) * 0.08) : trunkH * (0.76 + (tw % 3) * 0.13);
+        const radDist = tw < 5 ? 0.52 * scMul : (1.56 + (tw % 2) * 0.42) * scMul;
+        const twPos = new THREE.Vector3(Math.cos(phi) * radDist, elev, Math.sin(phi) * radDist);
+        const twigSpray = new THREE.Mesh(oakTwigCardGeo, tw % 3 === 0 ? oakCanopyMat : oakTwigMat);
+        orientOutward(
+          twigSpray,
+          twPos,
+          (seededRand(tw * 7.3) - 0.5) * 0.8,
+          (tw < 5 ? -0.32 : 0.12) + (seededRand(tw * 4.9) - 0.5) * 0.28,
         );
-        twigSpray.rotation.set(
-          0.35 + (seededRand(tw * 2.3) - 0.5) * 0.4,
-          phi + seededRand(tw * 5.1) * 0.8,
-          (seededRand(tw * 7.3) - 0.5) * 0.4,
-        );
-        twigSpray.scale.setScalar((0.92 + seededRand(tw * 3.3) * 0.34) * scMul);
+        twigSpray.scale.setScalar((0.88 + seededRand(tw * 3.3) * 0.32) * scMul);
         target.add(twigSpray);
       }
     }
@@ -4124,32 +4787,48 @@ export function buildCinemaWorld(
         );
         bush.add(twig);
       }
-      for (let sp = 0; sp < 7; sp++) {
-        const spAng = (sp / 7) * Math.PI * 2 + seed * 0.9;
-        const radDist = sp === 0 ? 0.04 * scB : (0.24 + (sp % 2) * 0.16) * scB;
+      const bushCenter = new THREE.Vector3(0, 0.2 * scB, 0);
+      const orientBushBough = (mesh: THREE.Object3D, pos: THREE.Vector3, roll: number) => {
+        const outDir = pos.clone().sub(bushCenter);
+        if (outDir.lengthSq() < 0.005) outDir.set(0, 1, 0);
+        outDir.normalize();
+        mesh.position.copy(pos);
+        mesh.lookAt(pos.clone().add(outDir));
+        mesh.rotateZ(roll);
+      };
+      for (let sp = 0; sp < 5; sp++) {
+        const spAng = (sp / 5) * Math.PI * 2 + seed * 0.9;
+        const radDist = sp === 0 ? 0.05 * scB : (0.24 + (sp % 2) * 0.14) * scB;
         const rosette = new THREE.Mesh(
           oakRosetteBush,
-          sp % 3 === 0 ? oakShadeMat : oakCanopyMat,
+          sp % 2 === 0 ? oakShadeMat : bushSprayMat,
         );
-        rosette.position.set(
-          Math.cos(spAng) * radDist,
-          (sp === 0 ? 0.44 : 0.26 + (sp % 3) * 0.09) * scB,
-          Math.sin(spAng) * radDist,
-        );
-        rosette.rotation.set(
+        orientBushBough(
+          rosette,
+          new THREE.Vector3(
+            Math.cos(spAng) * radDist,
+            (sp === 0 ? 0.44 : 0.25 + (sp % 3) * 0.08) * scB,
+            Math.sin(spAng) * radDist,
+          ),
           (seededRand(seed + sp) - 0.5) * 0.55,
-          spAng + seededRand(sp * 2.1) * 1.1,
-          (seededRand(sp * 3.1) - 0.5) * 0.45,
         );
-        rosette.scale.setScalar(scB * (sp === 0 ? 0.92 : 0.72 + (sp % 2) * 0.14));
+        rosette.scale.setScalar(scB * (sp === 0 ? 0.84 : 0.68 + (sp % 2) * 0.12));
         bush.add(rosette);
       }
-      for (let tw = 0; tw < 3; tw++) {
-        const tAng = (tw / 3) * Math.PI * 2 + seed * 1.4;
-        const sprig = new THREE.Mesh(oakTwigCardGeo, oakTwigMat);
-        sprig.position.set(Math.cos(tAng) * 0.34 * scB, 0.32 * scB, Math.sin(tAng) * 0.34 * scB);
-        sprig.rotation.set((seededRand(tw + seed) - 0.5) * 0.5, tAng + 0.5, 0);
-        sprig.scale.setScalar(scB * 0.65);
+      // Crisp outer woodland shrub sprigs oriented outward over woody stems
+      for (let tw = 0; tw < 4; tw++) {
+        const tAng = (tw / 4) * Math.PI * 2 + seed * 1.3;
+        const sprig = new THREE.Mesh(oakTwigCardGeo, tw % 3 === 0 ? oakTwigMat : bushSprayMat);
+        orientBushBough(
+          sprig,
+          new THREE.Vector3(
+            Math.cos(tAng) * (tw === 0 ? 0.08 : 0.28) * scB,
+            (tw === 0 ? 0.48 : 0.34) * scB,
+            Math.sin(tAng) * (tw === 0 ? 0.08 : 0.28) * scB,
+          ),
+          (seededRand(tw + seed) - 0.5) * 0.5,
+        );
+        sprig.scale.setScalar(scB * (tw === 0 ? 0.82 : 0.72));
         bush.add(sprig);
       }
       setCastAndReceive(bush, true, true, foliageDepthMap);
@@ -4157,7 +4836,7 @@ export function buildCinemaWorld(
       sceneryProps.push({ group: bush, phase: seed, swayAmp: 0.012 });
     };
 
-    // Closer woodland bushes along both sides of the main adventure trail
+    // Closer woodland bushes along both sides of the main adventure trail & riverbanks
     const bushSlots = 18;
     for (let bi = 0; bi < bushSlots; bi++) {
       const side = bi % 2 === 0 ? -1 : 1;
@@ -4167,6 +4846,35 @@ export function buildCinemaWorld(
       const gy = groundHeightAt(bp.islandId, bx, bz, new Set());
       if (gy >= 0.06 && isClearOfProps(bx, bz, 2.05, 1.35)) {
         buildWoodlandBush(bx, bz, gy, 0.8 + seededRand(bi * 2.9) * 0.45, bi * 1.7 + 4.1);
+      }
+    }
+
+    // Lush riverbank shrubs & mossy granite boulders flanking curved water banks
+    for (const wz of bp.waterZones) {
+      if (wz.kind === "lava") continue;
+      const matchCut = bp.riverCuts.find((c) => Math.abs(c.z - wz.z) < 2.5) ?? bp.riverCuts[0];
+      for (let rb = 0; rb < 14; rb++) {
+        const edgeSign = rb % 2 === 0 ? -1 : 1;
+        const rbx = wz.x + (seededRand(rb * 6.1 + wz.x) - 0.5) * wz.width * 0.84;
+        const meander = matchCut
+          ? riverCutMeander(matchCut, rbx)
+          : { centerZ: wz.z, halfDepth: wz.depth * 0.5, xEdgeFade: 1 };
+        const rbz = meander.centerZ + edgeSign * (meander.halfDepth + 0.35 + seededRand(rb * 3.3) * 0.72);
+        const rgy = groundHeightAt(bp.islandId, rbx, rbz, new Set());
+        if (rgy >= 0.06 && isClearOfProps(rbx, rbz, 1.4, 1.0)) {
+          if (rb % 3 === 0) {
+            buildWoodlandBush(rbx, rbz, rgy, 0.72 + seededRand(rb * 4.9) * 0.38, rb * 2.3 + wz.z);
+          } else {
+            const bankBoulder = new THREE.Mesh(
+              createRealisticRockGeo(reg, 0.44 + seededRand(rb * 2.1) * 0.36, rb + wz.x),
+              mossyRockMat,
+            );
+            bankBoulder.position.set(rbx, rgy + 0.1, rbz);
+            bankBoulder.scale.set(1.18, 0.78, 1.05);
+            setCastAndReceive(bankBoulder, true, true);
+            scene.add(bankBoulder);
+          }
+        }
       }
     }
 

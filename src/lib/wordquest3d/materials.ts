@@ -2,6 +2,7 @@
 // for WordQuest 3D AAA Upgrade. 100% procedural (Zero-404 external assets).
 import * as THREE from "three";
 import type { IslandId } from "@/lib/wordquest";
+import { WORDQUEST_PHOTO_URLS, enhanceOpaquePBRFromPhoto } from "./photoTextures";
 
 export type QualityTier = "auto" | "high" | "eco";
 
@@ -578,7 +579,7 @@ export function makeWaterRippleTexture(
   mode: "ocean" | "waterfall" | "lava" | "gold",
   anisotropy = 4,
 ): THREE.CanvasTexture {
-  const size = 256;
+  const size = mode === "lava" ? 256 : 512;
   const canvas = document.createElement("canvas");
   canvas.width = size;
   canvas.height = size;
@@ -626,9 +627,9 @@ export function makeWaterRippleTexture(
       ctx.strokeStyle = i % 2 === 0 ? "rgba(255,255,255,0.75)" : "rgba(254,240,138,0.55)";
       ctx.lineWidth = 3;
       ctx.beginPath();
-      const y = (i * 15) % size;
+      const y = (i * 22) % size;
       ctx.moveTo(0, y);
-      ctx.bezierCurveTo(64, y - 10, 192, y + 10, size, y);
+      ctx.bezierCurveTo(size * 0.25, y - 12, size * 0.75, y + 12, size, y);
       ctx.stroke();
     }
   } else {
@@ -640,21 +641,32 @@ export function makeWaterRippleTexture(
     ctx.fillRect(0, 0, size, size);
     for (let i = 0; i < 30; i++) {
       ctx.strokeStyle = i % 3 === 0 ? "rgba(255, 255, 255, 0.72)" : "rgba(186, 230, 253, 0.5)";
-      ctx.lineWidth = i % 3 === 0 ? 4 : 2;
+      ctx.lineWidth = i % 3 === 0 ? 4.5 : 2.2;
       ctx.beginPath();
-      const y = (i * 13) % size;
+      const y = (i * 18) % size;
       ctx.moveTo(0, y);
-      ctx.bezierCurveTo(64, y - 9, 192, y + 9, size, y);
+      ctx.bezierCurveTo(size * 0.25, y - 12, size * 0.75, y + 12, size, y);
       ctx.stroke();
     }
   }
 
-  return finalizeTexture(canvas, reg, {
+  const tex = finalizeTexture(canvas, reg, {
     srgb: true,
     repeatX: mode === "waterfall" || mode === "gold" ? 2 : 5,
     repeatY: mode === "waterfall" || mode === "gold" ? 3 : 2,
     anisotropy,
   });
+
+  if (mode !== "lava") {
+    enhanceOpaquePBRFromPhoto({
+      photoUrl: WORDQUEST_PHOTO_URLS.riverWater,
+      colCanvas: canvas,
+      colTex: tex,
+      mode: mode === "gold" ? "water_gold" : "water",
+    });
+  }
+
+  return tex;
 }
 
 export function makeFurTexture(

@@ -1,6 +1,12 @@
 // Cinema 3D visual asset registry, per-island atmospheric presets, and edge-flood alpha cutout helpers
 // for WordQuest — replacing geometric-primitive visuals with cinematic 3D artwork & characters.
 import type { IslandId } from "@/lib/wordquest";
+import meadowForestVistaUrl from "@/assets/images/meadow_forest_vista_1797154391155.jpg";
+import crystalMountainVistaUrl from "@/assets/images/crystal_mountain_vista_1797154390252.jpg";
+import turquoiseLagoonVistaUrl from "@/assets/images/turquoise_lagoon_vista_1797154391725.jpg";
+import skyCitadelVistaUrl from "@/assets/images/sky_citadel_vista_1797154390944.jpg";
+import volcanicPeaksVistaUrl from "@/assets/images/volcanic_peaks_vista_1797154390797.jpg";
+import celestialCosmosVistaUrl from "@/assets/images/celestial_cosmos_vista_1797154391038.jpg";
 
 export type CinemaVfxMode =
   | "sunbeams"
@@ -133,9 +139,9 @@ export const CINEMA_AVATAR_PORTRAITS: Record<string, string> = {
 export const CINEMA_ISLAND_SCENES: Record<IslandId, CinemaIslandSceneConfig> = {
   welcome_island: {
     islandId: "welcome_island",
-    backdropUrl: "/assets/aistudio/1796929818077_7aef7c6a.jpg",
-    altBackdropUrl: "/assets/aistudio/1796929835133_ff6b5ff5.jpg",
-    uvCrop: [0.02, 0.02, 0.98, 0.98],
+    backdropUrl: meadowForestVistaUrl,
+    altBackdropUrl: skyCitadelVistaUrl,
+    uvCrop: [0.0, 0.0, 1.0, 1.0],
     altUvCrop: [0.0, 0.0, 1.0, 1.0],
     isEquirectangular: false,
     vfxMode: "sunbeams",
@@ -150,8 +156,8 @@ export const CINEMA_ISLAND_SCENES: Record<IslandId, CinemaIslandSceneConfig> = {
   },
   forest_of_words: {
     islandId: "forest_of_words",
-    backdropUrl: "/assets/aistudio/1796929832353_1c6bfdd4.jpg",
-    altBackdropUrl: "/assets/aistudio/1796929853401_3e3d8746.jpg",
+    backdropUrl: meadowForestVistaUrl,
+    altBackdropUrl: turquoiseLagoonVistaUrl,
     uvCrop: [0.0, 0.0, 1.0, 1.0],
     altUvCrop: [0.0, 0.0, 1.0, 1.0],
     isEquirectangular: false,
@@ -167,7 +173,7 @@ export const CINEMA_ISLAND_SCENES: Record<IslandId, CinemaIslandSceneConfig> = {
   },
   crystal_mountain: {
     islandId: "crystal_mountain",
-    backdropUrl: "/assets/aistudio/1796929837730_ec6f550b.jpg",
+    backdropUrl: crystalMountainVistaUrl,
     altBackdropUrl: "/assets/aistudio/1796929824098_f4b155e3.jpg",
     uvCrop: [0.0, 0.0, 1.0, 1.0],
     // Crop away bottom-right artist stamp slightly while preserving crystals and dragon
@@ -186,28 +192,27 @@ export const CINEMA_ISLAND_SCENES: Record<IslandId, CinemaIslandSceneConfig> = {
   },
   ocean_of_listening: {
     islandId: "ocean_of_listening",
-    backdropUrl: "/assets/aistudio/1796929840295_f2722140.jpg",
-    altBackdropUrl: "/assets/aistudio/1796929826778_8999e096.jpg",
+    backdropUrl: turquoiseLagoonVistaUrl,
+    altBackdropUrl: meadowForestVistaUrl,
     uvCrop: [0.0, 0.0, 1.0, 1.0],
     altUvCrop: [0.0, 0.0, 1.0, 1.0],
-    isEquirectangular: true,
+    isEquirectangular: false,
     vfxMode: "ocean_mist",
     skyTop: "#0369a1",
     skyHorizon: "#0ea5e9",
     rimTint: "#7dd3fc",
     ambientTint: "#e0f2fe",
     npcPortraitUrls: [CINEMA_CHARACTERS.lexiExplorer, CINEMA_CHARACTERS.archerFox],
-    cutsceneKa: "მოსმენის ოკეანის 360° პანორამა — ლაჟვარდოვან ტალღებზე მცურავი კუნძულები ტივტივებს.",
-    cutsceneEn: "360° Horizon of the Ocean of Listening — floating islands drift above turquoise waves.",
-    cutsceneHe: "אופק 360° של אוקיינוס ההקשבה — איים מרחפים מעל גלי הטורקיז.",
+    cutsceneKa: "მოსმენის ოკეანის პანორამა — ლაჟვარდოვან ტალღებზე მწვანე კლდეები და ჩანჩქერები მოჩანს.",
+    cutsceneEn: "Horizon of the Ocean of Listening — sunlit cliffs and emerald bays shimmer across turquoise waves.",
+    cutsceneHe: "אופק אוקיינוס ההקשבה — צוקים ירוקים ומפלים נוצצים מעל גלי הטורקיז.",
   },
   sentence_castle: {
     islandId: "sentence_castle",
-    backdropUrl: "/assets/aistudio/1796929835133_ff6b5ff5.jpg",
-    altBackdropUrl: "/assets/aistudio/1796929842671_db4a56a3.jpg",
+    backdropUrl: skyCitadelVistaUrl,
+    altBackdropUrl: meadowForestVistaUrl,
     uvCrop: [0.0, 0.0, 1.0, 1.0],
-    // Crop out bottom parchment caption bar cleanly
-    altUvCrop: [0.0, 0.24, 1.0, 1.0],
+    altUvCrop: [0.0, 0.0, 1.0, 1.0],
     isEquirectangular: false,
     vfxMode: "royal_petals",
     skyTop: "#1d4ed8",
@@ -221,7 +226,7 @@ export const CINEMA_ISLAND_SCENES: Record<IslandId, CinemaIslandSceneConfig> = {
   },
   dragons_challenge: {
     islandId: "dragons_challenge",
-    backdropUrl: "/assets/aistudio/1796929821834_d161d354.jpg",
+    backdropUrl: volcanicPeaksVistaUrl,
     altBackdropUrl: "/assets/aistudio/1796929821834_d161d354.jpg",
     uvCrop: [0.0, 0.0, 1.0, 1.0],
     altUvCrop: [0.06, 0.06, 0.94, 0.94],
@@ -239,8 +244,8 @@ export const CINEMA_ISLAND_SCENES: Record<IslandId, CinemaIslandSceneConfig> = {
   },
   legendary_island: {
     islandId: "legendary_island",
-    backdropUrl: "/assets/aistudio/1796929815696_5e3367c0.jpg",
-    altBackdropUrl: "/assets/aistudio/1796929845165_9a01460e.jpg",
+    backdropUrl: celestialCosmosVistaUrl,
+    altBackdropUrl: crystalMountainVistaUrl,
     uvCrop: [0.0, 0.0, 1.0, 1.0],
     altUvCrop: [0.0, 0.0, 1.0, 1.0],
     isEquirectangular: false,
@@ -257,8 +262,8 @@ export const CINEMA_ISLAND_SCENES: Record<IslandId, CinemaIslandSceneConfig> = {
   },
   emerald_sanctuary: {
     islandId: "emerald_sanctuary",
-    backdropUrl: "/assets/aistudio/1796929826778_8999e096.jpg",
-    altBackdropUrl: "/assets/aistudio/1796929840295_f2722140.jpg",
+    backdropUrl: turquoiseLagoonVistaUrl,
+    altBackdropUrl: skyCitadelVistaUrl,
     uvCrop: [0.0, 0.0, 1.0, 1.0],
     altUvCrop: [0.0, 0.0, 1.0, 1.0],
     isEquirectangular: false,
@@ -274,9 +279,9 @@ export const CINEMA_ISLAND_SCENES: Record<IslandId, CinemaIslandSceneConfig> = {
   },
   sky_citadel: {
     islandId: "sky_citadel",
-    backdropUrl: "/assets/aistudio/1796929842671_db4a56a3.jpg",
-    altBackdropUrl: "/assets/aistudio/1796929835133_ff6b5ff5.jpg",
-    uvCrop: [0.0, 0.24, 1.0, 1.0],
+    backdropUrl: skyCitadelVistaUrl,
+    altBackdropUrl: crystalMountainVistaUrl,
+    uvCrop: [0.0, 0.0, 1.0, 1.0],
     altUvCrop: [0.0, 0.0, 1.0, 1.0],
     isEquirectangular: false,
     vfxMode: "royal_petals",
@@ -292,8 +297,8 @@ export const CINEMA_ISLAND_SCENES: Record<IslandId, CinemaIslandSceneConfig> = {
   },
   celestial_nexus: {
     islandId: "celestial_nexus",
-    backdropUrl: "/assets/aistudio/1796929845165_9a01460e.jpg",
-    altBackdropUrl: "/assets/aistudio/1796929815696_5e3367c0.jpg",
+    backdropUrl: celestialCosmosVistaUrl,
+    altBackdropUrl: skyCitadelVistaUrl,
     uvCrop: [0.0, 0.0, 1.0, 1.0],
     altUvCrop: [0.0, 0.0, 1.0, 1.0],
     isEquirectangular: false,

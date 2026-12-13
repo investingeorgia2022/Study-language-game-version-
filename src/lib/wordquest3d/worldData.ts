@@ -2267,6 +2267,40 @@ export function getIslandBlueprint(islandId: IslandId): Island3DBlueprint {
   return ISLAND_BLUEPRINTS[islandId] ?? ISLAND_BLUEPRINTS.welcome_island;
 }
 
+export function riverCutMeander(
+  cut: { x: number; z: number; width: number; depth: number },
+  x: number,
+): { centerZ: number; halfDepth: number; xEdgeFade: number } {
+  // Smooth S-curve meander tapering cleanly near x=0 so bridges cross squarely
+  const bridgeFade = Math.min(1, Math.abs(x) / 6.5);
+  const maxSwing = Math.min(1.42, cut.depth * 0.25);
+  const swing =
+    (Math.sin(x * 0.16 + cut.z * 0.4) * 0.72 + Math.cos(x * 0.33 - cut.z * 0.25) * 0.28) *
+    maxSwing *
+    bridgeFade;
+  const widthWave =
+    1.0 +
+    (Math.sin(x * 0.24 + cut.z * 0.7) * 0.14 + Math.cos(x * 0.47) * 0.08) * bridgeFade;
+  const halfW = cut.width * 0.5;
+  const dx = Math.abs(x - cut.x);
+  // Upstream (-X) tapers smoothly into mossy mountain springhead rocks inside island rim;
+  // downstream (+X) stays open toward the waterfall lip
+  const xLocal = x - cut.x;
+  let xEdgeFade = 1.0;
+  if (xLocal < -halfW + 6.5) {
+    const t = Math.max(0, Math.min(1, (xLocal - (-halfW + 1.5)) / 5.0));
+    xEdgeFade = t * t * (3 - 2 * t);
+  } else if (dx > halfW - 1.5) {
+    const t = Math.max(0, Math.min(1, (halfW - dx) / 1.5));
+    xEdgeFade = t * t * (3 - 2 * t);
+  }
+  return {
+    centerZ: cut.z + swing,
+    halfDepth: cut.depth * 0.5 * widthWave,
+    xEdgeFade,
+  };
+}
+
 /**
  * Analytical terrain & bridge height query used identically by 3D mesh vertex generation
  * and real-time player/enemy ground collision.
@@ -2321,12 +2355,15 @@ export function groundHeightAt(
   }
 
   for (const cut of bp.riverCuts) {
-    if (
-      Math.abs(x - cut.x) <= cut.width * 0.5 &&
-      Math.abs(z - cut.z) <= cut.depth * 0.5
-    ) {
-      const zNorm = 1 - Math.abs(z - cut.z) / (cut.depth * 0.5);
-      h += cut.cut * Math.min(1, zNorm * 1.35);
+    if (Math.abs(x - cut.x) <= cut.width * 0.5) {
+      const { centerZ, halfDepth, xEdgeFade } = riverCutMeander(cut, x);
+      const dz = Math.abs(z - centerZ);
+      if (dz <= halfDepth) {
+        const zNorm = 1 - dz / halfDepth;
+        const t = Math.min(1, zNorm * 1.38);
+        const smoothBank = t * t * (3 - 2 * t);
+        h += cut.cut * smoothBank * xEdgeFade;
+      }
     }
   }
 

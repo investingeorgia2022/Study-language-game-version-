@@ -424,11 +424,11 @@ function createFoxIrisTexture(reg: FoxDisposableRegistry, irisHex: string): THRE
   const warmCollarette = baseColor.clone().lerp(new THREE.Color("#f59e0b"), 0.35);
   const darkLimbal = baseColor.clone().multiplyScalar(0.2);
 
-  const irisGrad = ctx.createRadialGradient(cx, cy, r * 0.14, cx, cy, r);
+  const irisGrad = ctx.createRadialGradient(cx, cy, r * 0.12, cx, cy, r);
   irisGrad.addColorStop(0, `#${brightColor.getHexString()}`);
-  irisGrad.addColorStop(0.32, `#${warmCollarette.getHexString()}`);
-  irisGrad.addColorStop(0.58, `#${baseColor.getHexString()}`);
-  irisGrad.addColorStop(0.86, `#${baseColor.clone().multiplyScalar(0.58).getHexString()}`);
+  irisGrad.addColorStop(0.38, `#${warmCollarette.getHexString()}`);
+  irisGrad.addColorStop(0.64, `#${baseColor.getHexString()}`);
+  irisGrad.addColorStop(0.86, `#${baseColor.clone().multiplyScalar(0.54).getHexString()}`);
   irisGrad.addColorStop(1, `#${darkLimbal.getHexString()}`);
   ctx.fillStyle = irisGrad;
   ctx.fillRect(0, 0, size, size);
@@ -436,15 +436,15 @@ function createFoxIrisTexture(reg: FoxDisposableRegistry, irisHex: string): THRE
   // Fine radial iris stroma fibers & amber collarette depth
   for (let i = 0; i < 280; i++) {
     const ang = (i / 280) * Math.PI * 2 + (seededRand(i * 3.7) - 0.5) * 0.03;
-    const r0 = r * (0.2 + seededRand(i * 5.1) * 0.14);
-    const r1 = r * (0.64 + seededRand(i * 2.9) * 0.27);
+    const r0 = r * (0.28 + seededRand(i * 5.1) * 0.12);
+    const r1 = r * (0.68 + seededRand(i * 2.9) * 0.24);
     const bend = (seededRand(i * 7.1) - 0.5) * 0.08;
     ctx.strokeStyle =
       i % 3 === 0
-        ? `rgba(255,244,205,${0.2 + seededRand(i * 8.3) * 0.22})`
+        ? `rgba(255,244,205,${0.24 + seededRand(i * 8.3) * 0.24})`
         : i % 5 === 0
-          ? `rgba(245,158,11,${0.18 + seededRand(i * 6.7) * 0.16})`
-          : `rgba(18,10,6,${0.2 + seededRand(i * 4.3) * 0.2})`;
+          ? `rgba(245,158,11,${0.22 + seededRand(i * 6.7) * 0.18})`
+          : `rgba(18,10,6,${0.22 + seededRand(i * 4.3) * 0.22})`;
     ctx.lineWidth = 1.0 + seededRand(i * 6.1) * 1.4;
     ctx.beginPath();
     ctx.moveTo(cx + Math.cos(ang) * r0, cy + Math.sin(ang) * r0);
@@ -457,21 +457,40 @@ function createFoxIrisTexture(reg: FoxDisposableRegistry, irisHex: string): THRE
     ctx.stroke();
   }
 
-  // Subtle upper eyelid ambient occlusion + organic wet skylight glint (no plastic sphere beads)
+  // Deep natural oval-round fox pupil centered cleanly on iris
+  const pupilGrad = ctx.createRadialGradient(cx, cy, r * 0.16, cx, cy, r * 0.42);
+  pupilGrad.addColorStop(0, "#080607");
+  pupilGrad.addColorStop(0.78, "#0e0a0b");
+  pupilGrad.addColorStop(1, "rgba(18,10,6,0)");
+  ctx.fillStyle = pupilGrad;
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.scale(0.81, 1);
+  ctx.beginPath();
+  ctx.arc(0, 0, r * 0.42, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  // Subtle upper eyelid ambient occlusion + organic skylight glints
   const lidShadow = ctx.createLinearGradient(0, cy - r, 0, cy + r * 0.15);
-  lidShadow.addColorStop(0, "rgba(10, 8, 6, 0.42)");
+  lidShadow.addColorStop(0, "rgba(10, 8, 6, 0.36)");
   lidShadow.addColorStop(1, "rgba(10, 8, 6, 0)");
   ctx.fillStyle = lidShadow;
   ctx.fillRect(0, 0, size, size);
 
-  // Soft crisp upper-right sky catchlight reflection inside iris cornea
-  const glint = ctx.createRadialGradient(cx + r * 0.25, cy - r * 0.24, 1, cx + r * 0.25, cy - r * 0.24, r * 0.15);
-  glint.addColorStop(0, "rgba(255,255,255,0.88)");
-  glint.addColorStop(0.5, "rgba(255,252,240,0.32)");
+  // Soft crisp upper-right & tiny lower-left sky catchlights
+  const glint = ctx.createRadialGradient(cx + r * 0.24, cy - r * 0.24, 1, cx + r * 0.24, cy - r * 0.24, r * 0.17);
+  glint.addColorStop(0, "rgba(255,255,255,0.95)");
+  glint.addColorStop(0.45, "rgba(255,252,240,0.42)");
   glint.addColorStop(1, "rgba(255,255,255,0)");
   ctx.fillStyle = glint;
   ctx.beginPath();
-  ctx.arc(cx + r * 0.25, cy - r * 0.24, r * 0.15, 0, Math.PI * 2);
+  ctx.arc(cx + r * 0.24, cy - r * 0.24, r * 0.17, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = "rgba(255,252,240,0.52)";
+  ctx.beginPath();
+  ctx.arc(cx - r * 0.22, cy + r * 0.26, r * 0.065, 0, Math.PI * 2);
   ctx.fill();
 
   // Dark limbal outer ring
@@ -484,6 +503,23 @@ function createFoxIrisTexture(reg: FoxDisposableRegistry, irisHex: string): THRE
   const tex = reg.trackTexture(new THREE.CanvasTexture(c));
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
+}
+
+/** Curved forward-facing iris cap with centered planar UVs so radial iris + pupil never rotate off-axis */
+function createCurvedIrisCapGeo(reg: FoxDisposableRegistry, radius = 0.031): THREE.BufferGeometry {
+  const geo = reg.trackGeometry(new THREE.CircleGeometry(radius, 28));
+  const pos = geo.attributes["position"] as THREE.BufferAttribute;
+  const uv = geo.attributes["uv"] as THREE.BufferAttribute;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    const y = pos.getY(i);
+    const rNorm = Math.min(1, Math.hypot(x, y) / Math.max(0.001, radius));
+    const zCurve = Math.sqrt(Math.max(0, 1 - rNorm * rNorm * 0.72)) * radius * 0.42;
+    pos.setZ(i, zCurve);
+    uv.setXY(i, 0.5 + x / (radius * 2.08), 0.5 + y / (radius * 2.08));
+  }
+  geo.computeVertexNormals();
+  return geo;
 }
 
 function createSoftShadowTexture(reg: FoxDisposableRegistry): THREE.CanvasTexture {
@@ -659,6 +695,7 @@ function createSmoothFoxCraniumGeo(
   coatTopHex: string,
   coatCheekHex: string,
   blazeHex: string,
+  blazeWidth = 1.0,
 ): THREE.BufferGeometry {
   const geo = reg.trackGeometry(new THREE.SphereGeometry(0.226, 48, 36));
   const pos = geo.attributes["position"] as THREE.BufferAttribute;
@@ -681,21 +718,21 @@ function createSmoothFoxCraniumGeo(
     const ny = y / 0.226;
     const nz = z / 0.226;
 
-    // Anatomical fox skull: wide fluffy cheek ruffs, tapered brow bridge, subtle eye-socket hollow
-    const cheekSwell = THREE.MathUtils.smoothstep(-ny, -0.04, 0.7) * 0.27;
-    const chinTuck = THREE.MathUtils.smoothstep(-ny, 0.48, 1.0) * 0.17;
-    const eyeSocketL = Math.exp(-((nx - 0.39) ** 2 / 0.055 + (ny - 0.22) ** 2 / 0.045 + (nz - 0.78) ** 2 / 0.08));
-    const eyeSocketR = Math.exp(-((nx + 0.39) ** 2 / 0.055 + (ny - 0.22) ** 2 / 0.045 + (nz - 0.78) ** 2 / 0.08));
-    const socketDepth = (eyeSocketL + eyeSocketR) * 0.017;
+    // Anatomical fox skull: soft heart-shaped cheek ruffs, tapered brow bridge, subtle orbital eye-socket hollows
+    const cheekSwell = THREE.MathUtils.smoothstep(-ny, -0.05, 0.65) * 0.22;
+    const chinTuck = THREE.MathUtils.smoothstep(-ny, 0.44, 1.0) * 0.19;
+    const eyeSocketL = Math.exp(-((nx - 0.37) ** 2 / 0.055 + (ny - 0.19) ** 2 / 0.045 + (nz - 0.78) ** 2 / 0.08));
+    const eyeSocketR = Math.exp(-((nx + 0.37) ** 2 / 0.055 + (ny - 0.19) ** 2 / 0.045 + (nz - 0.78) ** 2 / 0.08));
+    const socketDepth = (eyeSocketL + eyeSocketR) * 0.018;
 
-    x *= 1.04 + cheekSwell - chinTuck * 0.42;
+    x *= 1.02 + cheekSwell - chinTuck * 0.44;
     y *= 0.92;
-    z *= 1.0 + (nz > 0 ? 0.09 * (1 - Math.abs(ny) * 0.45) : 0);
+    z *= 1.0 + (nz > 0 ? 0.08 * (1 - Math.abs(ny) * 0.45) : 0);
     z -= socketDepth;
 
-    // Organic cheek ruff tuft contour along lower side edges
-    const ruffWave = THREE.MathUtils.smoothstep(Math.abs(nx), 0.45, 0.98) * THREE.MathUtils.smoothstep(-ny, -0.1, 0.65);
-    x += Math.sign(nx) * ruffWave * Math.sin(ny * 14) * 0.009;
+    // Subtle sculpted fox cheek-fur flare along jaw contours
+    const ruffWave = THREE.MathUtils.smoothstep(Math.abs(nx), 0.48, 0.96) * THREE.MathUtils.smoothstep(-ny, -0.08, 0.6);
+    x += Math.sign(nx) * ruffWave * Math.sin(ny * 12) * 0.008;
 
     if (ny > 0.45) {
       x *= 0.92;
@@ -703,25 +740,28 @@ function createSmoothFoxCraniumGeo(
 
     pos.setXYZ(i, x, y, z);
 
-    // Painted coat markings: crown highlight, subtle malar tear stripes, and cream cheek/chin ruffs
+    // Smooth fur coat blend: crown highlight, subtle brow depth, soft cream whisker-cheeks & forehead blaze
     const lowerCheekMask =
-      THREE.MathUtils.smoothstep(-ny + (nz > 0 ? 0.14 : -0.16), -0.06, 0.34) *
-      THREE.MathUtils.smoothstep(nz, -0.35, 0.3);
+      THREE.MathUtils.smoothstep(-ny + (nz > 0 ? 0.14 : -0.18), -0.04, 0.32) *
+      THREE.MathUtils.smoothstep(nz, -0.35, 0.28);
+    const bw = Math.max(0.1, blazeWidth);
     const blazeMask =
-      THREE.MathUtils.smoothstep(nz, 0.56, 0.94) *
-      (1 - THREE.MathUtils.smoothstep(Math.abs(nx), 0.04, 0.26)) *
-      THREE.MathUtils.smoothstep(ny, -0.22, 0.64);
-    const tearShade = (eyeSocketL + eyeSocketR) * 0.38;
+      blazeWidth <= 0
+        ? 0
+        : THREE.MathUtils.smoothstep(nz, 0.54, 0.94) *
+          (1 - THREE.MathUtils.smoothstep(Math.abs(nx), 0.04 * bw, 0.22 * bw)) *
+          THREE.MathUtils.smoothstep(ny, -0.2, 0.74);
+    const tearShade = (eyeSocketL + eyeSocketR) * 0.28;
     const malarStripe =
       (Math.exp(-((nx - 0.24) ** 2 / 0.012 + (ny + 0.02) ** 2 / 0.032 + (nz - 0.88) ** 2 / 0.045)) +
         Math.exp(-((nx + 0.24) ** 2 / 0.012 + (ny + 0.02) ** 2 / 0.032 + (nz - 0.88) ** 2 / 0.045))) *
-      0.52;
+      0.34;
 
-    vCol.copy(cTop).lerp(cMid, THREE.MathUtils.smoothstep(ny, 0.15, 0.9) * 0.32);
+    vCol.copy(cTop).lerp(cMid, THREE.MathUtils.smoothstep(ny, 0.15, 0.9) * 0.28);
     vCol.lerp(cDeep, tearShade);
-    vCol.lerp(cCream, Math.max(lowerCheekMask, nz < 0 && ny < -0.55 ? 0.84 : 0));
-    vCol.lerp(cBlaze, blazeMask * 0.85);
-    vCol.lerp(cTear, Math.min(0.65, malarStripe));
+    vCol.lerp(cCream, Math.max(lowerCheekMask, nz < 0 && ny < -0.58 ? 0.82 : 0));
+    vCol.lerp(cBlaze, blazeMask * 0.9);
+    vCol.lerp(cTear, Math.min(0.45, malarStripe));
 
     cols[i * 3] = vCol.r;
     cols[i * 3 + 1] = vCol.g;
@@ -733,24 +773,62 @@ function createSmoothFoxCraniumGeo(
   return geo;
 }
 
-/** Tapered anatomical 3D fox muzzle bridging naturally from between the eyes to the wet rhinarium */
-function createSculptedFoxMuzzleGeo(reg: FoxDisposableRegistry): THREE.BufferGeometry {
-  const geo = reg.trackGeometry(new THREE.SphereGeometry(0.118, 32, 24));
+/** Tapered anatomical 3D fox muzzle with seamlessly painted russet nose-bridge flowing into cream whisker cheeks */
+function createSculptedFoxMuzzleGeo(
+  reg: FoxDisposableRegistry,
+  coatTopHex: string,
+  cheekHex: string,
+  blazeHex: string,
+  blazeWidth = 1.0,
+): THREE.BufferGeometry {
+  const geo = reg.trackGeometry(new THREE.SphereGeometry(0.122, 36, 26));
   const pos = geo.attributes["position"] as THREE.BufferAttribute;
+  const cols = new Float32Array(pos.count * 3);
+  const cTop = new THREE.Color(coatTopHex);
+  const cCream = new THREE.Color(cheekHex);
+  const cBlaze = new THREE.Color(blazeHex);
+  const vCol = new THREE.Color();
+
   for (let i = 0; i < pos.count; i++) {
     let x = pos.getX(i);
     let y = pos.getY(i);
     let z = pos.getZ(i);
 
-    const tz = THREE.MathUtils.clamp((z / 0.118 + 1) * 0.5, 0, 1); // 0=back at face, 1=snout tip
-    const taper = THREE.MathUtils.lerp(1.12, 0.44, Math.pow(tz, 0.92));
-    const bridgeRise = tz > 0.25 ? Math.sin(tz * Math.PI) * 0.008 * THREE.MathUtils.smoothstep(y, 0, 0.08) : 0;
+    const nx = x / 0.122;
+    const ny = y / 0.122;
+    const tz = THREE.MathUtils.clamp((z / 0.122 + 1) * 0.5, 0, 1); // 0=back at skull, 1=snout tip
+    const taper = THREE.MathUtils.lerp(1.16, 0.42, Math.pow(tz, 0.94));
+    const whiskerPadSwell =
+      THREE.MathUtils.smoothstep(tz, 0.25, 0.72) *
+      (1 - THREE.MathUtils.smoothstep(tz, 0.72, 0.98)) *
+      THREE.MathUtils.smoothstep(-ny, -0.1, 0.6) *
+      0.012;
+    const bridgeSlope = tz * 0.015 * (1 - Math.abs(nx) * 0.4);
 
-    x *= taper * 1.06;
-    y = y * taper * 0.72 + bridgeRise;
-    z *= 1.32;
+    x = x * taper * 1.12 + Math.sign(x) * whiskerPadSwell;
+    y = y * taper * 0.76 - bridgeSlope;
+    z *= 1.38;
     pos.setXYZ(i, x, y, z);
+
+    // Seamless nasal bridge shading (russet top ridge tapering cleanly above wet nose tip into cream sides)
+    const bridgeMask =
+      THREE.MathUtils.smoothstep(ny, 0.02, 0.58) *
+      (1 - THREE.MathUtils.smoothstep(tz, 0.52, 0.9)) *
+      (1 - THREE.MathUtils.smoothstep(Math.abs(nx), 0.28, 0.75));
+    const blazeStrip =
+      blazeWidth > 1.25
+        ? THREE.MathUtils.smoothstep(ny, 0.18, 0.65) *
+          (1 - THREE.MathUtils.smoothstep(Math.abs(nx), 0.05, 0.28)) *
+          (1 - THREE.MathUtils.smoothstep(tz, 0.45, 0.85))
+        : 0;
+
+    vCol.copy(cCream).lerp(cTop, bridgeMask * 0.92);
+    vCol.lerp(cBlaze, blazeStrip * 0.88);
+    cols[i * 3] = vCol.r;
+    cols[i * 3 + 1] = vCol.g;
+    cols[i * 3 + 2] = vCol.b;
   }
+  geo.setAttribute("color", new THREE.BufferAttribute(cols, 3));
   geo.computeVertexNormals();
   return geo;
 }
@@ -875,7 +953,7 @@ function createSmoothInnerEarGeo(
   return geo;
 }
 
-/** Smooth continuous bushy S-curved fox tail sweeping gracefully backward (or curled when seated) with shaggy fur plumes */
+/** Smooth continuous bushy S-curved fox tail proportional to torso (or curled cleanly when seated) */
 function createSmoothBushyTailMesh(
   reg: FoxDisposableRegistry,
   coatMat: THREE.MeshStandardMaterial,
@@ -886,71 +964,71 @@ function createSmoothBushyTailMesh(
   curledSeated = false,
 ): THREE.Mesh {
   const cBase = new THREE.Color(baseHex);
-  const cMid = new THREE.Color(baseHex).lerp(new THREE.Color("#c24110"), 0.38);
-  const cBrushBand = new THREE.Color(baseHex).multiplyScalar(0.68);
-  const cWarmTip = new THREE.Color(tipHex).lerp(cMid, 0.22);
+  const cMid = new THREE.Color(baseHex).lerp(new THREE.Color("#c24110"), 0.34);
+  const cBrushBand = new THREE.Color(baseHex).multiplyScalar(0.76);
+  const cWarmTip = new THREE.Color(tipHex).lerp(cMid, 0.2);
   const cTip = new THREE.Color(tipHex);
 
   const pts = curledSeated
     ? [
-        new THREE.Vector3(0, 0.04, 0),
-        new THREE.Vector3(0.18 * lengthScale, -0.02 * lengthScale, -0.22 * lengthScale),
-        new THREE.Vector3(0.36 * lengthScale, -0.04 * lengthScale, -0.02 * lengthScale),
-        new THREE.Vector3(0.42 * lengthScale, -0.02 * lengthScale, 0.24 * lengthScale),
-        new THREE.Vector3(0.32 * lengthScale, 0.02 * lengthScale, 0.44 * lengthScale),
+        new THREE.Vector3(0, 0.02, 0),
+        new THREE.Vector3(0.12 * lengthScale, -0.02 * lengthScale, -0.14 * lengthScale),
+        new THREE.Vector3(0.24 * lengthScale, -0.03 * lengthScale, -0.01 * lengthScale),
+        new THREE.Vector3(0.28 * lengthScale, -0.01 * lengthScale, 0.15 * lengthScale),
+        new THREE.Vector3(0.22 * lengthScale, 0.02 * lengthScale, 0.28 * lengthScale),
       ]
     : [
         new THREE.Vector3(0, 0, 0),
-        new THREE.Vector3(0.05 * lengthScale, -0.1 * lengthScale, -0.28 * lengthScale),
-        new THREE.Vector3(0.14 * lengthScale, -0.14 * lengthScale, -0.6 * lengthScale),
-        new THREE.Vector3(0.22 * lengthScale, -0.04 * lengthScale, -0.92 * lengthScale),
-        new THREE.Vector3(0.26 * lengthScale, 0.09 * lengthScale, -1.16 * lengthScale),
+        new THREE.Vector3(0.03 * lengthScale, -0.05 * lengthScale, -0.17 * lengthScale),
+        new THREE.Vector3(0.08 * lengthScale, -0.04 * lengthScale, -0.36 * lengthScale),
+        new THREE.Vector3(0.13 * lengthScale, 0.04 * lengthScale, -0.54 * lengthScale),
+        new THREE.Vector3(0.15 * lengthScale, 0.14 * lengthScale, -0.69 * lengthScale),
       ];
   const radii = curledSeated
     ? [
-        0.072 * thicknessScale,
-        0.158 * thicknessScale,
-        0.2 * thicknessScale,
-        0.16 * thicknessScale,
-        0.03 * thicknessScale,
+        0.046 * thicknessScale,
+        0.098 * thicknessScale,
+        0.116 * thicknessScale,
+        0.088 * thicknessScale,
+        0.02 * thicknessScale,
       ]
     : [
-        0.068 * thicknessScale,
-        0.18 * thicknessScale,
-        0.252 * thicknessScale,
-        0.208 * thicknessScale,
-        0.03 * thicknessScale,
+        0.044 * thicknessScale,
+        0.098 * thicknessScale,
+        0.118 * thicknessScale,
+        0.092 * thicknessScale,
+        0.02 * thicknessScale,
       ];
   const colors = [cBase, cMid, cBrushBand, cWarmTip, cTip];
-  const geo = createSeamlessPaintedTubeGeo(reg, pts, radii, colors, 44, 28, (u, angle, r) => {
+  const geo = createSeamlessPaintedTubeGeo(reg, pts, radii, colors, 36, 24, (u, angle, r) => {
     const clumpWave =
       1 +
-      (0.11 * Math.sin(angle * 6 + u * 12.5) + 0.055 * Math.cos(angle * 10 - u * 18.0)) *
+      (0.08 * Math.sin(angle * 6 + u * 12.0) + 0.04 * Math.cos(angle * 10 - u * 16.0)) *
         Math.sin(u * Math.PI);
-    return { rx: r * clumpWave * 0.96, ry: r * clumpWave * 1.14 };
+    return { rx: r * clumpWave * 0.96, ry: r * clumpWave * 1.1 };
   });
   const mesh = new THREE.Mesh(geo, coatMat);
-  // Shaggy overlapping fur-tuft plumes along brush mid-body & serrated white-tipped plume end
-  const tuftGeo = createSculptedFurTuftGeo(reg, 0.15 * thicknessScale, 0.058 * thicknessScale);
-  const tuftCount = curledSeated ? 5 : 9;
+  // Subtle tapered fur-tuft plumes hugging tail brush contour
+  const tuftGeo = createSculptedFurTuftGeo(reg, 0.072 * thicknessScale, 0.028 * thicknessScale);
+  const tuftCount = curledSeated ? 4 : 6;
   for (let tf = 0; tf < tuftCount; tf++) {
     const tuft = new THREE.Mesh(tuftGeo, coatMat);
-    const u = 0.22 + tf * (0.7 / Math.max(1, tuftCount - 1));
+    const u = 0.28 + tf * (0.64 / Math.max(1, tuftCount - 1));
     const side = tf % 2 === 0 ? 1 : -1;
     if (curledSeated) {
       tuft.position.set(
-        (0.22 + u * 0.2) * lengthScale,
-        0.02 * thicknessScale,
-        (-0.14 + u * 0.5) * lengthScale,
+        (0.14 + u * 0.13) * lengthScale,
+        0.01 * thicknessScale,
+        (-0.08 + u * 0.3) * lengthScale,
       );
-      tuft.rotation.set(0.3, side * 0.5, -side * 0.72);
+      tuft.rotation.set(0.3, side * 0.45, -side * 0.65);
     } else {
       tuft.position.set(
-        (0.05 + u * 0.2) * lengthScale + side * (u > 0.78 ? 0.07 : 0.14) * thicknessScale,
-        (-0.13 + u * 0.16) * lengthScale,
-        (-0.22 - u * 0.88) * lengthScale,
+        (0.03 + u * 0.11) * lengthScale + side * (u > 0.78 ? 0.038 : 0.072) * thicknessScale,
+        (-0.05 + u * 0.16) * lengthScale,
+        (-0.14 - u * 0.5) * lengthScale,
       );
-      tuft.rotation.set(-0.95, side * 0.36, -side * (u > 0.78 ? 0.32 : 0.58));
+      tuft.rotation.set(-0.98, side * 0.32, -side * (u > 0.78 ? 0.28 : 0.52));
     }
     mesh.add(tuft);
   }
@@ -1028,6 +1106,11 @@ interface HeadBuildSpec {
   irisHex: string;
   browHex: string;
   hasCrestMane?: boolean;
+  crestStyle?: "none" | "spiky" | "flame";
+  browStyle?: "natural" | "furrowed";
+  eyeScale?: number;
+  blazeWidth?: number;
+  noseHex?: string;
   earHeight?: number;
 }
 
@@ -1048,90 +1131,81 @@ function buildExpressiveFoxHeadGroup(
 
   // 1. Anatomical fox cranium with orbital eye sockets, cheek ruffs & forehead blaze
   const cranium = new THREE.Mesh(
-    createSmoothFoxCraniumGeo(reg, spec.coatTopHex, spec.cheekHex, spec.blazeHex),
+    createSmoothFoxCraniumGeo(reg, spec.coatTopHex, spec.cheekHex, spec.blazeHex, spec.blazeWidth ?? 1.0),
     coatMat,
   );
   headPivot.add(cranium);
 
-  // Fluffy cream cheek-ruff fur plumes, temple tufts & sculpted nape tufts for organic natural fox silhouette
-  const ruffGeo = createSculptedFurTuftGeo(reg, 0.115, 0.05);
+  // Sleek swept cheek-ruff fur wisps & sculpted nape tufts framing natural fox jawline
+  const ruffGeo = createSculptedFurTuftGeo(reg, 0.092, 0.036);
   for (const side of [-1, 1] as const) {
     for (let r = 0; r < 4; r++) {
       const ruff = new THREE.Mesh(ruffGeo, r === 0 ? coatMat : creamMat);
-      ruff.position.set(side * (0.192 + r * 0.015), -0.015 - r * 0.03, 0.055 - r * 0.03);
-      ruff.rotation.z = -side * (1.15 + r * 0.2);
-      ruff.rotation.y = side * 0.22;
+      ruff.position.set(side * (0.172 + r * 0.011), -0.016 - r * 0.025, 0.052 - r * 0.026);
+      ruff.rotation.set(-0.26, side * 0.52, -side * (1.16 + r * 0.16));
       headPivot.add(ruff);
     }
   }
-  const napeGeo = createSculptedFurTuftGeo(reg, 0.105, 0.044);
+  const napeGeo = createSculptedFurTuftGeo(reg, 0.092, 0.038);
   for (let np = 0; np < 5; np++) {
     const nape = new THREE.Mesh(napeGeo, coatMat);
-    nape.position.set((np - 2) * 0.055, -0.085 - Math.abs(np - 2) * 0.01, -0.175);
+    nape.position.set((np - 2) * 0.05, -0.085 - Math.abs(np - 2) * 0.01, -0.172);
     nape.rotation.x = -2.28;
     nape.rotation.z = (np - 2) * 0.18;
     headPivot.add(nape);
   }
 
-  // 2. Sculpted tapered fox muzzle + smooth russet nasal bridge + anatomical whisker pads extending cleanly forward (+Z)
-  const muzzle = new THREE.Mesh(createSculptedFoxMuzzleGeo(reg), creamMat);
-  muzzle.position.set(0, -0.054, 0.158);
-  headPivot.add(muzzle);
-
-  const nasalBridge = new THREE.Mesh(
-    reg.trackGeometry(new THREE.SphereGeometry(0.068, 18, 14)),
+  // 2. Unified painted fox muzzle + tucked anatomical chin extending cleanly forward (+Z)
+  const muzzle = new THREE.Mesh(
+    createSculptedFoxMuzzleGeo(reg, spec.coatTopHex, spec.cheekHex, spec.blazeHex, spec.blazeWidth ?? 1.0),
     coatMat,
   );
-  nasalBridge.scale.set(0.86, 0.62, 1.85);
-  nasalBridge.position.set(0, -0.018, 0.185);
-  nasalBridge.rotation.x = 0.22;
-  headPivot.add(nasalBridge);
+  muzzle.position.set(0, -0.044, 0.148);
+  headPivot.add(muzzle);
 
-  for (const side of [-1, 1] as const) {
-    const pad = new THREE.Mesh(
-      reg.trackGeometry(new THREE.SphereGeometry(0.054, 18, 14)),
-      creamMat,
-    );
-    pad.scale.set(1.12, 0.78, 1.06);
-    pad.position.set(side * 0.036, -0.07, 0.214);
-    headPivot.add(pad);
-  }
+  const lowerJaw = new THREE.Mesh(
+    reg.trackGeometry(new THREE.SphereGeometry(0.066, 18, 12)),
+    creamMat,
+  );
+  lowerJaw.scale.set(0.95, 0.52, 1.38);
+  lowerJaw.position.set(0, -0.095, 0.184);
+  headPivot.add(lowerJaw);
 
   // 3. Pebbled wet leather rhinarium (nose) + cleft philtrum + whisker follicle stipple + tapered vibrissae
   const noseMaps = createNoseLeatherMaps(reg);
   const noseMat = reg.trackMaterial(
     quality.enablePhysicalMaterials
       ? new THREE.MeshPhysicalMaterial({
-          color: "#141316",
-          bumpMap: noseMaps.bumpMap,
-          bumpScale: 0.016,
-          roughnessMap: noseMaps.roughnessMap,
-          roughness: 0.28,
-          clearcoat: 0.9,
-          clearcoatRoughness: 0.12,
-        })
-      : new THREE.MeshStandardMaterial({
-          color: "#141316",
+          color: spec.noseHex ?? "#1a1514",
           bumpMap: noseMaps.bumpMap,
           bumpScale: 0.014,
+          roughnessMap: noseMaps.roughnessMap,
+          roughness: 0.26,
+          clearcoat: 0.72,
+          clearcoatRoughness: 0.16,
+        })
+      : new THREE.MeshStandardMaterial({
+          color: spec.noseHex ?? "#1a1514",
+          bumpMap: noseMaps.bumpMap,
+          bumpScale: 0.012,
           roughness: 0.28,
         }),
   );
   const nose = new THREE.Mesh(createSculptedRhinariumGeo(reg), noseMat);
-  nose.position.set(0, -0.032, 0.308);
+  nose.position.set(0, -0.036, 0.304);
   headPivot.add(nose);
 
   const smileMat = reg.trackMaterial(
-    new THREE.MeshStandardMaterial({ color: "#261812", roughness: 0.72 }),
+    new THREE.MeshStandardMaterial({ color: "#2d1d17", roughness: 0.7 }),
   );
   const philtrumGeo = reg.trackGeometry(
     new THREE.TubeGeometry(
       new THREE.CatmullRomCurve3([
-        new THREE.Vector3(0, -0.054, 0.302),
-        new THREE.Vector3(0, -0.078, 0.292),
+        new THREE.Vector3(0, -0.056, 0.296),
+        new THREE.Vector3(0, -0.078, 0.286),
       ]),
       6,
-      0.0028,
+      0.0024,
       6,
       false,
     ),
@@ -1141,12 +1215,12 @@ function buildExpressiveFoxHeadGroup(
   const smileGeo = reg.trackGeometry(
     new THREE.TubeGeometry(
       new THREE.CatmullRomCurve3([
-        new THREE.Vector3(-0.044, -0.076, 0.264),
-        new THREE.Vector3(0, -0.086, 0.289),
-        new THREE.Vector3(0.044, -0.076, 0.264),
+        new THREE.Vector3(-0.042, -0.075, 0.256),
+        new THREE.Vector3(0, -0.084, 0.285),
+        new THREE.Vector3(0.042, -0.075, 0.256),
       ]),
       14,
-      0.0028,
+      0.0024,
       8,
       false,
     ),
@@ -1211,27 +1285,55 @@ function buildExpressiveFoxHeadGroup(
     }
   }
 
-  // 4. Optional Kitsune/Hero fluffy head crest tuft (sculpted smooth plumes, zero flat planes)
-  if (spec.hasCrestMane) {
-    const crestTuftGeo = createSculptedFurTuftGeo(reg, 0.12, 0.045);
-    for (let c = 0; c < 3; c++) {
-      const plume = new THREE.Mesh(crestTuftGeo, coatMat);
-      plume.position.set((c - 1) * 0.036, 0.185, 0.04 - c * 0.02);
-      plume.rotation.set(0.38, (c - 1) * 0.18, 0);
+  // 4. Hero crest/mane spikes (Knight's 3 orange crown spikes or Samurai's swept flame-orange kitsune crest + cheek mane)
+  const crestMode = spec.crestStyle ?? (spec.hasCrestMane ? "flame" : "none");
+  if (crestMode === "spiky") {
+    const spikeMat = reg.trackMaterial(
+      new THREE.MeshStandardMaterial({ color: spec.coatTopHex, roughness: 0.78 }),
+    );
+    const spikeGeo = createSculptedFurTuftGeo(reg, 0.11, 0.036);
+    for (let c = 0; c < 4; c++) {
+      const spike = new THREE.Mesh(spikeGeo, spikeMat);
+      spike.position.set((c - 1.5) * 0.026, 0.185 + (c === 1 || c === 2 ? 0.022 : 0), 0.03 - c * 0.012);
+      spike.rotation.set(0.24, (c - 1.5) * 0.12, -(c - 1.5) * 0.16);
+      headPivot.add(spike);
+    }
+  } else if (crestMode === "flame") {
+    const flameMat = reg.trackMaterial(
+      new THREE.MeshStandardMaterial({ color: "#e5631c", roughness: 0.74 }),
+    );
+    const flameTuftGeo = createSculptedFurTuftGeo(reg, 0.165, 0.048);
+    for (let c = 0; c < 5; c++) {
+      const plume = new THREE.Mesh(flameTuftGeo, flameMat);
+      const spread = c - 2;
+      plume.position.set(spread * 0.024, 0.155 + (2 - Math.abs(spread)) * 0.02, 0.095 - c * 0.018);
+      plume.rotation.set(-0.34, spread * 0.14, -spread * 0.18);
       headPivot.add(plume);
+    }
+    const cheekFlameGeo = createSculptedFurTuftGeo(reg, 0.13, 0.042);
+    for (const side of [-1, 1] as const) {
+      for (let cf = 0; cf < 3; cf++) {
+        const cfMesh = new THREE.Mesh(cheekFlameGeo, flameMat);
+        cfMesh.position.set(side * (0.215 + cf * 0.012), 0.075 - cf * 0.068, 0.025 - cf * 0.016);
+        cfMesh.rotation.set(0.18, side * 0.28, -side * (0.72 + cf * 0.28));
+        headPivot.add(cfMesh);
+      }
     }
   }
 
-  // 5. Realistic glossy amber fox eyes: recessed natural sockets, warm golden-amber iris, physical wet cornea (zero protruding plastic beads)
+  // 5. Expressive luminous fox eyes: centered forward-UV radial iris dome, warm sclera, physical wet cornea
   const irisTex = createFoxIrisTexture(reg, spec.irisHex);
+  const irisCapGeo = createCurvedIrisCapGeo(reg, 0.031);
   const scleraMat = reg.trackMaterial(
-    new THREE.MeshStandardMaterial({ color: "#cfc4b2", roughness: 0.34, metalness: 0 }),
+    new THREE.MeshStandardMaterial({ color: "#f3ede2", roughness: 0.28, metalness: 0 }),
   );
   const irisMat = reg.trackMaterial(
     new THREE.MeshStandardMaterial({
       map: irisTex,
       roughness: 0.18,
       metalness: 0.02,
+      emissive: new THREE.Color(spec.irisHex),
+      emissiveIntensity: 0.08,
     }),
   );
   const corneaMat = reg.trackMaterial(
@@ -1242,79 +1344,70 @@ function buildExpressiveFoxHeadGroup(
           metalness: 0.0,
           clearcoat: 1.0,
           clearcoatRoughness: 0.015,
-          envMapIntensity: 1.85,
-          ior: 1.44,
+          envMapIntensity: 1.75,
+          ior: 1.42,
           transparent: true,
-          opacity: 0.22,
+          opacity: 0.18,
           depthWrite: false,
         })
       : new THREE.MeshStandardMaterial({
           color: "#ffffff",
           roughness: 0.03,
           transparent: true,
-          opacity: 0.16,
+          opacity: 0.14,
           depthWrite: false,
         }),
   );
-  const pupilMat = reg.trackMaterial(
-    new THREE.MeshStandardMaterial({ color: "#090708", roughness: 0.08 }),
-  );
   const canthusMat = reg.trackMaterial(
-    new THREE.MeshStandardMaterial({ color: "#17110e", roughness: 0.45 }),
+    new THREE.MeshStandardMaterial({ color: "#221712", roughness: 0.45 }),
   );
   const lidMat = reg.trackMaterial(
     new THREE.MeshStandardMaterial({ color: spec.coatTopHex, roughness: 0.8 }),
   );
 
+  const browBarMat = reg.trackMaterial(
+    new THREE.MeshStandardMaterial({ color: spec.browHex, roughness: 0.72 }),
+  );
+  const eyeScale = spec.eyeScale ?? 1.0;
+
   const buildEye = (side: -1 | 1): THREE.Mesh => {
     const socket = new THREE.Group();
-    socket.position.set(side * 0.081, 0.048, 0.175);
-    socket.rotation.y = side * 0.26;
-    socket.rotation.x = -0.05;
-    socket.rotation.z = -side * 0.13;
+    socket.position.set(side * 0.077, 0.044, 0.179);
+    socket.rotation.y = side * 0.21;
+    socket.rotation.x = -0.04;
+    socket.rotation.z = -side * 0.09;
+    socket.scale.setScalar(eyeScale);
 
     const eyeball = new THREE.Mesh(
       reg.trackGeometry(new THREE.SphereGeometry(0.041, 22, 18)),
       scleraMat,
     );
-    eyeball.scale.set(1.04, 0.84, 0.78);
+    eyeball.scale.set(1.04, 0.88, 0.78);
     socket.add(eyeball);
 
-    const iris = new THREE.Mesh(
-      reg.trackGeometry(new THREE.SphereGeometry(0.037, 22, 18)),
-      irisMat,
-    );
-    iris.scale.set(0.96, 0.88, 0.62);
-    iris.position.set(side * -0.003, 0, 0.018);
+    const iris = new THREE.Mesh(irisCapGeo, irisMat);
+    iris.scale.set(0.96, 0.94, 0.88);
+    iris.position.set(side * -0.002, 0, 0.025);
     socket.add(iris);
-
-    // Authentic wild fox vertical-almond pupil
-    const pupil = new THREE.Mesh(
-      reg.trackGeometry(new THREE.SphereGeometry(0.018, 16, 14)),
-      pupilMat,
-    );
-    pupil.scale.set(0.56, 1.0, 0.54);
-    pupil.position.set(side * -0.003, 0, 0.031);
-    socket.add(pupil);
 
     // Glossy refractive wet cornea dome catching real scene highlights naturally
     const cornea = new THREE.Mesh(
-      reg.trackGeometry(new THREE.SphereGeometry(0.0425, 22, 18)),
+      reg.trackGeometry(new THREE.SphereGeometry(0.0422, 22, 18)),
       corneaMat,
     );
-    cornea.scale.set(1.05, 0.86, 0.81);
+    cornea.scale.set(1.05, 0.9, 0.82);
     socket.add(cornea);
 
-    // Subtle dark almond fox canthus rims hugging the eyelid cleanly
+    // Graceful dark almond fox lash line with gentle upturned outer sweep
     const lashCurve = createSeamlessPaintedTubeGeo(
       reg,
       [
-        new THREE.Vector3(-0.043, 0.003, 0.008),
-        new THREE.Vector3(0, 0.036, 0.023),
-        new THREE.Vector3(0.043, 0.003, 0.008),
+        new THREE.Vector3(-0.041, 0.002, 0.008),
+        new THREE.Vector3(0, 0.036, 0.024),
+        new THREE.Vector3(0.043, 0.007, 0.008),
       ],
-      [0.0018, 0.0036, 0.0018],
-      [new THREE.Color("#17110e"), new THREE.Color("#110d0b"), new THREE.Color("#17110e")],
+      [0.0014, 0.003, 0.0018],
+      [new THREE.Color("#221712"), new THREE.Color("#160f0c"), new THREE.Color("#221712")],
       12,
       8,
     );
@@ -1323,12 +1416,12 @@ function buildExpressiveFoxHeadGroup(
     const lowerRimCurve = createSeamlessPaintedTubeGeo(
       reg,
       [
-        new THREE.Vector3(-0.041, -0.001, 0.008),
-        new THREE.Vector3(0, -0.032, 0.022),
-        new THREE.Vector3(0.041, -0.001, 0.008),
+        new THREE.Vector3(-0.039, -0.001, 0.009),
+        new THREE.Vector3(0, -0.031, 0.023),
+        new THREE.Vector3(0.039, -0.001, 0.009),
       ],
-      [0.0014, 0.0025, 0.0014],
-      [new THREE.Color("#1b1411"), new THREE.Color("#150f0d"), new THREE.Color("#1b1411")],
+      [0.0009, 0.0014, 0.0009],
+      [new THREE.Color("#2c1e18"), new THREE.Color("#261a14"), new THREE.Color("#2c1e18")],
       12,
       8,
     );
@@ -1343,15 +1436,31 @@ function buildExpressiveFoxHeadGroup(
     lid.scale.y = 0.08;
     socket.add(lid);
 
-    // Subtle natural recessed fur orbital ridge (replaces cartoon eyeliner brow)
-    const orbitalRidge = new THREE.Mesh(
-      reg.trackGeometry(new THREE.SphereGeometry(0.036, 14, 10)),
-      coatMat,
-    );
-    orbitalRidge.scale.set(1.38, 0.32, 0.52);
-    orbitalRidge.position.set(0, 0.044, 0.012);
-    orbitalRidge.rotation.z = side * -0.1;
-    socket.add(orbitalRidge);
+    if (spec.browStyle === "furrowed") {
+      // Bold expressive furrowed knight eyebrows (Ref Image 3)
+      const browCurve = createSeamlessPaintedTubeGeo(
+        reg,
+        [
+          new THREE.Vector3(-side * 0.046, 0.038, 0.025),
+          new THREE.Vector3(0, 0.056, 0.029),
+          new THREE.Vector3(side * 0.044, 0.046, 0.02),
+        ],
+        [0.007, 0.011, 0.006],
+        [new THREE.Color(spec.browHex), new THREE.Color(spec.browHex), new THREE.Color(spec.browHex)],
+        10,
+        8,
+      );
+      socket.add(new THREE.Mesh(browCurve, browBarMat));
+    } else {
+      const orbitalRidge = new THREE.Mesh(
+        reg.trackGeometry(new THREE.SphereGeometry(0.036, 14, 10)),
+        coatMat,
+      );
+      orbitalRidge.scale.set(1.38, 0.32, 0.52);
+      orbitalRidge.position.set(0, 0.044, 0.012);
+      orbitalRidge.rotation.z = side * -0.1;
+      socket.add(orbitalRidge);
+    }
 
     headPivot.add(socket);
     return lid;
@@ -1360,7 +1469,7 @@ function buildExpressiveFoxHeadGroup(
   const eyelidL = buildEye(1);
   const eyelidR = buildEye(-1);
 
-  // 6. Tall upright alert fox ears set close on crown with charcoal backs & plush cream inner hair tufts
+  // 6. Upright alert fox ears set harmonically on crown with charcoal backs & plush cream inner hair tufts
   const earInnerMat = reg.trackMaterial(
     new THREE.MeshStandardMaterial({ color: spec.earInnerHex, roughness: 0.88 }),
   );
@@ -1372,15 +1481,15 @@ function buildExpressiveFoxHeadGroup(
     0.82,
     true,
   );
-  const earH = (spec.earHeight ?? 0.34) * 1.12;
-  const earOuterGeo = createSmoothFoxEarGeo(reg, spec.earOuterHex, spec.earTipHex, earH, 0.09);
+  const earH = (spec.earHeight ?? 0.34) * 1.02;
+  const earOuterGeo = createSmoothFoxEarGeo(reg, spec.earOuterHex, spec.earTipHex, earH, 0.088);
   const earInnerGeo = createSmoothInnerEarGeo(reg, earH * 0.74, 0.054);
-  const earTuftGeo = createSculptedFurTuftGeo(reg, 0.095, 0.026);
+  const earTuftGeo = createSculptedFurTuftGeo(reg, 0.082, 0.024);
 
   const buildEar = (side: -1 | 1): THREE.Group => {
     const earG = new THREE.Group();
-    earG.position.set(side * 0.088, 0.172, -0.016);
-    earG.rotation.z = -side * 0.09;
+    earG.position.set(side * 0.086, 0.164, -0.016);
+    earG.rotation.z = -side * 0.11;
     earG.rotation.y = side * 0.15;
     earG.rotation.x = 0.04;
 
@@ -1406,7 +1515,7 @@ function buildExpressiveFoxHeadGroup(
   return { headPivot, earL, earR, eyelidL, eyelidR };
 }
 
-/** Quadruped Explorer Fox Rig ("explorer") */
+/** Quadruped Explorer Fox Rig ("explorer") — matches Ref Image 1 (red backpack, blue collar + badge, charcoal chest harness & socks) */
 function createQuadrupedExplorerFoxRig(
   reg: FoxDisposableRegistry,
   quality: QualityProfile,
@@ -1414,9 +1523,10 @@ function createQuadrupedExplorerFoxRig(
   coatMat: THREE.MeshStandardMaterial,
   creamMat: THREE.MeshStandardMaterial,
 ): ExplorerFox3DRig {
-  const scarfMaps = createWovenFabricMaps(reg, "#2674a8", "#6fb8e8", anisotropy);
-  const packMaps = createWovenFabricMaps(reg, "#783a24", "#a85a3a", anisotropy);
-  const bootMaps = createWovenFabricMaps(reg, "#38414d", "#5b6575", anisotropy);
+  const scarfMaps = createWovenFabricMaps(reg, "#2682be", "#6cc4f2", anisotropy);
+  const packMaps = createWovenFabricMaps(reg, "#c92a2a", "#ef4444", anisotropy);
+  const packFlapMaps = createWovenFabricMaps(reg, "#991b1b", "#dc2626", anisotropy);
+  const bootMaps = createWovenFabricMaps(reg, "#353d47", "#525c6a", anisotropy);
 
   const scarfMat = reg.trackMaterial(
     quality.enablePhysicalMaterials
@@ -1424,25 +1534,39 @@ function createQuadrupedExplorerFoxRig(
           map: scarfMaps.map,
           bumpMap: scarfMaps.bumpMap,
           bumpScale: 0.02,
-          roughness: 0.8,
+          roughness: 0.78,
           sheen: 0.45,
           sheenColor: new THREE.Color("#93c5fd"),
         })
-      : new THREE.MeshStandardMaterial({ map: scarfMaps.map, roughness: 0.8 }),
+      : new THREE.MeshStandardMaterial({ map: scarfMaps.map, roughness: 0.78 }),
   );
   const packMat = reg.trackMaterial(
     new THREE.MeshStandardMaterial({
       map: packMaps.map,
       bumpMap: packMaps.bumpMap,
       bumpScale: 0.024,
+      roughness: 0.68,
+    }),
+  );
+  const packFlapMat = reg.trackMaterial(
+    new THREE.MeshStandardMaterial({
+      map: packFlapMaps.map,
+      bumpMap: packFlapMaps.bumpMap,
+      bumpScale: 0.024,
       roughness: 0.72,
     }),
   );
   const harnessMat = reg.trackMaterial(
-    new THREE.MeshStandardMaterial({ map: bootMaps.map, color: "#434c59", roughness: 0.65 }),
+    new THREE.MeshStandardMaterial({ map: bootMaps.map, color: "#3d4551", roughness: 0.62 }),
   );
-  const brassMat = reg.trackMaterial(
-    new THREE.MeshStandardMaterial({ color: "#ca9432", roughness: 0.38, metalness: 0.76 }),
+  const buckleMetalMat = reg.trackMaterial(
+    new THREE.MeshStandardMaterial({ color: "#94a3b8", roughness: 0.36, metalness: 0.68 }),
+  );
+  const patchWhiteMat = reg.trackMaterial(
+    new THREE.MeshStandardMaterial({ color: "#f8fafc", roughness: 0.65 }),
+  );
+  const patchYellowMat = reg.trackMaterial(
+    new THREE.MeshStandardMaterial({ color: "#facc15", roughness: 0.52 }),
   );
 
   const root = new THREE.Group();
@@ -1464,9 +1588,9 @@ function createQuadrupedExplorerFoxRig(
   bodyPivot.position.y = 0.44;
   root.add(bodyPivot);
 
-  const cCopper = new THREE.Color("#d95716");
-  const cSpineDeep = new THREE.Color("#b03d10");
-  const cWarm = new THREE.Color("#e87028");
+  const cCopper = new THREE.Color("#d95b16");
+  const cSpineDeep = new THREE.Color("#b44112");
+  const cWarm = new THREE.Color("#eb752a");
 
   const torsoGeo = createSeamlessPaintedTubeGeo(
     reg,
@@ -1490,126 +1614,168 @@ function createQuadrupedExplorerFoxRig(
   );
   bodyPivot.add(new THREE.Mesh(torsoGeo, coatMat));
 
-  // Fluffy layered silver-cream chest bib + dorsal neck fur ruff matching Ref Photo 3 richness
+  // Fluffy layered cream chest bib + dorsal neck fur ruff
   const chestRuff = new THREE.Mesh(
-    reg.trackGeometry(new THREE.SphereGeometry(0.152, 22, 16)),
+    reg.trackGeometry(new THREE.SphereGeometry(0.15, 22, 16)),
     creamMat,
   );
-  chestRuff.scale.set(0.96, 1.28, 0.9);
+  chestRuff.scale.set(0.94, 1.24, 0.88);
   chestRuff.position.set(0, 0.12, 0.258);
   bodyPivot.add(chestRuff);
 
   const neckFurCollar = new THREE.Mesh(
-    reg.trackGeometry(new THREE.SphereGeometry(0.148, 22, 16)),
+    reg.trackGeometry(new THREE.SphereGeometry(0.146, 22, 16)),
     coatMat,
   );
-  neckFurCollar.scale.set(1.08, 0.96, 1.1);
+  neckFurCollar.scale.set(1.08, 0.94, 1.08);
   neckFurCollar.position.set(0, 0.29, 0.27);
   bodyPivot.add(neckFurCollar);
 
-  const chestTuftGeo = createSculptedFurTuftGeo(reg, 0.1, 0.04);
+  const chestTuftGeo = createSculptedFurTuftGeo(reg, 0.095, 0.038);
   for (let ct = 0; ct < 7; ct++) {
     const cTuft = new THREE.Mesh(chestTuftGeo, creamMat);
     const colOff = ct - 3;
-    cTuft.position.set(colOff * 0.028, 0.01 + Math.abs(colOff) * 0.022, 0.336 - Math.abs(colOff) * 0.009);
+    cTuft.position.set(colOff * 0.026, 0.01 + Math.abs(colOff) * 0.02, 0.332 - Math.abs(colOff) * 0.008);
     cTuft.rotation.set(2.45, 0, colOff * 0.18);
     bodyPivot.add(cTuft);
   }
 
   // Sculpted shoulder & hindquarter fur tufts for natural wild-fox coat silhouette
-  const flankTuftGeo = createSculptedFurTuftGeo(reg, 0.11, 0.046);
+  const flankTuftGeo = createSculptedFurTuftGeo(reg, 0.105, 0.044);
   for (const side of [-1, 1] as const) {
     const shoulderTuft = new THREE.Mesh(flankTuftGeo, coatMat);
-    shoulderTuft.position.set(side * 0.158, 0.13, 0.21);
+    shoulderTuft.position.set(side * 0.156, 0.13, 0.21);
     shoulderTuft.rotation.set(2.15, side * 0.35, -side * 0.82);
     bodyPivot.add(shoulderTuft);
 
     const haunchTuft = new THREE.Mesh(flankTuftGeo, coatMat);
-    haunchTuft.position.set(side * 0.155, 0.01, -0.22);
+    haunchTuft.position.set(side * 0.154, 0.01, -0.22);
     haunchTuft.rotation.set(2.25, -side * 0.3, -side * 0.86);
     bodyPivot.add(haunchTuft);
   }
 
-  // Sleek explorer neckerchief tucked cleanly under chin
-  const collarScarf = new THREE.Mesh(
-    reg.trackGeometry(new THREE.TorusGeometry(0.128, 0.032, 14, 26)),
+  // Sky-Blue Folded Double-Collar Neckerchief + White Lapel Fox Patch Tag (Ref Image 1)
+  const collarUpper = new THREE.Mesh(
+    reg.trackGeometry(new THREE.TorusGeometry(0.142, 0.038, 14, 28)),
     scarfMat,
   );
-  collarScarf.position.set(0, 0.23, 0.285);
-  collarScarf.rotation.x = Math.PI * 0.42;
-  bodyPivot.add(collarScarf);
+  collarUpper.position.set(0, 0.272, 0.285);
+  collarUpper.rotation.x = Math.PI * 0.44;
+  bodyPivot.add(collarUpper);
 
-  const scarfFold = new THREE.Mesh(
-    reg.trackGeometry(new THREE.SphereGeometry(0.052, 14, 12)),
+  const collarLower = new THREE.Mesh(
+    reg.trackGeometry(new THREE.TorusGeometry(0.154, 0.036, 14, 28)),
     scarfMat,
   );
-  scarfFold.scale.set(1.32, 0.88, 0.82);
-  scarfFold.position.set(0, 0.17, 0.348);
-  bodyPivot.add(scarfFold);
+  collarLower.position.set(0, 0.225, 0.29);
+  collarLower.rotation.x = Math.PI * 0.46;
+  bodyPivot.add(collarLower);
 
-  const scarfTailGeo = createSeamlessPaintedTubeGeo(
-    reg,
-    [
-      new THREE.Vector3(0.05, 0.21, 0.22),
-      new THREE.Vector3(0.13, 0.22, 0.09),
-      new THREE.Vector3(0.16, 0.2, -0.05),
-    ],
-    [0.03, 0.036, 0.012],
-    [new THREE.Color("#ffffff"), new THREE.Color("#ffffff"), new THREE.Color("#dbeafe")],
-    10,
-    10,
+  const lapelBadge = new THREE.Mesh(
+    reg.trackGeometry(new THREE.BoxGeometry(0.042, 0.022, 0.012)),
+    patchWhiteMat,
   );
-  bodyPivot.add(new THREE.Mesh(scarfTailGeo, scarfMat));
+  lapelBadge.position.set(-0.072, 0.228, 0.412);
+  lapelBadge.rotation.y = -0.36;
+  bodyPivot.add(lapelBadge);
 
-  // Head anchored tightly onto neck top with taller dark-backed red fox ears
+  // Dark Charcoal Chest Harness with Vertical Straps & Central Plastic/Metal Buckle Clasp (Ref Image 1)
+  for (const side of [-1, 1] as const) {
+    const chestStrapCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(side * 0.068, 0.23, 0.34),
+      new THREE.Vector3(side * 0.078, 0.12, 0.368),
+      new THREE.Vector3(side * 0.072, 0.01, 0.25),
+      new THREE.Vector3(side * 0.095, -0.03, 0.08),
+    ]);
+    bodyPivot.add(
+      new THREE.Mesh(reg.trackGeometry(new THREE.TubeGeometry(chestStrapCurve, 14, 0.016, 8, false)), harnessMat),
+    );
+  }
+  const chestBridge = new THREE.Mesh(
+    reg.trackGeometry(new THREE.BoxGeometry(0.15, 0.046, 0.026)),
+    harnessMat,
+  );
+  chestBridge.position.set(0, 0.115, 0.366);
+  bodyPivot.add(chestBridge);
+
+  const centerClasp = new THREE.Mesh(
+    reg.trackGeometry(new THREE.BoxGeometry(0.056, 0.048, 0.032)),
+    buckleMetalMat,
+  );
+  centerClasp.position.set(0, 0.115, 0.372);
+  bodyPivot.add(centerClasp);
+
+  // Head anchored tightly onto neck top with wide white forehead blaze & wide fluffy white cheeks (Ref Image 1)
   const head = buildExpressiveFoxHeadGroup(reg, quality, coatMat, creamMat, {
-    coatTopHex: "#dc5a18",
-    cheekHex: "#fff7ea",
-    blazeHex: "#fff9ef",
-    earOuterHex: "#d65214",
-    earTipHex: "#191514",
+    coatTopHex: "#de5d18",
+    cheekHex: "#fff9f0",
+    blazeHex: "#ffffff",
+    earOuterHex: "#d85615",
+    earTipHex: "#241d1a",
     earInnerHex: "#fae3d0",
-    irisHex: "#b45309",
-    browHex: "#7c300f",
-    earHeight: 0.34,
+    irisHex: "#2e4632",
+    browHex: "#82330f",
+    blazeWidth: 1.48,
+    earHeight: 0.33,
   });
   head.headPivot.position.set(0, 0.37, 0.31);
   bodyPivot.add(head.headPivot);
 
-  // Compact Contoured Leather/Canvas Expedition Pack resting cleanly on upper back
+  // Vivid Crimson-Red Explorer Backpack resting cleanly on upper back (Ref Image 1)
   const backpack = new THREE.Group();
-  backpack.position.set(0, 0.18, -0.05);
+  backpack.position.set(0, 0.195, -0.04);
+
   const packBody = new THREE.Mesh(
-    reg.trackGeometry(new THREE.CapsuleGeometry(0.1, 0.12, 10, 18)),
+    reg.trackGeometry(new THREE.BoxGeometry(0.24, 0.2, 0.22)),
     packMat,
   );
-  packBody.scale.set(1.06, 0.94, 0.72);
+  packBody.position.set(0, 0, 0);
   backpack.add(packBody);
 
-  const packFlap = new THREE.Mesh(
-    reg.trackGeometry(new THREE.SphereGeometry(0.096, 16, 12)),
-    packMat,
+  const packTopDome = new THREE.Mesh(
+    reg.trackGeometry(new THREE.CapsuleGeometry(0.098, 0.08, 10, 16)),
+    packFlapMat,
   );
-  packFlap.scale.set(1.12, 0.54, 0.76);
-  packFlap.position.set(0, 0.08, -0.01);
-  backpack.add(packFlap);
+  packTopDome.rotation.z = Math.PI / 2;
+  packTopDome.scale.set(0.95, 1.0, 1.05);
+  packTopDome.position.set(0, 0.088, 0);
+  backpack.add(packTopDome);
 
-  const buckle = new THREE.Mesh(reg.trackGeometry(new THREE.CylinderGeometry(0.026, 0.026, 0.02, 12)), brassMat);
-  buckle.rotation.x = Math.PI / 2;
-  buckle.position.set(0, 0.01, -0.082);
+  for (const side of [-1, 1] as const) {
+    const sidePocket = new THREE.Mesh(
+      reg.trackGeometry(new THREE.BoxGeometry(0.04, 0.11, 0.12)),
+      packFlapMat,
+    );
+    sidePocket.position.set(side * 0.128, -0.025, -0.01);
+    backpack.add(sidePocket);
+
+    const yellowAccent = new THREE.Mesh(
+      reg.trackGeometry(new THREE.BoxGeometry(0.012, 0.042, 0.042)),
+      patchYellowMat,
+    );
+    yellowAccent.rotation.x = Math.PI / 4;
+    yellowAccent.position.set(side * 0.146, -0.04, -0.01);
+    backpack.add(yellowAccent);
+  }
+
+  const buckle = new THREE.Mesh(
+    reg.trackGeometry(new THREE.BoxGeometry(0.048, 0.028, 0.022)),
+    harnessMat,
+  );
+  buckle.position.set(0, 0.02, -0.112);
   backpack.add(buckle);
 
   const strapRing = new THREE.Mesh(
-    reg.trackGeometry(new THREE.TorusGeometry(0.155, 0.018, 8, 22)),
+    reg.trackGeometry(new THREE.TorusGeometry(0.165, 0.018, 8, 22)),
     harnessMat,
   );
-  strapRing.position.set(0, -0.06, 0.13);
+  strapRing.position.set(0, -0.075, 0.12);
   strapRing.rotation.x = Math.PI * 0.45;
   backpack.add(strapRing);
   bodyPivot.add(backpack);
 
-  // Quadruped legs (natural canine/fox hock curvature + charcoal-black fox stockings + 4-toe paws)
-  const cStocking = new THREE.Color("#262120");
+  // Quadruped legs: slender russet upper legs -> crisp dark charcoal lower socks -> olive-charcoal 3-toe fox paws (Ref Image 1)
+  const cStocking = new THREE.Color("#3a4046");
   const buildLeg = (x: number, z: number, isFront: boolean): LegJoints => {
     const hip = new THREE.Group();
     hip.position.set(x, -0.01, z);
@@ -1624,7 +1790,7 @@ function createQuadrupedExplorerFoxRig(
         new THREE.Vector3(0, -upperLen * 0.5, isFront ? 0.015 : -0.038),
         new THREE.Vector3(0, -upperLen, isFront ? 0.02 : -0.055),
       ],
-      [isFront ? 0.072 : 0.088, 0.06, 0.048],
+      [isFront ? 0.068 : 0.084, 0.054, 0.042],
       [cCopper, cWarm, cStocking],
       10,
       14,
@@ -1642,14 +1808,14 @@ function createQuadrupedExplorerFoxRig(
         new THREE.Vector3(0, -lowerLen * 0.5, isFront ? 0.01 : 0.032),
         new THREE.Vector3(0, -lowerLen, isFront ? 0.015 : 0.055),
       ],
-      [0.046, 0.039, 0.036],
+      [0.042, 0.035, 0.033],
       [cStocking, cStocking, cStocking],
       8,
       12,
     );
     knee.add(new THREE.Mesh(lowerGeo, coatMat));
 
-    const paw = buildSculptedPaw(reg, coatMat, "#2b2523", 0.96);
+    const paw = buildSculptedPaw(reg, coatMat, "#45423c", 0.96);
     paw.position.set(0, -lowerLen, isFront ? 0.015 : 0.055);
     knee.add(paw);
 
@@ -1661,10 +1827,10 @@ function createQuadrupedExplorerFoxRig(
   const backL = buildLeg(0.116, -0.24, false);
   const backR = buildLeg(-0.116, -0.24, false);
 
-  // Full Sweeping Red-Fox Tail Brush with Snowy White Tip & Haunch Ruff Tufts
+  // Proportional Sweeping Red-Fox Tail Brush with Snowy White Tip
   const tailSeg1 = new THREE.Group();
-  tailSeg1.position.set(0, 0.04, -0.34);
-  tailSeg1.add(createSmoothBushyTailMesh(reg, coatMat, "#d85517", "#fbf7f0", 1.18, 1.18));
+  tailSeg1.position.set(0, 0.03, -0.33);
+  tailSeg1.add(createSmoothBushyTailMesh(reg, coatMat, "#d85517", "#fbf7f0", 0.9, 0.88));
   const tailSeg2 = new THREE.Group();
   tailSeg1.add(tailSeg2);
   bodyPivot.add(tailSeg1);
@@ -1715,7 +1881,7 @@ function createQuadrupedExplorerFoxRig(
   };
 }
 
-/** Builds any of the 4 Bipedal Fox Heroes ("knight" | "archer" | "samurai" | "mystic") */
+/** Builds all 4 Bipedal Fox Heroes ("knight" | "archer" | "samurai" | "mystic") faithful to the 5 reference artworks */
 function createBipedalFoxHeroRig(
   reg: FoxDisposableRegistry,
   quality: QualityProfile,
@@ -1746,53 +1912,56 @@ function createBipedalFoxHeroRig(
   const torso = new THREE.Group();
   bodyPivot.add(torso);
 
-  // Per-hero costume palettes matching the 5 reference artworks
   const isKnight = heroId === "knight";
   const isArcher = heroId === "archer";
   const isSamurai = heroId === "samurai";
   const isMystic = heroId === "mystic";
 
+  // Exact hero palettes matched pixel-for-pixel to the 4 bipedal reference photos
   const tunicHex = isKnight
-    ? "#d6c7ac"
+    ? "#d6c5a3"
     : isArcher
-      ? "#3d5e39"
+      ? "#426438"
       : isSamurai
-        ? "#a82929"
-        : "#2e5c61";
+        ? "#84745c"
+        : "#2e6d78";
   const pantsHex = isKnight
-    ? "#df5b18"
+    ? "#8a785d"
     : isArcher
-      ? "#4e3e29"
+      ? "#d8c7a3"
       : isSamurai
-        ? "#2a2d36"
-        : "#3f4b36";
+        ? "#8b2421"
+        : "#5c5b3e";
   const accentHex = isKnight
-    ? "#b82424"
+    ? "#bf2626"
     : isArcher
-      ? "#46753f"
+      ? "#3d5e34"
       : isSamurai
-        ? "#c92a2a"
-        : "#2d6d75";
-  const leatherHex = isKnight || isArcher ? "#6b442a" : "#3a3538";
-  const furMainHex = isSamurai ? "#fdf6eb" : "#df5b18";
-  const furCreamHex = "#faf4e8";
+        ? "#bf2b24"
+        : "#2b6f7a";
+  const leatherHex = isKnight || isArcher ? "#684027" : isSamurai ? "#332c2c" : "#443025";
+  const furMainHex = isSamurai ? "#fdf6eb" : isMystic ? "#c97a46" : isArcher ? "#ea6d1e" : "#ec791b";
+  const furCreamHex = isKnight ? "#fae8cc" : "#fbf5ea";
 
   const tunicMaps = createWovenFabricMaps(reg, tunicHex, "#f8fafc", anisotropy);
-  const metalMaps = createBrushedMetalMaps(reg, "#dbe3ec", anisotropy);
+  const metalMaps = createBrushedMetalMaps(reg, "#dde5ef", anisotropy);
   const tunicMat = reg.trackMaterial(
-    new THREE.MeshStandardMaterial({ map: tunicMaps.map, bumpMap: tunicMaps.bumpMap, bumpScale: 0.02, roughness: 0.82 }),
+    new THREE.MeshStandardMaterial({ map: tunicMaps.map, bumpMap: tunicMaps.bumpMap, bumpScale: 0.02, roughness: 0.8 }),
   );
   const pantsMat = reg.trackMaterial(
     new THREE.MeshStandardMaterial({ color: pantsHex, roughness: 0.84 }),
   );
   const accentMat = reg.trackMaterial(
-    new THREE.MeshStandardMaterial({ color: accentHex, roughness: 0.78, side: THREE.DoubleSide }),
+    new THREE.MeshStandardMaterial({ color: accentHex, roughness: 0.76, side: THREE.DoubleSide }),
+  );
+  const darkOliveKimonoMat = reg.trackMaterial(
+    new THREE.MeshStandardMaterial({ color: "#6c5d49", roughness: 0.84 }),
   );
   const leatherMat = reg.trackMaterial(
     new THREE.MeshStandardMaterial({ color: leatherHex, roughness: 0.56, metalness: 0.06 }),
   );
   const darkMittMat = reg.trackMaterial(
-    new THREE.MeshStandardMaterial({ color: "#3d271a", roughness: 0.62, metalness: 0.04 }),
+    new THREE.MeshStandardMaterial({ color: isKnight ? "#4a3325" : "#4a3021", roughness: 0.62, metalness: 0.04 }),
   );
   const steelMat = reg.trackMaterial(
     new THREE.MeshStandardMaterial({
@@ -1800,21 +1969,36 @@ function createBipedalFoxHeroRig(
       bumpMap: metalMaps.bumpMap,
       bumpScale: 0.016,
       color: "#cbd5e1",
-      roughness: 0.34,
-      metalness: 0.76,
+      roughness: 0.3,
+      metalness: 0.8,
     }),
+  );
+  const gauntletGreyMat = reg.trackMaterial(
+    new THREE.MeshStandardMaterial({ color: "#6b7075", roughness: 0.48, metalness: 0.45 }),
   );
   const goldMat = reg.trackMaterial(
     new THREE.MeshStandardMaterial({
-      color: "#c99636",
-      emissive: "#6b4212",
+      color: isKnight ? "#cbd5e1" : "#ca9636",
+      emissive: isKnight ? "#000000" : "#5e380e",
       emissiveIntensity: 0.08,
-      roughness: 0.34,
-      metalness: 0.78,
+      roughness: 0.3,
+      metalness: isKnight ? 0.84 : 0.78,
+    }),
+  );
+  const bronzeMat = reg.trackMaterial(
+    new THREE.MeshStandardMaterial({ color: "#a47438", roughness: 0.36, metalness: 0.72 }),
+  );
+  const cyanGemMat = reg.trackMaterial(
+    new THREE.MeshStandardMaterial({
+      color: "#99e9f2",
+      emissive: "#22d3ee",
+      emissiveIntensity: 0.72,
+      roughness: 0.16,
+      metalness: 0.18,
     }),
   );
 
-  // Sculpted hero torso (fitted woven linen vest/tunic waist to shoulders)
+  // Bare Mystic athletic torso vs tailored tunics for Knight / Archer / Samurai
   const torsoMesh = new THREE.Mesh(
     createSeamlessPaintedTubeGeo(
       reg,
@@ -1823,53 +2007,59 @@ function createBipedalFoxHeroRig(
         new THREE.Vector3(0, 0.14, 0),
         new THREE.Vector3(0, 0.34, 0),
       ],
-      [0.155, 0.178, 0.152],
-      [new THREE.Color("#ffffff"), new THREE.Color("#ffffff"), new THREE.Color("#eef2f6")],
+      [isSamurai ? 0.162 : 0.152, isSamurai ? 0.18 : 0.175, 0.148],
+      isMystic
+        ? [new THREE.Color("#e8cfb4"), new THREE.Color("#deb894"), new THREE.Color("#d59c6a")]
+        : [new THREE.Color("#ffffff"), new THREE.Color("#ffffff"), new THREE.Color("#eef2f6")],
       18,
       22,
       (_u, _a, r) => ({ rx: r * 1.06, ry: r * 0.84 }),
     ),
-    isMystic ? coatMat : tunicMat,
+    isMystic ? coatMat : isSamurai ? darkOliveKimonoMat : tunicMat,
   );
   torso.add(torsoMesh);
 
-  // Flared tailored linen tunic lower skirt hem bridging waist cleanly to furry thighs
-  const hemPts = [
-    new THREE.Vector2(0.152, 0.04),
-    new THREE.Vector2(0.172, -0.03),
-    new THREE.Vector2(0.2, -0.11),
-    new THREE.Vector2(0.214, -0.165),
-    new THREE.Vector2(0.162, -0.165),
-  ];
-  const hemGeo = reg.trackGeometry(new THREE.LatheGeometry(hemPts, 24));
-  const hemPos = hemGeo.attributes["position"] as THREE.BufferAttribute;
-  for (let i = 0; i < hemPos.count; i++) {
-    const vx = hemPos.getX(i);
-    const vy = hemPos.getY(i);
-    const vz = hemPos.getZ(i);
-    const ang = Math.atan2(vz, vx);
-    const fold = 1 + 0.04 * Math.sin(ang * 7) * THREE.MathUtils.clamp((-vy) / 0.17, 0, 1);
-    hemPos.setXYZ(i, vx * 1.06 * fold, vy, vz * 0.86 * fold);
+  // Tailored skirt/tunic hem or waist skirt
+  if (isKnight || isArcher || isSamurai) {
+    const hemPts = [
+      new THREE.Vector2(0.152, 0.04),
+      new THREE.Vector2(0.176, -0.03),
+      new THREE.Vector2(0.206, -0.11),
+      new THREE.Vector2(0.22, -0.175),
+      new THREE.Vector2(0.165, -0.175),
+    ];
+    const hemGeo = reg.trackGeometry(new THREE.LatheGeometry(hemPts, 24));
+    const hemPos = hemGeo.attributes["position"] as THREE.BufferAttribute;
+    for (let i = 0; i < hemPos.count; i++) {
+      const vx = hemPos.getX(i);
+      const vy = hemPos.getY(i);
+      const vz = hemPos.getZ(i);
+      const ang = Math.atan2(vz, vx);
+      const fold = 1 + 0.045 * Math.sin(ang * 7) * THREE.MathUtils.clamp(-vy / 0.175, 0, 1);
+      hemPos.setXYZ(i, vx * 1.06 * fold, vy, vz * 0.86 * fold);
+    }
+    hemGeo.computeVertexNormals();
+    torso.add(new THREE.Mesh(hemGeo, isSamurai ? accentMat : tunicMat));
   }
-  hemGeo.computeVertexNormals();
-  torso.add(new THREE.Mesh(hemGeo, isMystic ? accentMat : tunicMat));
 
-  // Plush cream chest fur V-peek & neck fur ruff bridging skull cleanly onto scarf/collar
+  // Neck fluff & cream chest fur peek
   const neckFur = new THREE.Mesh(
-    reg.trackGeometry(new THREE.SphereGeometry(0.128, 18, 14)),
+    reg.trackGeometry(new THREE.SphereGeometry(0.125, 18, 14)),
     coatMat,
   );
-  neckFur.scale.set(1.04, 0.92, 0.98);
+  neckFur.scale.set(1.02, 0.9, 0.96);
   neckFur.position.set(0, 0.39, 0.01);
   torso.add(neckFur);
 
-  const chestV = new THREE.Mesh(
-    reg.trackGeometry(new THREE.SphereGeometry(0.088, 16, 12)),
-    creamMat,
-  );
-  chestV.scale.set(0.86, 1.35, 0.62);
-  chestV.position.set(0, 0.25, 0.115);
-  torso.add(chestV);
+  if (isArcher || isMystic) {
+    const chestV = new THREE.Mesh(
+      reg.trackGeometry(new THREE.SphereGeometry(0.088, 16, 12)),
+      creamMat,
+    );
+    chestV.scale.set(0.84, 1.35, 0.62);
+    chestV.position.set(0, 0.25, 0.115);
+    torso.add(chestV);
+  }
 
   const tailRuff = new THREE.Mesh(
     reg.trackGeometry(new THREE.SphereGeometry(0.09, 14, 12)),
@@ -1879,216 +2069,404 @@ function createBipedalFoxHeroRig(
   tailRuff.position.set(0, -0.02, -0.145);
   torso.add(tailRuff);
 
-  // Leather belt + rectangular brushed-brass frame buckle (Ref Photo 2)
+  // Waist Belt + Signature Hero Buckle
   const belt = new THREE.Mesh(
-    reg.trackGeometry(new THREE.TorusGeometry(0.154, 0.03, 12, 24)),
+    reg.trackGeometry(new THREE.TorusGeometry(0.156, isSamurai ? 0.044 : 0.032, 12, 24)),
     isSamurai ? accentMat : leatherMat,
   );
   belt.rotation.x = Math.PI / 2;
-  belt.scale.set(1.06, 0.84, 1.24);
-  belt.position.y = 0.028;
+  belt.scale.set(1.06, 0.86, 1.28);
+  belt.position.y = 0.032;
   torso.add(belt);
 
-  if (isKnight || isArcher) {
-    // Crisp rectangular brass buckle frame
+  if (isKnight) {
+    // Large Rectangular Brushed-Silver Belt Buckle + Right-Hip Brown Leather Flap Pouch (Ref Image 3)
     const bShape = new THREE.Shape();
-    bShape.moveTo(-0.044, -0.036);
-    bShape.lineTo(0.044, -0.036);
-    bShape.lineTo(0.044, 0.036);
-    bShape.lineTo(-0.044, 0.036);
+    bShape.moveTo(-0.048, -0.04);
+    bShape.lineTo(0.048, -0.04);
+    bShape.lineTo(0.048, 0.04);
+    bShape.lineTo(-0.048, 0.04);
     bShape.closePath();
     const bHole = new THREE.Path();
-    bHole.moveTo(-0.027, -0.021);
-    bHole.lineTo(0.027, -0.021);
-    bHole.lineTo(0.027, 0.021);
-    bHole.lineTo(-0.027, 0.021);
+    bHole.moveTo(-0.028, -0.023);
+    bHole.lineTo(0.028, -0.023);
+    bHole.lineTo(0.028, 0.023);
+    bHole.lineTo(-0.028, 0.023);
     bHole.closePath();
     bShape.holes.push(bHole);
     const buckleGeo = reg.trackGeometry(
-      new THREE.ExtrudeGeometry(bShape, {
-        depth: 0.014,
-        bevelEnabled: true,
-        bevelSegments: 2,
-        bevelSize: 0.004,
-        bevelThickness: 0.004,
-      }),
+      new THREE.ExtrudeGeometry(bShape, { depth: 0.015, bevelEnabled: true, bevelSegments: 2, bevelSize: 0.004, bevelThickness: 0.004 }),
     );
     buckleGeo.center();
-    const buckleMesh = new THREE.Mesh(buckleGeo, goldMat);
-    buckleMesh.position.set(0, 0.028, 0.16);
+    const buckleMesh = new THREE.Mesh(buckleGeo, steelMat);
+    buckleMesh.position.set(0, 0.032, 0.165);
     torso.add(buckleMesh);
-  } else {
-    const beltBuckle = new THREE.Mesh(reg.trackGeometry(new THREE.SphereGeometry(0.034, 12, 10)), goldMat);
-    beltBuckle.scale.set(1.15, 0.95, 0.5);
-    beltBuckle.position.set(0, 0.028, 0.155);
-    torso.add(beltBuckle);
+
+    const hipPouch = new THREE.Mesh(reg.trackGeometry(new THREE.BoxGeometry(0.075, 0.11, 0.09)), leatherMat);
+    hipPouch.position.set(-0.188, -0.02, 0.02);
+    hipPouch.rotation.z = -0.14;
+    torso.add(hipPouch);
+    const pouchSnap = new THREE.Mesh(reg.trackGeometry(new THREE.SphereGeometry(0.012, 8, 8)), bronzeMat);
+    pouchSnap.position.set(-0.226, -0.01, 0.032);
+    torso.add(pouchSnap);
+  } else if (isArcher) {
+    // Circular Silver-Rim Glowing Cyan Orb Belt Buckle + Right-Hip Crystal Holster + Left-Hip Pouch (Ref Image 5)
+    const orbRim = new THREE.Mesh(reg.trackGeometry(new THREE.TorusGeometry(0.036, 0.009, 10, 20)), steelMat);
+    orbRim.position.set(0, 0.032, 0.162);
+    torso.add(orbRim);
+    const orbCrystal = new THREE.Mesh(reg.trackGeometry(new THREE.SphereGeometry(0.03, 14, 12)), cyanGemMat);
+    orbCrystal.scale.set(1, 1, 0.55);
+    orbCrystal.position.set(0, 0.032, 0.164);
+    torso.add(orbCrystal);
+
+    // Right hip leather quiver/holster topped with glowing cyan orb
+    const hipHolster = new THREE.Mesh(reg.trackGeometry(new THREE.BoxGeometry(0.055, 0.16, 0.075)), leatherMat);
+    hipHolster.position.set(-0.185, -0.06, 0.03);
+    hipHolster.rotation.z = -0.18;
+    torso.add(hipHolster);
+    const hipCrystal = new THREE.Mesh(reg.trackGeometry(new THREE.SphereGeometry(0.022, 10, 10)), cyanGemMat);
+    hipCrystal.position.set(-0.188, 0.025, 0.045);
+    torso.add(hipCrystal);
+
+    // Left hip ranger pouch
+    const leftPouch = new THREE.Mesh(reg.trackGeometry(new THREE.BoxGeometry(0.055, 0.09, 0.072)), leatherMat);
+    leftPouch.position.set(0.182, -0.03, 0.02);
+    leftPouch.rotation.z = 0.15;
+    torso.add(leftPouch);
+  } else if (isSamurai) {
+    // Swirled Cloud-Pattern Thick Crimson Obi Sash + Sculpted Cloud Medallions & Bow Knot (Ref Image 2)
+    for (let ob = -2; ob <= 2; ob++) {
+      const swirl = new THREE.Mesh(reg.trackGeometry(new THREE.TorusGeometry(0.026, 0.011, 8, 16)), accentMat);
+      swirl.position.set(ob * 0.048, 0.046, 0.156 - Math.abs(ob) * 0.012);
+      swirl.rotation.y = ob * 0.25;
+      torso.add(swirl);
+    }
+    const obiKnot = new THREE.Mesh(reg.trackGeometry(new THREE.SphereGeometry(0.068, 14, 12)), accentMat);
+    obiKnot.scale.set(1.25, 0.9, 0.8);
+    obiKnot.position.set(0, 0.04, -0.16);
+    torso.add(obiKnot);
+  } else if (isMystic) {
+    // Large Circular Bronze Medallion Belt Buckle (Ref Image 4)
+    const medallion = new THREE.Mesh(reg.trackGeometry(new THREE.CylinderGeometry(0.046, 0.046, 0.018, 20)), bronzeMat);
+    medallion.rotation.x = Math.PI / 2;
+    medallion.position.set(0, 0.034, 0.162);
+    torso.add(medallion);
+    const innerRing = new THREE.Mesh(reg.trackGeometry(new THREE.TorusGeometry(0.032, 0.006, 8, 18)), goldMat);
+    innerRing.position.set(0, 0.034, 0.172);
+    torso.add(innerRing);
   }
 
-  // Hero-specific outfit tailoring (zero bulky spherical pauldrons on Knight — Ref Photos 1 & 2!)
+  // Hero-specific upper-body outfits & pauldrons/capes
   let cape: THREE.Object3D | undefined;
   if (isKnight) {
-    // Double-wrap cozy crimson knit scarf around neck (Ref Photos 1 & 2)
-    const scarfLower = new THREE.Mesh(
-      reg.trackGeometry(new THREE.TorusGeometry(0.146, 0.044, 14, 26)),
-      accentMat,
-    );
+    // Cozy crimson neck scarf + fluttering scarf ribbon tail behind right shoulder (Ref Image 3)
+    const scarfLower = new THREE.Mesh(reg.trackGeometry(new THREE.TorusGeometry(0.142, 0.042, 14, 26)), accentMat);
     scarfLower.rotation.x = Math.PI * 0.46;
-    scarfLower.scale.set(1.06, 0.94, 1.0);
     scarfLower.position.set(0, 0.34, 0.01);
     torso.add(scarfLower);
 
-    const scarfUpper = new THREE.Mesh(
-      reg.trackGeometry(new THREE.TorusGeometry(0.132, 0.036, 12, 24)),
-      accentMat,
-    );
+    const scarfUpper = new THREE.Mesh(reg.trackGeometry(new THREE.TorusGeometry(0.128, 0.034, 12, 24)), accentMat);
     scarfUpper.rotation.x = Math.PI * 0.44;
-    scarfUpper.position.set(0, 0.382, 0.014);
+    scarfUpper.position.set(0, 0.38, 0.014);
     torso.add(scarfUpper);
 
-    // Subtle front button-placket seam line along cream vest
-    const placket = new THREE.Mesh(
-      reg.trackGeometry(new THREE.CylinderGeometry(0.007, 0.007, 0.32, 8)),
-      reg.trackMaterial(new THREE.MeshStandardMaterial({ color: "#b6a489", roughness: 0.85 })),
-    );
-    placket.position.set(0, 0.14, 0.148);
-    torso.add(placket);
-
-    // Twin brown leather backpack shoulder straps curving over shoulders + compact back pack (Ref Photo 2)
-    for (const side of [-1, 1] as const) {
-      const strapCurve = new THREE.CatmullRomCurve3([
-        new THREE.Vector3(side * 0.105, 0.05, 0.145),
-        new THREE.Vector3(side * 0.13, 0.25, 0.135),
-        new THREE.Vector3(side * 0.128, 0.33, 0.01),
-        new THREE.Vector3(side * 0.115, 0.24, -0.145),
-        new THREE.Vector3(side * 0.1, 0.05, -0.145),
-      ]);
-      const strapMesh = new THREE.Mesh(
-        reg.trackGeometry(new THREE.TubeGeometry(strapCurve, 18, 0.016, 8, false)),
-        leatherMat,
-      );
-      torso.add(strapMesh);
-    }
-
-    const backPack = new THREE.Mesh(
-      reg.trackGeometry(new THREE.CapsuleGeometry(0.088, 0.12, 10, 16)),
-      leatherMat,
-    );
-    backPack.scale.set(1.18, 0.96, 0.62);
-    backPack.position.set(0, 0.16, -0.175);
-    torso.add(backPack);
-  } else if (isArcher) {
-    const hoodCollar = new THREE.Mesh(
-      reg.trackGeometry(new THREE.TorusGeometry(0.155, 0.048, 14, 26)),
+    const scarfTail = new THREE.Mesh(
+      createSeamlessPaintedTubeGeo(
+        reg,
+        [new THREE.Vector3(-0.08, 0.35, -0.06), new THREE.Vector3(-0.2, 0.36, -0.14), new THREE.Vector3(-0.29, 0.33, -0.16)],
+        [0.022, 0.03, 0.012],
+        [new THREE.Color("#bf2626"), new THREE.Color("#d63030"), new THREE.Color("#9e1b1b")],
+        8,
+        8,
+      ),
       accentMat,
     );
+    torso.add(scarfTail);
+
+    // Khaki vest collar lapels & front buttons
+    const lapelL = new THREE.Mesh(reg.trackGeometry(new THREE.BoxGeometry(0.055, 0.08, 0.018)), tunicMat);
+    lapelL.position.set(0.055, 0.28, 0.14);
+    lapelL.rotation.z = -0.35;
+    torso.add(lapelL);
+    const lapelR = lapelL.clone();
+    lapelR.position.x = -0.055;
+    lapelR.rotation.z = 0.35;
+    torso.add(lapelR);
+
+    // Diagonal cross-chest brown strap with silver keeper loops (Ref Image 3)
+    const diagCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(-0.12, 0.32, 0.12),
+      new THREE.Vector3(0, 0.19, 0.156),
+      new THREE.Vector3(0.13, 0.06, 0.125),
+      new THREE.Vector3(0.13, 0.06, -0.12),
+      new THREE.Vector3(0, 0.21, -0.145),
+      new THREE.Vector3(-0.12, 0.32, -0.11),
+    ]);
+    torso.add(new THREE.Mesh(reg.trackGeometry(new THREE.TubeGeometry(diagCurve, 22, 0.02, 8, true)), leatherMat));
+    for (const kp of [
+      new THREE.Vector3(-0.07, 0.26, 0.142),
+      new THREE.Vector3(0.075, 0.115, 0.145),
+    ]) {
+      const keeper = new THREE.Mesh(reg.trackGeometry(new THREE.BoxGeometry(0.032, 0.018, 0.034)), steelMat);
+      keeper.position.copy(kp);
+      keeper.rotation.z = -0.78;
+      torso.add(keeper);
+    }
+
+    // Riveted Curved Brushed-Silver Shoulder Pauldrons (3 raised rivets per shoulder — Ref Image 3!)
+    for (const side of [-1, 1] as const) {
+      const pauldron = new THREE.Group();
+      pauldron.position.set(side * 0.185, 0.31, 0.01);
+      pauldron.rotation.z = -side * 0.38;
+
+      const mainPlate = new THREE.Mesh(
+        reg.trackGeometry(new THREE.SphereGeometry(0.095, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.56)),
+        steelMat,
+      );
+      mainPlate.scale.set(1.12, 0.72, 1.02);
+      pauldron.add(mainPlate);
+
+      const lowerPlate = new THREE.Mesh(
+        reg.trackGeometry(new THREE.CylinderGeometry(0.088, 0.096, 0.032, 16, 1, false)),
+        steelMat,
+      );
+      lowerPlate.position.y = -0.022;
+      pauldron.add(lowerPlate);
+
+      for (const rv of [
+        [0, 0.056, 0.048],
+        [side * 0.045, 0.026, 0.062],
+        [-side * 0.045, 0.026, -0.062],
+      ] as const) {
+        const rivet = new THREE.Mesh(reg.trackGeometry(new THREE.SphereGeometry(0.009, 8, 8)), steelMat);
+        rivet.position.set(rv[0], rv[1], rv[2]);
+        pauldron.add(rivet);
+      }
+      torso.add(pauldron);
+    }
+  } else if (isArcher) {
+    // Draped Emerald Ranger Hood/Cowl + Silver Leaf/Star Brooch + Flowing Green Cloak (Ref Image 5)
+    const hoodCollar = new THREE.Mesh(reg.trackGeometry(new THREE.TorusGeometry(0.162, 0.054, 14, 28)), accentMat);
     hoodCollar.rotation.x = Math.PI * 0.42;
-    hoodCollar.position.set(0, 0.35, -0.01);
+    hoodCollar.position.set(0, 0.34, -0.01);
     torso.add(hoodCollar);
 
-    const capeGeo = reg.trackGeometry(new THREE.CylinderGeometry(0.14, 0.3, 0.52, 18, 8, true, Math.PI * 0.62, Math.PI * 0.76));
+    // Draped hood fold lying behind head/shoulders
+    const cowlBack = new THREE.Mesh(
+      reg.trackGeometry(new THREE.SphereGeometry(0.165, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.55)),
+      accentMat,
+    );
+    cowlBack.scale.set(1.15, 0.75, 1.05);
+    cowlBack.rotation.x = -1.15;
+    cowlBack.position.set(0, 0.33, -0.11);
+    torso.add(cowlBack);
+
+    const brooch = new THREE.Mesh(reg.trackGeometry(new THREE.OctahedronGeometry(0.024, 0)), steelMat);
+    brooch.scale.set(0.85, 1.35, 0.45);
+    brooch.position.set(0, 0.285, 0.145);
+    torso.add(brooch);
+
+    // Cross-chest brown leather strap
+    const archerStrap = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0.1, 0.33, 0.11),
+      new THREE.Vector3(0, 0.18, 0.152),
+      new THREE.Vector3(-0.12, 0.04, 0.11),
+      new THREE.Vector3(-0.12, 0.04, -0.12),
+      new THREE.Vector3(0.1, 0.33, -0.11),
+    ]);
+    torso.add(new THREE.Mesh(reg.trackGeometry(new THREE.TubeGeometry(archerStrap, 18, 0.016, 8, true)), leatherMat));
+
+    const capeGeo = reg.trackGeometry(new THREE.CylinderGeometry(0.145, 0.34, 0.58, 20, 8, true, Math.PI * 0.58, Math.PI * 0.84));
     const capeMesh = new THREE.Mesh(capeGeo, accentMat);
-    capeMesh.position.set(0, 0.08, -0.05);
+    capeMesh.position.set(0, 0.06, -0.05);
     torso.add(capeMesh);
     cape = capeMesh;
-
-    const quiver = new THREE.Mesh(
-      reg.trackGeometry(new THREE.CylinderGeometry(0.04, 0.034, 0.3, 12)),
-      leatherMat,
-    );
-    quiver.position.set(-0.12, 0.24, -0.15);
-    quiver.rotation.z = -0.35;
-    torso.add(quiver);
-
-    for (let ar = 0; ar < 3; ar++) {
-      const shaft = new THREE.Mesh(reg.trackGeometry(new THREE.CylinderGeometry(0.005, 0.005, 0.15, 6)), leatherMat);
-      shaft.position.set(-0.165 - ar * 0.012, 0.39 + ar * 0.008, -0.15 + (ar - 1) * 0.012);
-      shaft.rotation.z = -0.35;
-      torso.add(shaft);
-      const fletch = new THREE.Mesh(reg.trackGeometry(new THREE.SphereGeometry(0.013, 6, 6)), goldMat);
-      fletch.scale.set(0.5, 1.7, 0.2);
-      fletch.position.set(-0.188 - ar * 0.012, 0.44 + ar * 0.008, -0.15 + (ar - 1) * 0.012);
-      fletch.rotation.z = -0.35;
-      torso.add(fletch);
-    }
   } else if (isSamurai) {
-    const obiKnot = new THREE.Mesh(reg.trackGeometry(new THREE.SphereGeometry(0.065, 14, 12)), accentMat);
-    obiKnot.scale.set(1.2, 0.9, 0.8);
-    obiKnot.position.set(0, 0.04, -0.16);
-    torso.add(obiKnot);
-
+    // Crimson Shoulder Caps + Crossed Kimono V-Collar + Maple-Crest Armor Tassets (Ref Image 2)
     for (const side of [-1, 1] as const) {
-      const collar = new THREE.Mesh(
-        reg.trackGeometry(new THREE.CapsuleGeometry(0.036, 0.24, 6, 10)),
-        accentMat,
-      );
+      const collar = new THREE.Mesh(reg.trackGeometry(new THREE.CapsuleGeometry(0.036, 0.24, 6, 10)), accentMat);
       collar.position.set(side * 0.068, 0.24, 0.12);
       collar.rotation.z = side * 0.34;
       torso.add(collar);
+
+      const shoulderCap = new THREE.Mesh(
+        reg.trackGeometry(new THREE.SphereGeometry(0.082, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.55)),
+        accentMat,
+      );
+      shoulderCap.position.set(side * 0.175, 0.3, 0.01);
+      shoulderCap.rotation.z = -side * 0.42;
+      torso.add(shoulderCap);
     }
+
+    // Sheathed black & silver katana scabbard angled across right hip (Ref Image 2)
+    const scabbard = new THREE.Group();
+    scabbard.position.set(-0.15, -0.03, 0.02);
+    scabbard.rotation.set(0.68, 0.25, -0.45);
+    scabbard.add(
+      new THREE.Mesh(
+        reg.trackGeometry(new THREE.CylinderGeometry(0.015, 0.012, 0.48, 10)),
+        reg.trackMaterial(new THREE.MeshStandardMaterial({ color: "#1e2028", roughness: 0.45, metalness: 0.4 })),
+      ),
+    );
+    const scabbardRing = new THREE.Mesh(reg.trackGeometry(new THREE.CylinderGeometry(0.017, 0.017, 0.03, 10)), steelMat);
+    scabbardRing.position.y = 0.22;
+    scabbard.add(scabbardRing);
+    torso.add(scabbard);
   } else if (isMystic) {
+    // Rolled Teal Neck Collar + Layered Feathered Teal Mantle + Diagonal Bare-Chest Strap + Striped Teal Front Tabard (Ref Image 4)
+    const rolledCollar = new THREE.Mesh(reg.trackGeometry(new THREE.TorusGeometry(0.132, 0.034, 14, 24)), accentMat);
+    rolledCollar.rotation.x = Math.PI * 0.45;
+    rolledCollar.position.set(0, 0.37, 0.01);
+    torso.add(rolledCollar);
+
     const mantle = new THREE.Mesh(
-      reg.trackGeometry(new THREE.CylinderGeometry(0.145, 0.23, 0.16, 20, 1, false)),
+      reg.trackGeometry(new THREE.CylinderGeometry(0.14, 0.235, 0.145, 22, 1, false)),
       accentMat,
     );
-    mantle.position.set(0, 0.31, 0);
+    mantle.position.set(0, 0.315, 0);
     torso.add(mantle);
 
-    const tabard = new THREE.Mesh(
-      reg.trackGeometry(new THREE.CapsuleGeometry(0.052, 0.2, 6, 10)),
-      accentMat,
+    // Feathered mantle fringe tips
+    const featherMat = reg.trackMaterial(new THREE.MeshStandardMaterial({ color: "#589aa6", roughness: 0.72 }));
+    const featherGeo = createSculptedFurTuftGeo(reg, 0.065, 0.018);
+    for (let f = 0; f < 14; f++) {
+      const ang = (f / 14) * Math.PI * 2;
+      const ft = new THREE.Mesh(featherGeo, featherMat);
+      ft.position.set(Math.sin(ang) * 0.215, 0.245, Math.cos(ang) * 0.175);
+      ft.rotation.set(Math.cos(ang) * 0.55 + Math.PI, 0, -Math.sin(ang) * 0.55);
+      torso.add(ft);
+    }
+
+    // Diagonal dark leather chest strap over bare athletic torso
+    const mysticStrap = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(-0.11, 0.3, 0.1),
+      new THREE.Vector3(0.01, 0.21, 0.152),
+      new THREE.Vector3(0.14, 0.11, 0.09),
+      new THREE.Vector3(0.01, 0.21, -0.135),
+      new THREE.Vector3(-0.11, 0.3, -0.09),
+    ]);
+    torso.add(new THREE.Mesh(reg.trackGeometry(new THREE.TubeGeometry(mysticStrap, 18, 0.014, 8, true)), leatherMat));
+
+    // Layered Teal & Striped Dark Front Waist Tabard (Ref Image 4)
+    const tabardTeal = new THREE.Mesh(reg.trackGeometry(new THREE.BoxGeometry(0.13, 0.2, 0.022)), accentMat);
+    tabardTeal.position.set(0, -0.075, 0.155);
+    torso.add(tabardTeal);
+
+    const tabardStripe = new THREE.Mesh(
+      reg.trackGeometry(new THREE.BoxGeometry(0.128, 0.09, 0.02)),
+      reg.trackMaterial(new THREE.MeshStandardMaterial({ color: "#222b33", roughness: 0.85 })),
     );
-    tabard.scale.set(1.3, 1.0, 0.3);
-    tabard.position.set(0, -0.09, 0.142);
-    torso.add(tabard);
+    tabardStripe.position.set(0, -0.205, 0.152);
+    torso.add(tabardStripe);
   }
 
-  // Sculpted Expressive Head with tall upright dark-backed fox ears
+  // Sculpted Expressive Head with hero-accurate face traits, crests & ears
   const head = buildExpressiveFoxHeadGroup(reg, quality, coatMat, creamMat, {
     coatTopHex: furMainHex,
     cheekHex: furCreamHex,
     blazeHex: furCreamHex,
-    earOuterHex: isSamurai ? "#fae8d4" : furMainHex,
-    earTipHex: isSamurai ? "#d95b16" : "#181413",
+    earOuterHex: isSamurai ? "#fae6d0" : isMystic ? "#b56436" : furMainHex,
+    earTipHex: isSamurai ? "#d95b16" : isMystic ? "#3a251a" : "#181413",
     earInnerHex: "#f8dec8",
-    irisHex: isArcher || isSamurai ? "#d97706" : isKnight ? "#b45309" : "#9c6222",
-    browHex: isSamurai ? "#d95b16" : "#6c2e10",
-    hasCrestMane: isSamurai,
-    earHeight: isArcher ? 0.35 : 0.34,
+    irisHex: isArcher || isSamurai ? "#d97706" : isKnight ? "#8b4513" : "#7c4a1d",
+    browHex: isKnight ? "#66371b" : isSamurai ? "#d95b16" : "#6c2e10",
+    crestStyle: isKnight ? "spiky" : isSamurai ? "flame" : "none",
+    browStyle: isKnight ? "furrowed" : "natural",
+    eyeScale: isSamurai ? 1.24 : isKnight ? 1.08 : 1.0,
+    blazeWidth: isSamurai ? 0 : isArcher ? 0.85 : 1.05,
+    noseHex: isSamurai ? "#56322d" : "#141316",
+    earHeight: isArcher ? 0.37 : isSamurai ? 0.35 : 0.33,
   });
-  head.headPivot.position.set(0, 0.535, 0.025);
+  if (isSamurai) {
+    head.headPivot.scale.setScalar(1.14);
+    head.headPivot.position.set(0, 0.56, 0.025);
+  } else {
+    head.headPivot.position.set(0, 0.535, 0.025);
+  }
   torso.add(head.headPivot);
 
-  // Articulated Furry Fox Arms + Fingerless Leather Paw-Mitts + Weapon
+  // Articulated Hero Arms, Gauntlets/Bracers, Fingerless Paws & Signature Weapons
   let weaponGlow: THREE.Mesh | undefined;
+  const pawSkinMat = reg.trackMaterial(
+    new THREE.MeshStandardMaterial({ color: isKnight ? "#fae3bd" : furCreamHex, roughness: 0.72 }),
+  );
   const buildArm = (side: -1 | 1): THREE.Group => {
     const arm = new THREE.Group();
-    arm.position.set(side * 0.175, 0.295, 0.01);
+    arm.position.set(side * 0.178, 0.295, 0.01);
     torso.add(arm);
 
+    const upperArmColor = isSamurai ? "#8a231f" : furMainHex;
     const limb = new THREE.Mesh(
       createSeamlessPaintedTubeGeo(
         reg,
         [new THREE.Vector3(0, 0, 0), new THREE.Vector3(side * 0.035, -0.13, 0.025), new THREE.Vector3(side * 0.04, -0.25, 0.055)],
-        [0.054, 0.046, 0.039],
-        [new THREE.Color(furMainHex), new THREE.Color(furMainHex), new THREE.Color("#292220")],
+        [isSamurai ? 0.058 : 0.052, 0.045, 0.038],
+        [new THREE.Color(upperArmColor), new THREE.Color(upperArmColor), new THREE.Color(isKnight ? "#fae3bd" : "#3a251b")],
         10,
         12,
       ),
-      coatMat,
+      isSamurai ? accentMat : coatMat,
     );
     arm.add(limb);
 
-    const mitt = new THREE.Mesh(
-      reg.trackGeometry(new THREE.CylinderGeometry(0.042, 0.038, 0.085, 14)),
-      darkMittMat,
-    );
-    mitt.position.set(side * 0.038, -0.21, 0.042);
-    mitt.rotation.x = 0.16;
-    arm.add(mitt);
+    if (isMystic && side === 1) {
+      // Glowing Pale-Cyan Spiral Swirl Arm Glyph on Left Upper Arm (Ref Image 4)
+      const glyphCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0.056, -0.05, 0.01),
+        new THREE.Vector3(0.062, -0.072, 0.035),
+        new THREE.Vector3(0.054, -0.09, 0.012),
+        new THREE.Vector3(0.058, -0.068, -0.012),
+      ]);
+      arm.add(
+        new THREE.Mesh(
+          reg.trackGeometry(new THREE.TubeGeometry(glyphCurve, 14, 0.0055, 6, false)),
+          cyanGemMat,
+        ),
+      );
+    }
 
-    const hand = new THREE.Mesh(reg.trackGeometry(new THREE.SphereGeometry(0.038, 14, 12)), darkMittMat);
-    hand.position.set(side * 0.04, -0.26, 0.058);
-    arm.add(hand);
+    if (isKnight) {
+      // Cuffed Grey-Brown Gauntlets + Dark Fingerless Palm Wraps + 4 Cream Fingers (Ref Image 3)
+      const cuff = new THREE.Mesh(
+        reg.trackGeometry(new THREE.TorusGeometry(0.046, 0.011, 8, 16)),
+        steelMat,
+      );
+      cuff.rotation.x = Math.PI * 0.45;
+      cuff.position.set(side * 0.035, -0.155, 0.032);
+      arm.add(cuff);
+
+      const gauntlet = new THREE.Mesh(
+        reg.trackGeometry(new THREE.CylinderGeometry(0.044, 0.038, 0.09, 14)),
+        gauntletGreyMat,
+      );
+      gauntlet.position.set(side * 0.038, -0.205, 0.042);
+      gauntlet.rotation.x = 0.16;
+      arm.add(gauntlet);
+
+      const mittWrap = new THREE.Mesh(reg.trackGeometry(new THREE.SphereGeometry(0.036, 12, 10)), darkMittMat);
+      mittWrap.scale.set(1.02, 0.85, 0.95);
+      mittWrap.position.set(side * 0.04, -0.255, 0.056);
+      arm.add(mittWrap);
+
+      for (let fg = 0; fg < 4; fg++) {
+        const finger = new THREE.Mesh(reg.trackGeometry(new THREE.CapsuleGeometry(0.008, 0.022, 4, 6)), pawSkinMat);
+        finger.position.set(side * (0.044 + (fg - 1.5) * 0.004), -0.285 - Math.abs(fg - 1.5) * 0.004, 0.042 + (fg - 1.5) * 0.016);
+        finger.rotation.z = side * 0.18;
+        arm.add(finger);
+      }
+    } else {
+      const mitt = new THREE.Mesh(
+        reg.trackGeometry(new THREE.CylinderGeometry(0.042, 0.038, 0.09, 14)),
+        darkMittMat,
+      );
+      mitt.position.set(side * 0.038, -0.21, 0.042);
+      mitt.rotation.x = 0.16;
+      arm.add(mitt);
+
+      const hand = new THREE.Mesh(reg.trackGeometry(new THREE.SphereGeometry(0.038, 14, 12)), isMystic ? pawSkinMat : darkMittMat);
+      hand.position.set(side * 0.04, -0.26, 0.058);
+      arm.add(hand);
+    }
 
     return arm;
   };
@@ -2096,22 +2474,23 @@ function createBipedalFoxHeroRig(
   const armR = buildArm(-1);
 
   if (isArcher) {
-    // Curved Wooden Recurve Bow + taut bowstring held in left arm
+    // Curved Wooden Recurve Bow + Bowstring + Nocked Arrow with Glowing Gold Arrowhead in Left Hand (Ref Image 5)
     const bowCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(0.05, 0.02, 0.06),
-      new THREE.Vector3(0.07, -0.14, 0.16),
-      new THREE.Vector3(0.05, -0.28, 0.18),
-      new THREE.Vector3(0.07, -0.44, 0.12),
+      new THREE.Vector3(0.05, 0.04, 0.05),
+      new THREE.Vector3(0.075, -0.14, 0.17),
+      new THREE.Vector3(0.05, -0.28, 0.2),
+      new THREE.Vector3(0.075, -0.44, 0.12),
     ]);
     armL.add(new THREE.Mesh(reg.trackGeometry(new THREE.TubeGeometry(bowCurve, 18, 0.015, 8, false)), leatherMat));
     const bowString = new THREE.Mesh(
       reg.trackGeometry(
         new THREE.TubeGeometry(
           new THREE.CatmullRomCurve3([
-            new THREE.Vector3(0.05, 0.02, 0.06),
-            new THREE.Vector3(0.07, -0.44, 0.12),
+            new THREE.Vector3(0.05, 0.04, 0.05),
+            new THREE.Vector3(0.055, -0.21, 0.085),
+            new THREE.Vector3(0.075, -0.44, 0.12),
           ]),
-          6,
+          8,
           0.0026,
           6,
           false,
@@ -2120,122 +2499,131 @@ function createBipedalFoxHeroRig(
       reg.trackMaterial(new THREE.MeshStandardMaterial({ color: "#f8fafc", roughness: 0.5 })),
     );
     armL.add(bowString);
-    const bowTip = new THREE.Mesh(reg.trackGeometry(new THREE.SphereGeometry(0.022, 10, 10)), goldMat);
-    bowTip.position.set(0.05, -0.26, 0.23);
-    armL.add(bowTip);
-    weaponGlow = bowTip;
-  } else if (isSamurai) {
-    const hilt = new THREE.Mesh(reg.trackGeometry(new THREE.CylinderGeometry(0.016, 0.016, 0.12, 10)), leatherMat);
-    hilt.position.set(-0.04, -0.26, 0.09);
-    hilt.rotation.x = Math.PI / 2;
-    armR.add(hilt);
 
-    const tsuba = new THREE.Mesh(reg.trackGeometry(new THREE.CylinderGeometry(0.032, 0.032, 0.012, 14)), goldMat);
-    tsuba.position.set(-0.04, -0.26, 0.15);
-    tsuba.rotation.x = Math.PI / 2;
-    armR.add(tsuba);
+    const arrowShaft = new THREE.Mesh(reg.trackGeometry(new THREE.CylinderGeometry(0.004, 0.004, 0.42, 6)), leatherMat);
+    arrowShaft.rotation.x = Math.PI / 2;
+    arrowShaft.position.set(0.055, -0.24, 0.22);
+    armL.add(arrowShaft);
+
+    const arrowHead = new THREE.Mesh(reg.trackGeometry(new THREE.ConeGeometry(0.015, 0.042, 4)), goldMat);
+    arrowHead.rotation.x = Math.PI / 2;
+    arrowHead.position.set(0.055, -0.24, 0.44);
+    armL.add(arrowHead);
+    weaponGlow = arrowHead;
+  } else if (isSamurai) {
+    // Curved Steel Katana / Tanto Blade held tilted diagonally upward in Left Hand (Ref Image 2)
+    const hilt = new THREE.Mesh(reg.trackGeometry(new THREE.CylinderGeometry(0.015, 0.015, 0.11, 10)), leatherMat);
+    hilt.position.set(0.042, -0.25, 0.09);
+    hilt.rotation.x = Math.PI * 0.34;
+    armL.add(hilt);
+
+    const tsuba = new THREE.Mesh(reg.trackGeometry(new THREE.CylinderGeometry(0.03, 0.03, 0.012, 14)), steelMat);
+    tsuba.position.set(0.042, -0.21, 0.13);
+    tsuba.rotation.x = Math.PI * 0.34;
+    armL.add(tsuba);
 
     const bladeGeo = createSeamlessPaintedTubeGeo(
       reg,
       [
-        new THREE.Vector3(-0.04, -0.26, 0.15),
-        new THREE.Vector3(-0.04, -0.24, 0.34),
-        new THREE.Vector3(-0.04, -0.2, 0.54),
+        new THREE.Vector3(0.042, -0.21, 0.13),
+        new THREE.Vector3(0.042, -0.07, 0.25),
+        new THREE.Vector3(0.042, 0.09, 0.36),
       ],
-      [0.013, 0.012, 0.003],
-      [new THREE.Color("#e2e8f0"), new THREE.Color("#f1f5f9"), new THREE.Color("#ffffff")],
-      10,
-      8,
-      (_u, _a, r) => ({ rx: r * 0.45, ry: r * 1.35 }),
-    );
-    const blade = new THREE.Mesh(bladeGeo, steelMat);
-    armR.add(blade);
-    weaponGlow = blade;
-  } else if (isMystic) {
-    const shaft = new THREE.Mesh(reg.trackGeometry(new THREE.CylinderGeometry(0.016, 0.016, 0.72, 10)), leatherMat);
-    shaft.rotation.x = Math.PI / 2;
-    shaft.position.set(-0.04, -0.25, 0.14);
-    armR.add(shaft);
-
-    const sunRing = new THREE.Mesh(reg.trackGeometry(new THREE.TorusGeometry(0.09, 0.018, 12, 24)), goldMat);
-    sunRing.position.set(-0.04, -0.25, 0.54);
-    armR.add(sunRing);
-
-    const sunOrb = new THREE.Mesh(
-      reg.trackGeometry(new THREE.OctahedronGeometry(0.036, 1)),
-      reg.trackMaterial(
-        new THREE.MeshStandardMaterial({
-          color: "#fef08a",
-          emissive: "#d97706",
-          emissiveIntensity: 0.45,
-          roughness: 0.18,
-        }),
-      ),
-    );
-    sunOrb.position.set(-0.04, -0.25, 0.54);
-    armR.add(sunOrb);
-    weaponGlow = sunOrb;
-  } else {
-    // Adventurer Fox Sleek Brushed-Steel Short-Blade + Brass Crossguard (Ref Photo 1)
-    const pommel = new THREE.Mesh(reg.trackGeometry(new THREE.SphereGeometry(0.018, 10, 10)), goldMat);
-    pommel.position.set(-0.04, -0.26, 0.03);
-    armR.add(pommel);
-
-    const hilt = new THREE.Mesh(reg.trackGeometry(new THREE.CylinderGeometry(0.014, 0.014, 0.095, 10)), leatherMat);
-    hilt.position.set(-0.04, -0.26, 0.08);
-    hilt.rotation.x = Math.PI / 2;
-    armR.add(hilt);
-
-    const guard = new THREE.Mesh(reg.trackGeometry(new THREE.CapsuleGeometry(0.012, 0.07, 4, 8)), goldMat);
-    guard.rotation.z = Math.PI / 2;
-    guard.position.set(-0.04, -0.26, 0.13);
-    armR.add(guard);
-
-    const swordGeo = createSeamlessPaintedTubeGeo(
-      reg,
-      [
-        new THREE.Vector3(-0.04, -0.26, 0.14),
-        new THREE.Vector3(-0.04, -0.26, 0.34),
-        new THREE.Vector3(-0.04, -0.26, 0.5),
-      ],
-      [0.018, 0.015, 0.003],
+      [0.015, 0.013, 0.003],
       [new THREE.Color("#cbd5e1"), new THREE.Color("#f1f5f9"), new THREE.Color("#ffffff")],
       10,
       8,
-      (_u, _a, r) => ({ rx: r * 0.44, ry: r * 1.18 }),
+      (_u, _a, r) => ({ rx: r * 0.44, ry: r * 1.4 }),
     );
-    const sword = new THREE.Mesh(swordGeo, steelMat);
-    armR.add(sword);
-    weaponGlow = sword;
-  }
+    const blade = new THREE.Mesh(bladeGeo, steelMat);
+    armL.add(blade);
+    weaponGlow = blade;
+  } else if (isMystic) {
+    // Long Horizontal Sun-Staff Carried Across Waist Two-Handed + Radiant Golden Sun-Ring on Right End (Ref Image 4)
+    const staffGroup = new THREE.Group();
+    staffGroup.position.set(0, 0.045, 0.15);
 
-  // Natural Fox Fur Thighs -> Matte-Black Stockings -> 4-Toe Fox Paws (Ref Photos 1 & 2)
+    const staffShaft = new THREE.Mesh(
+      reg.trackGeometry(new THREE.CylinderGeometry(0.016, 0.016, 0.94, 12)),
+      leatherMat,
+    );
+    staffShaft.rotation.z = Math.PI / 2;
+    staffGroup.add(staffShaft);
+
+    const endPommel = new THREE.Mesh(reg.trackGeometry(new THREE.SphereGeometry(0.024, 10, 10)), bronzeMat);
+    endPommel.position.set(0.47, 0, 0);
+    staffGroup.add(endPommel);
+
+    const sunRing = new THREE.Mesh(
+      reg.trackGeometry(new THREE.TorusGeometry(0.115, 0.018, 12, 28)),
+      reg.trackMaterial(
+        new THREE.MeshStandardMaterial({
+          color: "#fde68a",
+          emissive: "#f59e0b",
+          emissiveIntensity: 0.72,
+          roughness: 0.22,
+          metalness: 0.45,
+        }),
+      ),
+    );
+    sunRing.position.set(-0.56, 0, 0);
+    staffGroup.add(sunRing);
+
+    const sunOrb = new THREE.Mesh(
+      reg.trackGeometry(new THREE.OctahedronGeometry(0.046, 1)),
+      reg.trackMaterial(
+        new THREE.MeshStandardMaterial({
+          color: "#fef08a",
+          emissive: "#fbbf24",
+          emissiveIntensity: 0.95,
+          roughness: 0.14,
+        }),
+      ),
+    );
+    sunOrb.position.set(-0.56, 0, 0);
+    staffGroup.add(sunOrb);
+
+    torso.add(staffGroup);
+    weaponGlow = sunOrb;
+  }
+  // Note: Knight matches Ref Image 3 (riveted silver pauldrons, vest, fingerless gauntlet hands — NO oversized sword or pack)
+
+  // Baggy Hero Trousers / Fur Thighs -> Cuffs/Boots -> Sculpted Paws
   const buildBipedLeg = (side: -1 | 1): THREE.Group => {
     const leg = new THREE.Group();
-    leg.position.set(side * 0.088, -0.02, 0);
+    leg.position.set(side * 0.09, -0.02, 0);
     bodyPivot.add(leg);
 
+    const baggyScale = isMystic || isKnight || isSamurai ? 1.24 : 1.02;
     const thighGeo = createSeamlessPaintedTubeGeo(
       reg,
       [
         new THREE.Vector3(0, 0, 0),
-        new THREE.Vector3(0, -0.1, 0.01),
-        new THREE.Vector3(0, -0.2, 0),
+        new THREE.Vector3(0, -0.11, 0.01),
+        new THREE.Vector3(0, -0.23, 0),
       ],
-      [0.072, 0.065, 0.048],
-      [new THREE.Color(furMainHex), new THREE.Color(furMainHex), new THREE.Color(furMainHex)],
+      [0.076 * baggyScale, 0.074 * baggyScale, 0.052],
+      [new THREE.Color("#ffffff"), new THREE.Color("#ffffff"), new THREE.Color("#e5e7eb")],
       8,
       14,
     );
-    leg.add(new THREE.Mesh(thighGeo, isKnight || isSamurai ? coatMat : pantsMat));
+    leg.add(new THREE.Mesh(thighGeo, isArcher ? creamMat : pantsMat));
 
-    const shinHex = isSamurai ? furMainHex : "#1e1a18";
+    if (isKnight) {
+      // Baggy olive-khaki trouser cuffs tucked cleanly over bright orange lower ankles (Ref Image 3)
+      const cuffRing = new THREE.Mesh(reg.trackGeometry(new THREE.TorusGeometry(0.054, 0.015, 8, 14)), pantsMat);
+      cuffRing.rotation.x = Math.PI / 2;
+      cuffRing.position.set(0, -0.235, 0.005);
+      leg.add(cuffRing);
+    }
+
+    const shinHex = isKnight ? furMainHex : isSamurai ? "#564538" : isArcher || isMystic ? "#4a3021" : "#1e1a18";
     const shin = new THREE.Mesh(
       createSeamlessPaintedTubeGeo(
         reg,
-        [new THREE.Vector3(0, -0.18, 0), new THREE.Vector3(0, -0.36, 0.014)],
+        [new THREE.Vector3(0, -0.21, 0), new THREE.Vector3(0, -0.38, 0.014)],
         [0.046, 0.036],
-        [new THREE.Color(furMainHex), new THREE.Color(shinHex)],
+        [new THREE.Color(shinHex), new THREE.Color(shinHex)],
         6,
         12,
       ),
@@ -2246,7 +2634,7 @@ function createBipedalFoxHeroRig(
     const paw = buildSculptedPaw(
       reg,
       coatMat,
-      isSamurai ? furCreamHex : "#1b1715",
+      isKnight ? "#fae3bd" : isSamurai ? "#6e5c4d" : isMystic ? "#b56436" : "#3a2519",
       1.02,
     );
     paw.position.set(0, -0.42, 0.02);
@@ -2257,19 +2645,34 @@ function createBipedalFoxHeroRig(
   const legL = buildBipedLeg(1);
   const legR = buildBipedLeg(-1);
 
-  // Full Lush Sweeping Tail(s) — flowing cleanly backward & slightly sideways (Ref Photos 1 & 2)
+  // Proportional Hero Tail(s): 5 fanned spiky cream plumes on Samurai (Ref Image 2), balanced swept tail on others
   const tailSeg1 = new THREE.Group();
-  tailSeg1.position.set(0, -0.03, -0.14);
+  tailSeg1.position.set(0, -0.02, -0.14);
   if (isSamurai) {
-    for (let t = 0; t < 3; t++) {
-      const plume = createSmoothBushyTailMesh(reg, coatMat, "#fbe8d2", "#ffffff", 0.96 - t * 0.06, 0.9);
-      plume.rotation.y = (t - 1) * 0.34;
-      plume.rotation.x = 0.08;
+    for (let t = 0; t < 5; t++) {
+      const fanOff = t - 2;
+      const plume = createSmoothBushyTailMesh(
+        reg,
+        coatMat,
+        "#f7e6d1",
+        "#ffffff",
+        0.78 - Math.abs(fanOff) * 0.05,
+        0.62,
+      );
+      plume.rotation.y = fanOff * 0.26;
+      plume.rotation.x = 0.24 - Math.abs(fanOff) * 0.04;
       tailSeg1.add(plume);
     }
   } else {
-    const brushTail = createSmoothBushyTailMesh(reg, coatMat, furMainHex, "#fcfaf5", 1.16, 1.18);
-    brushTail.rotation.y = 0.24;
+    const brushTail = createSmoothBushyTailMesh(
+      reg,
+      coatMat,
+      furMainHex,
+      "#fcfaf5",
+      isArcher ? 0.95 : 0.86,
+      isArcher ? 0.92 : 0.86,
+    );
+    brushTail.rotation.y = 0.26;
     brushTail.rotation.x = 0.04;
     tailSeg1.add(brushTail);
   }
@@ -2398,6 +2801,10 @@ export function animateFoxHero3D(
   const shadowScale = Math.max(0.55, 1 - heightAboveGround * 0.14);
   rig.shadowMesh.position.y = Math.max(0.015, groundY - playerY + 0.015);
   rig.shadowMesh.scale.set(shadowScale, shadowScale, 1);
+  const shadowMat = rig.shadowMesh.material as THREE.MeshBasicMaterial | undefined;
+  if (shadowMat && typeof shadowMat.opacity === "number") {
+    shadowMat.opacity = playerY < -0.2 ? 0.15 : 0.42;
+  }
 
   // Blinking
   rig.blinkTimer += dt;
@@ -2463,13 +2870,25 @@ export function animateFoxHero3D(
       b.legL.rotation.x = Math.sin(elapsed * 6.5) * 0.18;
       b.legR.rotation.x = -Math.sin(elapsed * 6.5) * 0.18;
     } else {
-      // Calm breathing idle
+      // Calm breathing idle (hero-specific signature ready poses)
       baseBodyY += Math.sin(elapsed * 2.6) * 0.014;
       headPitch = Math.sin(elapsed * 1.4) * 0.04;
       b.legL.rotation.x = THREE.MathUtils.damp(b.legL.rotation.x, 0, 10, dt);
       b.legR.rotation.x = THREE.MathUtils.damp(b.legR.rotation.x, 0, 10, dt);
-      b.armL.rotation.x = THREE.MathUtils.damp(b.armL.rotation.x, -0.08 + Math.sin(elapsed * 2.2) * 0.03, 10, dt);
-      b.armR.rotation.x = THREE.MathUtils.damp(b.armR.rotation.x, -0.08 - Math.sin(elapsed * 2.2) * 0.03, 10, dt);
+      const idleArmLTarget =
+        rig.heroId === "mystic"
+          ? -0.48
+          : rig.heroId === "archer"
+            ? -0.22
+            : rig.heroId === "samurai"
+              ? -0.32
+              : -0.08 + Math.sin(elapsed * 2.2) * 0.03;
+      const idleArmRTarget =
+        rig.heroId === "mystic"
+          ? -0.48
+          : -0.08 - Math.sin(elapsed * 2.2) * 0.03;
+      b.armL.rotation.x = THREE.MathUtils.damp(b.armL.rotation.x, idleArmLTarget, 10, dt);
+      b.armR.rotation.x = THREE.MathUtils.damp(b.armR.rotation.x, idleArmRTarget, 10, dt);
       if (b.cape) b.cape.rotation.x = 0.05 + Math.sin(elapsed * 2.1) * 0.02;
     }
 
@@ -2756,8 +3175,8 @@ export function createGuardianFox3D(
       coatMat,
       "#ce4d16",
       "#f7f3eb",
-      1.02,
-      1.08,
+      0.86,
+      0.86,
       true,
     );
     tailPivot.add(seatedTail);
@@ -2976,9 +3395,9 @@ export function createGuardianFox3D(
       armR.add(weaponGlow);
     }
 
-    tailPivot.position.set(0, -0.1, -0.16);
+    tailPivot.position.set(0, -0.1, -0.15);
     tailPivot.add(
-      createSmoothBushyTailMesh(reg, coatMat, coatHex, "#f8f5ef", 1.05, 1.08, false),
+      createSmoothBushyTailMesh(reg, coatMat, coatHex, "#f8f5ef", 0.86, 0.86, false),
     );
     bodyPivot.add(tailPivot);
   }

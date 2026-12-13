@@ -60,10 +60,10 @@ export function WorldMap({
         />
 
         {/* Top Adventure Compass Header */}
-        <div className="relative z-10 mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-400/25 bg-slate-950/85 px-4 py-3 backdrop-blur-md">
+        <div className="relative z-10 mb-3 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-400/25 bg-slate-950/85 px-4 py-2.5 backdrop-blur-md">
           <div className="flex items-center gap-3 text-slate-100">
-            <span className="grid h-10 w-10 place-items-center rounded-xl border border-amber-400/40 bg-amber-500/15 text-amber-300">
-              <Compass className="h-5 w-5" />
+            <span className="grid h-9 w-9 place-items-center rounded-xl border border-amber-400/40 bg-amber-500/15 text-amber-300">
+              <Compass className="h-4.5 w-4.5" />
             </span>
             <div>
               <p className="text-[11px] font-bold uppercase tracking-wider text-amber-300/90">
@@ -81,7 +81,7 @@ export function WorldMap({
         </div>
 
         {/* Interactive Cinema 3D Sky Map (Desktop & Landscape Tablet) */}
-        <div className="relative hidden h-[540px] w-full overflow-hidden rounded-2xl border border-white/15 bg-slate-950/70 md:block">
+        <div className="relative hidden h-[470px] w-full overflow-hidden rounded-2xl border border-white/15 bg-slate-950/70 md:block">
           <img
             src={CINEMA_CHARACTERS.showcaseBanner}
             alt=""
@@ -229,7 +229,7 @@ export function WorldMap({
         </div>
 
         {/* 10 Cinema 3D Biome Showcase Cards (Mobile + Desktop Quick Selector) */}
-        <div className="relative z-10 mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
+        <div className="relative z-10 mt-3.5 grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-5">
           {WORDQUEST_ISLANDS.map((island) => {
             const unlocked = isIslandUnlocked(island, totalStars);
             const isSelected = island.id === selectedIslandId;
@@ -243,7 +243,7 @@ export function WorldMap({
                 type="button"
                 onClick={() => onSelectIsland(island)}
                 className={cn(
-                  "press group relative flex min-h-[120px] flex-col justify-between overflow-hidden rounded-2xl border p-3.5 text-start transition-all",
+                  "press group relative flex h-full min-h-[112px] flex-col justify-between overflow-hidden rounded-2xl border p-3 text-start transition-all",
                   isSelected
                     ? "border-amber-400 bg-slate-900/95 shadow-[0_0_24px_rgba(245,158,11,0.3)]"
                     : "border-white/15 bg-slate-900/85 hover:border-amber-400/55",

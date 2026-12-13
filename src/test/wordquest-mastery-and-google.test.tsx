@@ -39,6 +39,7 @@ import {
 import {
   getAdaptiveWordProfile,
   getSolvedWordKeys,
+  getWeakWordKeys,
   isWordSolved,
   normWordKey,
   recordWordAttempt,
@@ -180,6 +181,31 @@ describe("WordQuest adaptive word mastery & never-repeat solved words", () => {
     expect(profile.solvedCount).toBe(words.length);
     expect(profile.globalStreak).toBe(words.length);
     expect(["medium", "hard"]).toContain(profile.preferredDifficulty);
+  });
+
+  it("tracks weak words on misses and clears weak status after repeated mastery", () => {
+    recordWordAttempt({
+      learningLang: "en",
+      explanationLang: "ka",
+      word: "Lantern!",
+      correct: false,
+      responseMs: 5000,
+      itemDifficulty: "medium",
+    });
+    expect(getWeakWordKeys("en", "ka").has("lantern")).toBe(true);
+
+    // Repeating correct answers brings accuracy >= 72% with positive streak -> clears weak flag
+    for (let i = 0; i < 3; i++) {
+      recordWordAttempt({
+        learningLang: "en",
+        explanationLang: "ka",
+        word: "Lantern",
+        correct: true,
+        responseMs: 2100,
+        itemDifficulty: "medium",
+      });
+    }
+    expect(getWeakWordKeys("en", "ka").has("lantern")).toBe(false);
   });
 });
 

@@ -2498,6 +2498,9 @@ export const EN: Record<string, string> = {
     "No microphone found on this device — use self-check below.",
   "მიკროფონზე წვდომა საჭიროა — ან წაიკითხე ხმამაღლა და მონიშნე ქვემოთ.":
     "Microphone access is needed — or read aloud and mark below.",
+  "შემდეგი მიზნის ჩვენება": "Show next objective",
+  "მინიშნება: პირველი ასო": "Hint: first letter",
+  "გამეორება სუსტ სიტყვაზე": "Review weak word",
 };
 
 

@@ -11,6 +11,8 @@ import forestCanopyPhotoUrl from "@/assets/images/forest_canopy_leaves_179699771
 import wildflowerCloverPhotoUrl from "@/assets/images/wildflower_clover_meadow_1796997718312.jpg";
 import oakCanopyClusterPhotoUrl from "@/assets/images/oak_canopy_cluster_cutout_1796998291313.jpg";
 import sprucePineClusterPhotoUrl from "@/assets/images/spruce_pine_cluster_cutout_1796998291667.jpg";
+import riverWaterPhotoUrl from "@/assets/images/river_water_surface_1797151716621.jpg";
+import woodlandBushPhotoUrl from "@/assets/images/woodland_bush_cutout_1797151716704.jpg";
 
 export const WORDQUEST_PHOTO_URLS = {
   foxFur: foxFurPhotoUrl,
@@ -24,6 +26,8 @@ export const WORDQUEST_PHOTO_URLS = {
   wildflowerClover: wildflowerCloverPhotoUrl,
   oakCluster: oakCanopyClusterPhotoUrl,
   spruceCluster: sprucePineClusterPhotoUrl,
+  riverWater: riverWaterPhotoUrl,
+  woodlandBush: woodlandBushPhotoUrl,
 } as const;
 
 export type BotanicalBiomeVariant = "green" | "teal" | "lavender" | "frost";
@@ -65,7 +69,16 @@ export function enhanceOpaquePBRFromPhoto(opts: {
   bumpTex?: THREE.CanvasTexture;
   roughCanvas?: HTMLCanvasElement;
   roughTex?: THREE.CanvasTexture;
-  mode: "fur" | "fur_cream" | "bark" | "granite" | "ground" | "ground_lava" | "canopy";
+  mode:
+    | "fur"
+    | "fur_cream"
+    | "bark"
+    | "granite"
+    | "ground"
+    | "ground_lava"
+    | "canopy"
+    | "water"
+    | "water_gold";
   baseHex?: string;
   variant?: BotanicalBiomeVariant;
 }): void {
@@ -120,10 +133,12 @@ export function enhanceOpaquePBRFromPhoto(opts: {
         g = clampByte(hairTone * tg * 255);
         b = clampByte(hairTone * tb * 255);
       } else if (opts.mode === "bark") {
-        // Luminous sunlit deeply-furrowed grey-brown oak bark with crisp crevice contrast
-        r = clampByte(r0 * 0.9 + 46);
-        g = clampByte(g0 * 0.88 + 40);
-        b = clampByte(b0 * 0.86 + 34);
+        // Rich deeply-furrowed oak bark with crisp crevice contrast and warm sunlit ridges
+        const barkContrast = THREE.MathUtils.clamp((lumNorm - 0.32) * 1.18 + 0.42, 0.14, 0.98);
+        const warmBias = (r0 - b0) / 255;
+        r = clampByte(barkContrast * 218 + warmBias * 38 + 20);
+        g = clampByte(barkContrast * 188 + warmBias * 18 + 16);
+        b = clampByte(barkContrast * 156 - warmBias * 10 + 12);
       } else if (opts.mode === "granite") {
         // Natural sunlit medium-grey granite (never crushed black in foliage shade)
         r = clampByte(r0 * 0.52 + 122);
@@ -139,9 +154,9 @@ export function enhanceOpaquePBRFromPhoto(opts: {
         g = clampByte(ash * 0.92);
         b = clampByte(ash * 0.88);
       } else if (opts.mode === "canopy") {
-        r = clampByte(r0 * 0.84 + 34);
-        g = clampByte(g0 * 0.86 + 38);
-        b = clampByte(b0 * 0.82 + 28);
+        r = clampByte(r0 * 0.88 + 24);
+        g = clampByte(g0 * 0.92 + 30);
+        b = clampByte(b0 * 0.82 + 20);
         if (opts.variant === "teal") {
           r = clampByte(r * 0.74);
           g = clampByte(g * 1.03);
@@ -157,6 +172,16 @@ export function enhanceOpaquePBRFromPhoto(opts: {
           g = clampByte(l2 * 0.96 + 32);
           b = clampByte(Math.min(255, l2 * 1.12 + 42));
         }
+      } else if (opts.mode === "water") {
+        // Real crystal mountain river & frothy sun-dappled wave surface
+        r = clampByte(r0 * 0.78 + 38);
+        g = clampByte(g0 * 0.9 + 46);
+        b = clampByte(Math.min(255, b0 * 0.98 + 56));
+      } else if (opts.mode === "water_gold") {
+        // Sunlit golden river reflections preserving photographic caustic detail
+        r = clampByte(Math.min(255, lum * 0.88 + 68));
+        g = clampByte(Math.min(255, lum * 0.78 + 46));
+        b = clampByte(lum * 0.42 + 18);
       }
 
       data[i] = r;
@@ -254,10 +279,10 @@ export function enhanceBotanicalCutoutFromPhoto(opts: {
       const distWhite = Math.hypot(255 - r, 255 - g, 255 - b);
 
       let alpha = 255;
-      if (minC > 236 && sat < 18 && distWhite < 28) {
+      if (minC > 228 && sat < 24 && distWhite < 38) {
         alpha = 0;
-      } else if (minC > 206 && sat < 36 && distWhite < 70) {
-        const t = THREE.MathUtils.clamp((distWhite - 28) / 42, 0, 1);
+      } else if (minC > 194 && sat < 42 && distWhite < 80) {
+        const t = THREE.MathUtils.clamp((distWhite - 38) / 42, 0, 1);
         alpha = clampByte(t * 255);
         const denom = Math.max(0.32, t);
         r = clampByte((r - 255 * (1 - t)) / denom);
@@ -266,10 +291,10 @@ export function enhanceBotanicalCutoutFromPhoto(opts: {
       }
 
       if (alpha > 0 && opts.variant === "green") {
-        // Gentle warm sunlit chartreuse-emerald vibrancy matching natural forest canopy
-        r = clampByte(r * 1.04 + 4);
-        g = clampByte(g * 1.07 + 6);
-        b = clampByte(b * 0.94);
+        // Crisp natural chlorophyll contrast (preserve leaf veins & shadow depth)
+        r = clampByte(r * 0.98);
+        g = clampByte(g * 1.03 + 2);
+        b = clampByte(b * 0.9);
       }
 
       if (alpha > 0 && opts.variant !== "green") {

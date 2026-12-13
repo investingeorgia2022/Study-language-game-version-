@@ -364,13 +364,14 @@ export function MultiplayerArena({
           </div>
         ) : null}
 
-        <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           {/* Create Challenge Card */}
-          <div className="rounded-3xl luxury-card space-y-4 p-5 md:p-6">
-            <div className="flex items-center gap-2.5">
-              <span className="grid h-10 w-10 place-items-center rounded-xl bg-gold text-primary-foreground shadow-glow">
-                <Swords className="h-5 w-5" />
-              </span>
+          <div className="rounded-3xl luxury-card flex h-full flex-col justify-between space-y-4 p-4 md:p-5">
+            <div className="space-y-4">
+              <div className="flex items-center gap-2.5">
+                <span className="grid h-10 w-10 place-items-center rounded-xl bg-gold text-primary-foreground shadow-glow">
+                  <Swords className="h-5 w-5" />
+                </span>
               <div>
                 <h2 className="font-display text-xl font-bold">{t("გამოწვევის შექმნა")}</h2>
                 <p className="text-xs text-muted-foreground">{t("მიიღე უნიკალური მოწვევის კოდი")}</p>
@@ -423,19 +424,20 @@ export function MultiplayerArena({
                 </div>
               </div>
             </div>
+            </div>
 
             <Button
               type="button"
               disabled={busy}
               onClick={() => void handleCreateChallenge()}
-              className="min-h-12 w-full rounded-xl bg-gold text-base font-semibold text-primary-foreground shadow-glow"
+              className="min-h-11 w-full rounded-xl bg-gold text-base font-semibold text-primary-foreground shadow-glow"
             >
               {busy ? t("იქმნება...") : t("ოთახის შექმნა")}
             </Button>
           </div>
 
           {/* Join Challenge Card */}
-          <div className="rounded-3xl luxury-card flex flex-col justify-between space-y-4 p-5 md:p-6">
+          <div className="rounded-3xl luxury-card flex h-full flex-col justify-between space-y-4 p-4 md:p-5">
             <div className="space-y-4">
               <div className="flex items-center gap-2.5">
                 <span className="grid h-10 w-10 place-items-center rounded-xl border border-primary/40 bg-primary/15 text-primary">
@@ -466,7 +468,7 @@ export function MultiplayerArena({
               variant="outline"
               disabled={busy || joinCode.trim().length < 4}
               onClick={() => void handleJoinChallenge()}
-              className="min-h-12 w-full rounded-xl border-primary/45 text-base font-semibold hover:bg-primary/15"
+              className="min-h-11 w-full rounded-xl border-primary/45 text-base font-semibold hover:bg-primary/15"
             >
               {busy ? t("უერთდება...") : t("არენაში შესვლა")}
             </Button>
@@ -752,14 +754,14 @@ export function MultiplayerArena({
               </div>
             ) : null}
 
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
               {prompt.options.map((opt) => (
                 <button
                   key={opt}
                   type="button"
                   disabled={busy}
                   onClick={() => void handleAnswer(opt)}
-                  className="press min-h-[56px] rounded-2xl border border-border bg-secondary/50 p-4 text-start text-base font-semibold transition-all hover:border-primary/60 hover:bg-secondary disabled:opacity-60"
+                  className="press flex h-full min-h-[54px] items-center rounded-2xl border border-border bg-secondary/50 px-4 py-3 text-start text-base font-semibold transition-all hover:border-primary/60 hover:bg-secondary disabled:opacity-60"
                 >
                   {opt}
                 </button>

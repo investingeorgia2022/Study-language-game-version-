@@ -89,6 +89,27 @@ export function SinglePlayerMission({
     () => `${mission.id}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
   );
   const [submitting, setSubmitting] = useState(false);
+  const mountedRef = useRef(true);
+  const pendingTimersRef = useRef<number[]>([]);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    const timers = pendingTimersRef.current;
+    return () => {
+      mountedRef.current = false;
+      for (const tid of timers) window.clearTimeout(tid);
+      timers.length = 0;
+    };
+  }, []);
+
+  const scheduleSafeTimeout = useCallback((fn: () => void, ms: number) => {
+    const id = window.setTimeout(() => {
+      pendingTimersRef.current = pendingTimersRef.current.filter((tId) => tId !== id);
+      if (mountedRef.current) fn();
+    }, ms);
+    pendingTimersRef.current.push(id);
+    return id;
+  }, []);
 
   // Adaptive word-level progression snapshot (computed per mission seed so indices stay stable mid-run)
   const [masteryProfile, setMasteryProfile] = useState(() =>
@@ -265,28 +286,32 @@ export function SinglePlayerMission({
     }
 
     setSubmitting(true);
-    const answersSnapshot = choiceAnswersRef.current;
-    const correctCount = answersSnapshot.filter((a) => a.isCorrect).length;
-    const fastCount = answersSnapshot.filter((a) => a.isCorrect && a.responseMs <= 5500).length;
-    const defeatedBoss = mission.mode !== "boss" || playerHeartsRef.current > 0;
-    playWordQuestTone(defeatedBoss ? "win" : "miss", soundEnabled);
-    await onFinish({
-      missionId: mission.id,
-      courseLang: learningLang,
-      explanationLang,
-      seed,
-      answers: answersSnapshot.map((a) => ({
-        index: a.index,
-        choice: a.choice,
-        responseMs: a.responseMs,
-      })),
-      localSummaryFallback: {
-        correctCount,
-        totalCount: choiceQuestions.length,
-        fastCount,
-        maxCombo: maxComboRef.current,
-      },
-    });
+    try {
+      const answersSnapshot = choiceAnswersRef.current;
+      const correctCount = answersSnapshot.filter((a) => a.isCorrect).length;
+      const fastCount = answersSnapshot.filter((a) => a.isCorrect && a.responseMs <= 5500).length;
+      const defeatedBoss = mission.mode !== "boss" || playerHeartsRef.current > 0;
+      playWordQuestTone(defeatedBoss ? "win" : "miss", soundEnabled);
+      await onFinish({
+        missionId: mission.id,
+        courseLang: learningLang,
+        explanationLang,
+        seed,
+        answers: answersSnapshot.map((a) => ({
+          index: a.index,
+          choice: a.choice,
+          responseMs: a.responseMs,
+        })),
+        localSummaryFallback: {
+          correctCount,
+          totalCount: choiceQuestions.length,
+          fastCount,
+          maxCombo: maxComboRef.current,
+        },
+      });
+    } finally {
+      if (mountedRef.current) setSubmitting(false);
+    }
   }, [
     choiceQuestions.length,
     explanationLang,
@@ -342,7 +367,7 @@ export function SinglePlayerMission({
     setMasteryProfile(getAdaptiveWordProfile(learningLang, explanationLang));
     if (masteryRes.leveledUp) {
       setLevelUpToast(`${t("სიტყვების დონე გაიზარდა!")} Lv.${masteryRes.courseLevel}`);
-      window.setTimeout(() => setLevelUpToast(null), 2600);
+      scheduleSafeTimeout(() => setLevelUpToast(null), 2600);
     }
 
     if (isCorrect) {
@@ -358,7 +383,7 @@ export function SinglePlayerMission({
         const dmg = Math.ceil((mission.bossMaxHp ?? 100) / Math.max(1, choiceQuestions.length - 1));
         setBossHp((hp) => Math.max(0, hp - dmg));
         setBossHitAnim(true);
-        window.setTimeout(() => setBossHitAnim(false), 450);
+        scheduleSafeTimeout(() => setBossHitAnim(false), 450);
       }
     } else {
       setCombo(0);
@@ -460,7 +485,7 @@ export function SinglePlayerMission({
     setMasteryProfile(getAdaptiveWordProfile(learningLang, explanationLang));
     if (sentMastery.leveledUp) {
       setLevelUpToast(`${t("სიტყვების დონე გაიზარდა!")} Lv.${sentMastery.courseLevel}`);
-      window.setTimeout(() => setLevelUpToast(null), 2600);
+      scheduleSafeTimeout(() => setLevelUpToast(null), 2600);
     }
 
     if (isCorrect) {
@@ -486,26 +511,30 @@ export function SinglePlayerMission({
       return;
     }
     setSubmitting(true);
-    playWordQuestTone("win", soundEnabled);
-    const correctCount = sentenceAnswers.filter((a) => a.isCorrect).length;
-    const fastCount = sentenceAnswers.filter((a) => a.isCorrect && a.responseMs <= 12000).length;
-    await onFinish({
-      missionId: mission.id,
-      courseLang: learningLang,
-      explanationLang,
-      seed,
-      answers: sentenceAnswers.map((a) => ({
-        index: a.index,
-        choice: a.choice,
-        responseMs: a.responseMs,
-      })),
-      localSummaryFallback: {
-        correctCount,
-        totalCount: sentenceTasks.length,
-        fastCount,
-        maxCombo,
-      },
-    });
+    try {
+      playWordQuestTone("win", soundEnabled);
+      const correctCount = sentenceAnswers.filter((a) => a.isCorrect).length;
+      const fastCount = sentenceAnswers.filter((a) => a.isCorrect && a.responseMs <= 12000).length;
+      await onFinish({
+        missionId: mission.id,
+        courseLang: learningLang,
+        explanationLang,
+        seed,
+        answers: sentenceAnswers.map((a) => ({
+          index: a.index,
+          choice: a.choice,
+          responseMs: a.responseMs,
+        })),
+        localSummaryFallback: {
+          correctCount,
+          totalCount: sentenceTasks.length,
+          fastCount,
+          maxCombo,
+        },
+      });
+    } finally {
+      if (mountedRef.current) setSubmitting(false);
+    }
   };
 
   // ---- Memory Match state ----
@@ -593,25 +622,29 @@ export function SinglePlayerMission({
         if (nextCards.every((c) => c.matched) && !memoryCompleteSentRef.current) {
           memoryCompleteSentRef.current = true;
           const elapsedMs = Math.max(1000, Date.now() - memoryStartRef.current);
-          window.setTimeout(async () => {
+          scheduleSafeTimeout(() => {
             setSubmitting(true);
             playWordQuestTone("win", soundEnabled);
-            await onFinish({
-              missionId: mission.id,
-              courseLang: learningLang,
-              explanationLang,
-              seed,
-              memoryResult: {
-                pairsMatched: memoryPairs.length,
-                moves: nextMoves,
-                elapsedMs,
-              },
-              localSummaryFallback: {
-                correctCount: memoryPairs.length,
-                totalCount: memoryPairs.length,
-                fastCount: elapsedMs <= memoryPairs.length * 7000 ? 3 : 1,
-                maxCombo: Math.max(maxCombo, nextCombo),
-              },
+            void Promise.resolve(
+              onFinish({
+                missionId: mission.id,
+                courseLang: learningLang,
+                explanationLang,
+                seed,
+                memoryResult: {
+                  pairsMatched: memoryPairs.length,
+                  moves: nextMoves,
+                  elapsedMs,
+                },
+                localSummaryFallback: {
+                  correctCount: memoryPairs.length,
+                  totalCount: memoryPairs.length,
+                  fastCount: elapsedMs <= memoryPairs.length * 7000 ? 3 : 1,
+                  maxCombo: Math.max(maxCombo, nextCombo),
+                },
+              }),
+            ).finally(() => {
+              if (mountedRef.current) setSubmitting(false);
             });
           }, 420);
         }
@@ -619,7 +652,7 @@ export function SinglePlayerMission({
         setCombo(0);
         setLexiMood("thinking");
         playWordQuestTone("miss", soundEnabled);
-        window.setTimeout(() => {
+        scheduleSafeTimeout(() => {
           setFlippedIds([]);
         }, 680);
       }
@@ -747,23 +780,27 @@ export function SinglePlayerMission({
       return;
     }
     setSubmitting(true);
-    playWordQuestTone("win", soundEnabled);
-    await onFinish({
-      missionId: mission.id,
-      courseLang: learningLang,
-      explanationLang,
-      seed,
-      speakingResult: {
-        verifiedCount: finalVerified,
-        totalCount,
-      },
-      localSummaryFallback: {
-        correctCount: finalVerified,
-        totalCount,
-        fastCount: 0,
-        maxCombo,
-      },
-    });
+    try {
+      playWordQuestTone("win", soundEnabled);
+      await onFinish({
+        missionId: mission.id,
+        courseLang: learningLang,
+        explanationLang,
+        seed,
+        speakingResult: {
+          verifiedCount: finalVerified,
+          totalCount,
+        },
+        localSummaryFallback: {
+          correctCount: finalVerified,
+          totalCount,
+          fastCount: 0,
+          maxCombo,
+        },
+      });
+    } finally {
+      if (mountedRef.current) setSubmitting(false);
+    }
   };
 
   // Current step progress calculation

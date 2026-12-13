@@ -131,7 +131,7 @@ export function SiteHeader() {
         aria-label={t("მთავარი ნავიგაცია")}
         className="fixed inset-y-0 start-0 z-40 hidden w-60 flex-col border-e border-border bg-sidebar/95 backdrop-blur-xl lg:flex print:hidden"
       >
-        <div className="flex h-16 items-center gap-3 border-b border-border px-5">
+        <div className="flex h-14 items-center gap-2.5 border-b border-border px-4">
           <Link to="/" className="flex min-w-0 items-center gap-2.5">
             <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-gold font-display text-base font-extrabold text-primary-foreground shadow-glow">
               {t("ლ")}
@@ -142,14 +142,14 @@ export function SiteHeader() {
           </Link>
         </div>
 
-        <nav className="flex-1 space-y-5 overflow-y-auto px-3 py-4">
-          <div className="space-y-1">
+        <nav className="flex-1 space-y-3.5 overflow-y-auto px-3 py-3">
+          <div className="space-y-0.5">
             {primaryLinks.map(({ to, label, icon: Icon }) => (
               <Link
                 key={to}
                 to={to}
                 activeOptions={{ exact: to === "/" }}
-                className="group relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-muted-foreground transition-colors duration-150 hover:bg-secondary/70 hover:text-foreground data-[status=active]:bg-secondary data-[status=active]:text-foreground data-[status=active]:shadow-[inset_0_0_0_1px_var(--border)]"
+                className="group relative flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium text-muted-foreground transition-colors duration-150 hover:bg-secondary/70 hover:text-foreground data-[status=active]:bg-secondary data-[status=active]:text-foreground data-[status=active]:shadow-[inset_0_0_0_1px_var(--border)]"
               >
                 <Icon className="h-4 w-4 shrink-0 text-subtle transition-colors group-hover:text-foreground group-data-[status=active]:text-primary" />
                 <span className="truncate">{t(label)}</span>
@@ -157,13 +157,13 @@ export function SiteHeader() {
             ))}
           </div>
 
-          <div className="border-t border-border pt-4 space-y-1">
+          <div className="border-t border-border pt-3 space-y-0.5">
             {secondaryLinks.map(({ to, label, icon: Icon }) => (
               <Link
                 key={to}
                 to={to}
                 activeOptions={{ exact: false }}
-                className="group relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-muted-foreground transition-colors duration-150 hover:bg-secondary/70 hover:text-foreground data-[status=active]:bg-secondary data-[status=active]:text-foreground data-[status=active]:shadow-[inset_0_0_0_1px_var(--border)]"
+                className="group relative flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium text-muted-foreground transition-colors duration-150 hover:bg-secondary/70 hover:text-foreground data-[status=active]:bg-secondary data-[status=active]:text-foreground data-[status=active]:shadow-[inset_0_0_0_1px_var(--border)]"
               >
                 <Icon className="h-4 w-4 shrink-0 text-subtle transition-colors group-hover:text-foreground group-data-[status=active]:text-primary" />
                 <span className="truncate">{t(label)}</span>
@@ -172,14 +172,14 @@ export function SiteHeader() {
           </div>
         </nav>
 
-        <div className="flex items-center justify-between gap-1.5 border-t border-border px-3 py-3">
+        <div className="flex items-center justify-between gap-1 border-t border-border px-3 py-2.5">
           <button
             type="button"
             onClick={requestLogout}
-            className="flex items-center gap-2 rounded-lg px-2 py-2 text-sm text-muted-foreground hover:bg-secondary hover:text-destructive"
+            className="flex h-9 items-center gap-1.5 rounded-lg px-2 text-xs font-medium text-muted-foreground hover:bg-secondary hover:text-destructive"
           >
-            <LogOut className="h-4 w-4" />
-            <span>{t("გასვლა")}</span>
+            <LogOut className="h-3.5 w-3.5 shrink-0" />
+            <span className="truncate">{t("გასვლა")}</span>
           </button>
 
           <CourseSwitch />
@@ -192,17 +192,17 @@ export function SiteHeader() {
 
       {/* Mobile & Tablet header */}
       <header className="fixed inset-x-0 top-0 z-40 transform-gpu border-b border-border bg-sidebar/95 pt-[env(safe-area-inset-top)] backdrop-blur-xl lg:hidden print:hidden">
-        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-1.5 px-3 pe-3.5 sm:h-12 sm:gap-3 sm:px-4">
-          <Link to="/" className="flex min-h-10 min-w-0 shrink items-center gap-1.5 min-[390px]:gap-2">
-            <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-gold font-display text-base font-extrabold text-primary-foreground shadow-glow">
+        <div className="mx-auto flex h-12 max-w-6xl items-center justify-between gap-1.5 px-3 sm:gap-2.5 sm:px-4">
+          <Link to="/" className="flex min-h-9 min-w-0 shrink items-center gap-1.5 min-[390px]:gap-2">
+            <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-gold font-display text-sm font-extrabold text-primary-foreground shadow-glow">
               {t("ლ")}
             </span>
-            <span className="truncate font-display text-[14px] font-semibold tracking-tight min-[390px]:text-[15px] sm:text-lg">
+            <span className="truncate font-display text-[14px] font-semibold tracking-tight min-[390px]:text-[15px] sm:text-base">
               LinguaVision
             </span>
           </Link>
 
-          <nav className="flex shrink-0 items-center gap-0.5 min-[390px]:gap-1">
+          <nav className="flex shrink-0 items-center gap-1">
             {allLinks.map(({ to, label, icon: Icon }) => (
               <Link
                 key={to}
@@ -216,7 +216,7 @@ export function SiteHeader() {
                     : TABLET_LINKS.has(to)
                       ? "hidden sm:grid"
                       : "hidden md:grid"
-                } h-9 w-9 place-items-center rounded-xl text-sm text-muted-foreground transition-colors hover:bg-secondary/70 hover:text-foreground data-[status=active]:bg-secondary data-[status=active]:text-primary sm:h-9 sm:w-9`}
+                } h-9 w-9 place-items-center rounded-xl text-sm text-muted-foreground transition-colors hover:bg-secondary/70 hover:text-foreground data-[status=active]:bg-secondary data-[status=active]:text-primary`}
               >
                 <Icon className="h-4 w-4 shrink-0" />
               </Link>
@@ -225,7 +225,7 @@ export function SiteHeader() {
             <DropdownMenu>
               <DropdownMenuTrigger
                 aria-label={t("მთავარი ნავიგაცია")}
-                className="grid h-10 w-9 shrink-0 place-items-center rounded-xl text-muted-foreground transition-colors hover:bg-secondary/70 hover:text-foreground data-[state=open]:bg-secondary data-[state=open]:text-foreground sm:hidden"
+                className="grid h-9 w-9 shrink-0 place-items-center rounded-xl text-muted-foreground transition-colors hover:bg-secondary/70 hover:text-foreground data-[state=open]:bg-secondary data-[state=open]:text-foreground sm:hidden"
               >
                 <MoreHorizontal className="h-4 w-4" />
               </DropdownMenuTrigger>
@@ -238,7 +238,7 @@ export function SiteHeader() {
                   <DropdownMenuItem
                     key={to}
                     asChild
-                    className="cursor-pointer rounded-xl px-3 py-2.5"
+                    className="cursor-pointer rounded-xl px-3 py-2"
                   >
                     <Link to={to} className="flex items-center gap-3 text-sm font-medium">
                       <Icon className="h-4 w-4 shrink-0 text-primary" />
@@ -249,7 +249,7 @@ export function SiteHeader() {
 
                 <DropdownMenuItem
                   onSelect={requestLogout}
-                  className="cursor-pointer rounded-xl px-3 py-2.5 text-destructive"
+                  className="cursor-pointer rounded-xl px-3 py-2 text-destructive"
                 >
                   <LogOut className="h-4 w-4 shrink-0" />
                   <span>{t("გასვლა")}</span>
@@ -266,7 +266,7 @@ export function SiteHeader() {
               onClick={requestLogout}
               aria-label={t("გასვლა")}
               title={t("გასვლა")}
-              className="ms-0.5 me-0.5 grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-border/60 bg-secondary/50 text-muted-foreground transition-colors hover:border-destructive/40 hover:bg-destructive/10 hover:text-destructive active:scale-95 sm:h-9 sm:w-9"
+              className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-border/60 bg-secondary/50 text-muted-foreground transition-colors hover:border-destructive/40 hover:bg-destructive/10 hover:text-destructive active:scale-95"
             >
               <LogOut className="h-4 w-4" />
             </button>

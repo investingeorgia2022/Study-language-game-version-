@@ -465,11 +465,28 @@ describe("WordQuest UI flows", () => {
     const wordPouchBtn = screen.getByTestId("wq3d-word-pouch-btn");
     expect(wordPouchBtn).toHaveTextContent("დონე 1/3");
 
-    // Floating exit-fullscreen icon-only button is rendered without visible text
+    // Floating exit-fullscreen icon-only button and active compass button are rendered cleanly
+    const compassBtn = screen.getByTestId("wq3d-compass-btn");
+    expect(compassBtn).toBeInTheDocument();
+    expect(compassBtn).toHaveAttribute("aria-label", "შემდეგი მიზნის ჩვენება");
+    fireEvent.click(compassBtn);
+
     const floatingExitFs = screen.getByTestId("wq3d-floating-exit-fs");
     expect(floatingExitFs).toBeInTheDocument();
     expect(floatingExitFs).toHaveAttribute("aria-label", "სრული ეკრანიდან გამოსვლა");
     expect(floatingExitFs.textContent?.trim()).toBe("");
+    expect(adventure.className).toContain("fixed inset-0");
+
+    // Exiting fullscreen keeps the player inside the 3D game scene (windowed mode) instead of leaving the game
+    fireEvent.click(floatingExitFs);
+    expect(screen.getByTestId("wordquest-3d-adventure")).toBeInTheDocument();
+    expect(screen.queryByTestId("wordquest-screen-island")).not.toBeInTheDocument();
+    expect(adventure.className).not.toContain("fixed inset-0");
+
+    // Re-entering fullscreen via Maximize button restores immersive full-viewport mode
+    fireEvent.click(screen.getByTestId("wq3d-fullscreen-btn"));
+    expect(adventure.className).toContain("fixed inset-0");
+    expect(screen.getByTestId("wq3d-exit-btn")).toBeInTheDocument();
 
     const jumpBtn = screen.getByTestId("wq3d-btn-jump");
     const interactBtn = screen.getByTestId("wq3d-btn-interact");

@@ -83,8 +83,12 @@ export type MultiplayerMatchSnapshot = {
   serverTimeMs: number;
 };
 
-async function getBearerToken(): Promise<string | null> {
+async function getBearerToken(forceRefresh = false): Promise<string | null> {
   try {
+    if (forceRefresh) {
+      const { data } = await supabase.auth.refreshSession();
+      if (data.session?.access_token) return data.session.access_token;
+    }
     const { data } = await supabase.auth.getSession();
     return data.session?.access_token ?? null;
   } catch {
@@ -92,27 +96,75 @@ async function getBearerToken(): Promise<string | null> {
   }
 }
 
+async function fetchWithTimeout(url: string, init: RequestInit, timeoutMs = 12000): Promise<Response> {
+  const controller = new AbortController();
+  const timer = globalThis.setTimeout(() => controller.abort(), timeoutMs);
+  const externalSignal = init.signal;
+  const onExternalAbort = () => controller.abort();
+  if (externalSignal) {
+    if (externalSignal.aborted) controller.abort();
+    else externalSignal.addEventListener("abort", onExternalAbort, { once: true });
+  }
+  try {
+    return await fetch(url, { ...init, signal: controller.signal });
+  } finally {
+    globalThis.clearTimeout(timer);
+    if (externalSignal) {
+      externalSignal.removeEventListener("abort", onExternalAbort);
+    }
+  }
+}
+
 async function authFetch<T>(url: string, init?: RequestInit): Promise<{ ok: true; data: T } | { ok: false; status: number; error: string; message?: string }> {
-  const token = await getBearerToken();
+  let token = await getBearerToken(false);
   if (!token) {
     return { ok: false, status: 401, error: "unauthorized", message: "Sign in required" };
   }
-  const headers = new Headers(init?.headers);
-  headers.set("Authorization", `Bearer ${token}`);
-  if (init?.body && !headers.has("Content-Type")) {
-    headers.set("Content-Type", "application/json");
+
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const headers = new Headers(init?.headers);
+    headers.set("Authorization", `Bearer ${token}`);
+    if (init?.body && !headers.has("Content-Type")) {
+      headers.set("Content-Type", "application/json");
+    }
+    try {
+      const res = await fetchWithTimeout(url, { ...init, headers }, 12000);
+      if (res.status === 401 && attempt === 0) {
+        const refreshed = await getBearerToken(true);
+        if (refreshed) {
+          token = refreshed;
+          continue;
+        }
+      }
+      if ((res.status === 502 || res.status === 503 || res.status === 504) && attempt === 0) {
+        await new Promise((r) => globalThis.setTimeout(r, 400));
+        continue;
+      }
+      const json = (await res.json().catch(() => ({}))) as T & { ok?: boolean; error?: string; message?: string };
+      if (!res.ok || json.ok === false) {
+        return {
+          ok: false,
+          status: res.status,
+          error: json.error ?? "request_failed",
+          ...(json.message ? { message: json.message } : {}),
+        };
+      }
+      return { ok: true, data: json };
+    } catch (err) {
+      if (attempt === 0) {
+        await new Promise((r) => globalThis.setTimeout(r, 400));
+        continue;
+      }
+      const isAbort = err instanceof DOMException && err.name === "AbortError";
+      return {
+        ok: false,
+        status: isAbort ? 408 : 0,
+        error: isAbort ? "timeout" : "network_error",
+        message: isAbort ? "Request timed out" : "Network connection dropped",
+      };
+    }
   }
-  const res = await fetch(url, { ...init, headers });
-  const json = (await res.json().catch(() => ({}))) as T & { ok?: boolean; error?: string; message?: string };
-  if (!res.ok || json.ok === false) {
-    return {
-      ok: false,
-      status: res.status,
-      error: json.error ?? "request_failed",
-      ...(json.message ? { message: json.message } : {}),
-    };
-  }
-  return { ok: true, data: json };
+  return { ok: false, status: 0, error: "network_error", message: "Network connection dropped" };
 }
 
 type GuestState = {
@@ -451,12 +503,13 @@ export async function sendMultiplayerAction(
 
 /**
  * Real-time match synchronization via Supabase Realtime (`postgres_changes` on `game_matches` & `game_match_players`)
- * with automatic 2s polling fallback whenever Realtime is unavailable or disconnected.
+ * with self-healing exponential-backoff reconnection, online/visibility recovery, and adaptive polling fallback.
  */
 export function useMultiplayerMatchSync(matchId: string | null) {
   const [snapshot, setSnapshot] = useState<MultiplayerMatchSnapshot | null>(null);
   const [syncMode, setSyncMode] = useState<"realtime" | "polling">("polling");
   const [error, setError] = useState<string | null>(null);
+  const [reconnectNonce, setReconnectNonce] = useState(0);
 
   useEffect(() => {
     if (!matchId) {
@@ -468,15 +521,29 @@ export function useMultiplayerMatchSync(matchId: string | null) {
     let disposed = false;
     let pollTimer: number | undefined;
     let debounceTimer: number | undefined;
+    let reconnectTimer: number | undefined;
+    let inFlight = false;
+    let requestSeq = 0;
+    let latestStatus: MultiplayerMatchSnapshot["match"]["status"] = "waiting";
+    let retryAttempt = 0;
+    let activeChannel: ReturnType<typeof supabase.channel> | null = null;
 
     const refresh = async () => {
-      const res = await fetchMultiplayerMatch(matchId);
-      if (disposed) return;
-      if (res.ok) {
-        setSnapshot(res.data);
-        setError(null);
-      } else {
-        setError(res.message ?? res.error);
+      if (disposed || inFlight) return;
+      inFlight = true;
+      const mySeq = ++requestSeq;
+      try {
+        const res = await fetchMultiplayerMatch(matchId);
+        if (disposed || mySeq !== requestSeq) return;
+        if (res.ok) {
+          latestStatus = res.data.match.status;
+          setSnapshot(res.data);
+          setError(null);
+        } else {
+          setError(res.message ?? res.error);
+        }
+      } finally {
+        inFlight = false;
       }
     };
 
@@ -486,48 +553,96 @@ export function useMultiplayerMatchSync(matchId: string | null) {
       window.clearTimeout(debounceTimer);
       debounceTimer = window.setTimeout(() => {
         void refresh();
-      }, 120);
+      }, 100);
     };
 
-    const ch = supabase
-      .channel(`wq-match-${matchId}-${Math.random().toString(36).slice(2)}`)
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "game_matches", filter: `id=eq.${matchId}` },
-        bump,
-      )
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "game_match_players", filter: `match_id=eq.${matchId}` },
-        bump,
-      );
-
-    ch.subscribe((status) => {
+    const bindChannel = () => {
       if (disposed) return;
-      if (status === "SUBSCRIBED") {
-        setSyncMode("realtime");
-      } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
-        setSyncMode("polling");
+      if (activeChannel) {
+        const prev = activeChannel;
+        activeChannel = null;
+        void supabase.removeChannel(prev);
       }
-    });
 
-    // Always maintain lightweight polling fallback (faster during active countdown/match)
+      const ch = supabase
+        .channel(`wq-match-${matchId}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`)
+        .on(
+          "postgres_changes",
+          { event: "*", schema: "public", table: "game_matches", filter: `id=eq.${matchId}` },
+          bump,
+        )
+        .on(
+          "postgres_changes",
+          { event: "*", schema: "public", table: "game_match_players", filter: `match_id=eq.${matchId}` },
+          bump,
+        );
+
+      activeChannel = ch;
+
+      ch.subscribe((status) => {
+        if (disposed || activeChannel !== ch) return;
+        if (status === "SUBSCRIBED") {
+          retryAttempt = 0;
+          setSyncMode("realtime");
+          void refresh();
+        } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
+          setSyncMode("polling");
+          window.clearTimeout(reconnectTimer);
+          const delayMs = Math.min(15000, 1200 * Math.pow(1.7, retryAttempt));
+          retryAttempt += 1;
+          reconnectTimer = window.setTimeout(() => {
+            if (!disposed) bindChannel();
+          }, delayMs);
+        }
+      });
+    };
+
+    bindChannel();
+
     const schedulePoll = () => {
+      const intervalMs =
+        latestStatus === "active" || latestStatus === "countdown"
+          ? 1400
+          : latestStatus === "finished" || latestStatus === "cancelled"
+            ? 5500
+            : 2200;
       pollTimer = window.setTimeout(async () => {
         if (disposed) return;
-        await refresh();
+        if (typeof document === "undefined" || document.visibilityState !== "hidden") {
+          await refresh();
+        }
         if (!disposed) schedulePoll();
-      }, 2000);
+      }, intervalMs);
     };
     schedulePoll();
+
+    const handleResume = () => {
+      if (disposed) return;
+      if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
+      retryAttempt = 0;
+      void refresh();
+      bindChannel();
+    };
+
+    window.addEventListener("online", handleResume);
+    document.addEventListener("visibilitychange", handleResume);
 
     return () => {
       disposed = true;
       window.clearTimeout(pollTimer);
       window.clearTimeout(debounceTimer);
-      void supabase.removeChannel(ch);
+      window.clearTimeout(reconnectTimer);
+      window.removeEventListener("online", handleResume);
+      document.removeEventListener("visibilitychange", handleResume);
+      if (activeChannel) {
+        const ch = activeChannel;
+        activeChannel = null;
+        void supabase.removeChannel(ch);
+      }
     };
-  }, [matchId]);
+  }, [matchId, reconnectNonce]);
 
-  return { snapshot, setSnapshot, syncMode, error };
+  const reconnect = () => setReconnectNonce((n) => n + 1);
+
+  return { snapshot, setSnapshot, syncMode, error, reconnect };
 }

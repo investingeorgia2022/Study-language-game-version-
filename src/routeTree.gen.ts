@@ -14,23 +14,42 @@ import { Route as AuthRouteImport } from './routes/auth'
 import { Route as CirclesRouteImport } from './routes/circles'
 import { Route as CoachRouteImport } from './routes/coach'
 import { Route as FamilyRouteImport } from './routes/family'
+import { Route as IntelligenceRouteImport } from './routes/intelligence'
+import { Route as LessonRouteImport } from './routes/lesson'
 import { Route as LibraryRouteImport } from './routes/library'
 import { Route as MissionsRouteImport } from './routes/missions'
 import { Route as PracticeRouteImport } from './routes/practice'
 import { Route as ReadRouteImport } from './routes/read'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
+import { Route as RobotsDottxtRouteImport } from './routes/robots[.]txt'
 import { Route as ScanRouteImport } from './routes/scan'
 import { Route as ScreenRouteImport } from './routes/screen'
 import { Route as SettingsRouteImport } from './routes/settings'
+import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as TeacherRouteImport } from './routes/teacher'
 import { Route as TreeRouteImport } from './routes/tree'
 import { Route as VocabularyRouteImport } from './routes/vocabulary'
 import { Route as WalkRouteImport } from './routes/walk'
 import { Route as WeeklyRouteImport } from './routes/weekly'
 import { Route as WriteRouteImport } from './routes/write'
+import { Route as ApiPassportShareRouteImport } from './routes/api/passport-share'
+import { Route as ApiPronunciationAssessRouteImport } from './routes/api/pronunciation-assess'
 import { Route as ApiShareTargetRouteImport } from './routes/api/share-target'
+import { Route as ApiTutorStreamRouteImport } from './routes/api/tutor-stream'
 import { Route as ExchangeIndexRouteImport } from './routes/exchange/index'
 import { Route as ExchangeMatchIdRouteImport } from './routes/exchange/$matchId'
+import { Route as GamesWordquestRouteImport } from './routes/games/wordquest'
+import { Route as PassportIndexRouteImport } from './routes/passport/index'
+import { Route as PassportTokenRouteImport } from './routes/passport/$token'
+import { Route as ApiAiProviderSettingsIndexRouteImport } from './routes/api/ai-provider-settings/index'
+import { Route as ApiAiProviderSettingsBootstrapAdminRouteImport } from './routes/api/ai-provider-settings/bootstrap-admin'
+import { Route as ApiAiProviderSettingsModelsRouteImport } from './routes/api/ai-provider-settings/models'
+import { Route as ApiAiProviderSettingsTestRouteImport } from './routes/api/ai-provider-settings/test'
+import { Route as ApiGamesWordquestMissionRouteImport } from './routes/api/games/wordquest/mission'
+import { Route as ApiGamesWordquestProfileRouteImport } from './routes/api/games/wordquest/profile'
+import { Route as ApiGamesWordquestMatchesIndexRouteImport } from './routes/api/games/wordquest/matches/index'
+import { Route as ApiGamesWordquestMatchesMatchIdRouteImport } from './routes/api/games/wordquest/matches/$matchId'
+import { Route as ApiGamesWordquestMatchesJoinRouteImport } from './routes/api/games/wordquest/matches/join'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -55,6 +74,16 @@ const CoachRoute = CoachRouteImport.update({
 const FamilyRoute = FamilyRouteImport.update({
   id: '/family',
   path: '/family',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const IntelligenceRoute = IntelligenceRouteImport.update({
+  id: '/intelligence',
+  path: '/intelligence',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LessonRoute = LessonRouteImport.update({
+  id: '/lesson',
+  path: '/lesson',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LibraryRoute = LibraryRouteImport.update({
@@ -82,6 +111,11 @@ const ResetPasswordRoute = ResetPasswordRouteImport.update({
   path: '/reset-password',
   getParentRoute: () => rootRouteImport,
 } as any)
+const RobotsDottxtRoute = RobotsDottxtRouteImport.update({
+  id: '/robots.txt',
+  path: '/robots.txt',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ScanRoute = ScanRouteImport.update({
   id: '/scan',
   path: '/scan',
@@ -95,6 +129,11 @@ const ScreenRoute = ScreenRouteImport.update({
 const SettingsRoute = SettingsRouteImport.update({
   id: '/settings',
   path: '/settings',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
+  id: '/sitemap.xml',
+  path: '/sitemap.xml',
   getParentRoute: () => rootRouteImport,
 } as any)
 const TeacherRoute = TeacherRouteImport.update({
@@ -127,9 +166,24 @@ const WriteRoute = WriteRouteImport.update({
   path: '/write',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPassportShareRoute = ApiPassportShareRouteImport.update({
+  id: '/api/passport-share',
+  path: '/api/passport-share',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPronunciationAssessRoute = ApiPronunciationAssessRouteImport.update({
+  id: '/api/pronunciation-assess',
+  path: '/api/pronunciation-assess',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiShareTargetRoute = ApiShareTargetRouteImport.update({
   id: '/api/share-target',
   path: '/api/share-target',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiTutorStreamRoute = ApiTutorStreamRouteImport.update({
+  id: '/api/tutor-stream',
+  path: '/api/tutor-stream',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ExchangeIndexRoute = ExchangeIndexRouteImport.update({
@@ -142,6 +196,75 @@ const ExchangeMatchIdRoute = ExchangeMatchIdRouteImport.update({
   path: '/exchange/$matchId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const GamesWordquestRoute = GamesWordquestRouteImport.update({
+  id: '/games/wordquest',
+  path: '/games/wordquest',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PassportIndexRoute = PassportIndexRouteImport.update({
+  id: '/passport/',
+  path: '/passport/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PassportTokenRoute = PassportTokenRouteImport.update({
+  id: '/passport/$token',
+  path: '/passport/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAiProviderSettingsIndexRoute =
+  ApiAiProviderSettingsIndexRouteImport.update({
+    id: '/api/ai-provider-settings/',
+    path: '/api/ai-provider-settings/',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiAiProviderSettingsBootstrapAdminRoute =
+  ApiAiProviderSettingsBootstrapAdminRouteImport.update({
+    id: '/api/ai-provider-settings/bootstrap-admin',
+    path: '/api/ai-provider-settings/bootstrap-admin',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiAiProviderSettingsModelsRoute =
+  ApiAiProviderSettingsModelsRouteImport.update({
+    id: '/api/ai-provider-settings/models',
+    path: '/api/ai-provider-settings/models',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiAiProviderSettingsTestRoute =
+  ApiAiProviderSettingsTestRouteImport.update({
+    id: '/api/ai-provider-settings/test',
+    path: '/api/ai-provider-settings/test',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiGamesWordquestMissionRoute =
+  ApiGamesWordquestMissionRouteImport.update({
+    id: '/api/games/wordquest/mission',
+    path: '/api/games/wordquest/mission',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiGamesWordquestProfileRoute =
+  ApiGamesWordquestProfileRouteImport.update({
+    id: '/api/games/wordquest/profile',
+    path: '/api/games/wordquest/profile',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiGamesWordquestMatchesIndexRoute =
+  ApiGamesWordquestMatchesIndexRouteImport.update({
+    id: '/api/games/wordquest/matches/',
+    path: '/api/games/wordquest/matches/',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiGamesWordquestMatchesMatchIdRoute =
+  ApiGamesWordquestMatchesMatchIdRouteImport.update({
+    id: '/api/games/wordquest/matches/$matchId',
+    path: '/api/games/wordquest/matches/$matchId',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiGamesWordquestMatchesJoinRoute =
+  ApiGamesWordquestMatchesJoinRouteImport.update({
+    id: '/api/games/wordquest/matches/join',
+    path: '/api/games/wordquest/matches/join',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -149,23 +272,42 @@ export interface FileRoutesByFullPath {
   '/circles': typeof CirclesRoute
   '/coach': typeof CoachRoute
   '/family': typeof FamilyRoute
+  '/intelligence': typeof IntelligenceRoute
+  '/lesson': typeof LessonRoute
   '/library': typeof LibraryRoute
   '/missions': typeof MissionsRoute
   '/practice': typeof PracticeRoute
   '/read': typeof ReadRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/robots.txt': typeof RobotsDottxtRoute
   '/scan': typeof ScanRoute
   '/screen': typeof ScreenRoute
   '/settings': typeof SettingsRoute
+  '/sitemap.xml': typeof SitemapDotxmlRoute
   '/teacher': typeof TeacherRoute
   '/tree': typeof TreeRoute
   '/vocabulary': typeof VocabularyRoute
   '/walk': typeof WalkRoute
   '/weekly': typeof WeeklyRoute
   '/write': typeof WriteRoute
+  '/api/passport-share': typeof ApiPassportShareRoute
+  '/api/pronunciation-assess': typeof ApiPronunciationAssessRoute
   '/api/share-target': typeof ApiShareTargetRoute
+  '/api/tutor-stream': typeof ApiTutorStreamRoute
   '/exchange/$matchId': typeof ExchangeMatchIdRoute
+  '/games/wordquest': typeof GamesWordquestRoute
+  '/passport/$token': typeof PassportTokenRoute
   '/exchange/': typeof ExchangeIndexRoute
+  '/passport/': typeof PassportIndexRoute
+  '/api/ai-provider-settings/bootstrap-admin': typeof ApiAiProviderSettingsBootstrapAdminRoute
+  '/api/ai-provider-settings/models': typeof ApiAiProviderSettingsModelsRoute
+  '/api/ai-provider-settings/test': typeof ApiAiProviderSettingsTestRoute
+  '/api/ai-provider-settings/': typeof ApiAiProviderSettingsIndexRoute
+  '/api/games/wordquest/mission': typeof ApiGamesWordquestMissionRoute
+  '/api/games/wordquest/profile': typeof ApiGamesWordquestProfileRoute
+  '/api/games/wordquest/matches/$matchId': typeof ApiGamesWordquestMatchesMatchIdRoute
+  '/api/games/wordquest/matches/join': typeof ApiGamesWordquestMatchesJoinRoute
+  '/api/games/wordquest/matches/': typeof ApiGamesWordquestMatchesIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -173,23 +315,42 @@ export interface FileRoutesByTo {
   '/circles': typeof CirclesRoute
   '/coach': typeof CoachRoute
   '/family': typeof FamilyRoute
+  '/intelligence': typeof IntelligenceRoute
+  '/lesson': typeof LessonRoute
   '/library': typeof LibraryRoute
   '/missions': typeof MissionsRoute
   '/practice': typeof PracticeRoute
   '/read': typeof ReadRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/robots.txt': typeof RobotsDottxtRoute
   '/scan': typeof ScanRoute
   '/screen': typeof ScreenRoute
   '/settings': typeof SettingsRoute
+  '/sitemap.xml': typeof SitemapDotxmlRoute
   '/teacher': typeof TeacherRoute
   '/tree': typeof TreeRoute
   '/vocabulary': typeof VocabularyRoute
   '/walk': typeof WalkRoute
   '/weekly': typeof WeeklyRoute
   '/write': typeof WriteRoute
+  '/api/passport-share': typeof ApiPassportShareRoute
+  '/api/pronunciation-assess': typeof ApiPronunciationAssessRoute
   '/api/share-target': typeof ApiShareTargetRoute
+  '/api/tutor-stream': typeof ApiTutorStreamRoute
   '/exchange/$matchId': typeof ExchangeMatchIdRoute
+  '/games/wordquest': typeof GamesWordquestRoute
+  '/passport/$token': typeof PassportTokenRoute
   '/exchange': typeof ExchangeIndexRoute
+  '/passport': typeof PassportIndexRoute
+  '/api/ai-provider-settings/bootstrap-admin': typeof ApiAiProviderSettingsBootstrapAdminRoute
+  '/api/ai-provider-settings/models': typeof ApiAiProviderSettingsModelsRoute
+  '/api/ai-provider-settings/test': typeof ApiAiProviderSettingsTestRoute
+  '/api/ai-provider-settings': typeof ApiAiProviderSettingsIndexRoute
+  '/api/games/wordquest/mission': typeof ApiGamesWordquestMissionRoute
+  '/api/games/wordquest/profile': typeof ApiGamesWordquestProfileRoute
+  '/api/games/wordquest/matches/$matchId': typeof ApiGamesWordquestMatchesMatchIdRoute
+  '/api/games/wordquest/matches/join': typeof ApiGamesWordquestMatchesJoinRoute
+  '/api/games/wordquest/matches': typeof ApiGamesWordquestMatchesIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -198,23 +359,42 @@ export interface FileRoutesById {
   '/circles': typeof CirclesRoute
   '/coach': typeof CoachRoute
   '/family': typeof FamilyRoute
+  '/intelligence': typeof IntelligenceRoute
+  '/lesson': typeof LessonRoute
   '/library': typeof LibraryRoute
   '/missions': typeof MissionsRoute
   '/practice': typeof PracticeRoute
   '/read': typeof ReadRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/robots.txt': typeof RobotsDottxtRoute
   '/scan': typeof ScanRoute
   '/screen': typeof ScreenRoute
   '/settings': typeof SettingsRoute
+  '/sitemap.xml': typeof SitemapDotxmlRoute
   '/teacher': typeof TeacherRoute
   '/tree': typeof TreeRoute
   '/vocabulary': typeof VocabularyRoute
   '/walk': typeof WalkRoute
   '/weekly': typeof WeeklyRoute
   '/write': typeof WriteRoute
+  '/api/passport-share': typeof ApiPassportShareRoute
+  '/api/pronunciation-assess': typeof ApiPronunciationAssessRoute
   '/api/share-target': typeof ApiShareTargetRoute
+  '/api/tutor-stream': typeof ApiTutorStreamRoute
   '/exchange/$matchId': typeof ExchangeMatchIdRoute
+  '/games/wordquest': typeof GamesWordquestRoute
+  '/passport/$token': typeof PassportTokenRoute
   '/exchange/': typeof ExchangeIndexRoute
+  '/passport/': typeof PassportIndexRoute
+  '/api/ai-provider-settings/bootstrap-admin': typeof ApiAiProviderSettingsBootstrapAdminRoute
+  '/api/ai-provider-settings/models': typeof ApiAiProviderSettingsModelsRoute
+  '/api/ai-provider-settings/test': typeof ApiAiProviderSettingsTestRoute
+  '/api/ai-provider-settings/': typeof ApiAiProviderSettingsIndexRoute
+  '/api/games/wordquest/mission': typeof ApiGamesWordquestMissionRoute
+  '/api/games/wordquest/profile': typeof ApiGamesWordquestProfileRoute
+  '/api/games/wordquest/matches/$matchId': typeof ApiGamesWordquestMatchesMatchIdRoute
+  '/api/games/wordquest/matches/join': typeof ApiGamesWordquestMatchesJoinRoute
+  '/api/games/wordquest/matches/': typeof ApiGamesWordquestMatchesIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -224,23 +404,42 @@ export interface FileRouteTypes {
     | '/circles'
     | '/coach'
     | '/family'
+    | '/intelligence'
+    | '/lesson'
     | '/library'
     | '/missions'
     | '/practice'
     | '/read'
     | '/reset-password'
+    | '/robots.txt'
     | '/scan'
     | '/screen'
     | '/settings'
+    | '/sitemap.xml'
     | '/teacher'
     | '/tree'
     | '/vocabulary'
     | '/walk'
     | '/weekly'
     | '/write'
+    | '/api/passport-share'
+    | '/api/pronunciation-assess'
     | '/api/share-target'
+    | '/api/tutor-stream'
     | '/exchange/$matchId'
+    | '/games/wordquest'
+    | '/passport/$token'
     | '/exchange/'
+    | '/passport/'
+    | '/api/ai-provider-settings/bootstrap-admin'
+    | '/api/ai-provider-settings/models'
+    | '/api/ai-provider-settings/test'
+    | '/api/ai-provider-settings/'
+    | '/api/games/wordquest/mission'
+    | '/api/games/wordquest/profile'
+    | '/api/games/wordquest/matches/$matchId'
+    | '/api/games/wordquest/matches/join'
+    | '/api/games/wordquest/matches/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -248,23 +447,42 @@ export interface FileRouteTypes {
     | '/circles'
     | '/coach'
     | '/family'
+    | '/intelligence'
+    | '/lesson'
     | '/library'
     | '/missions'
     | '/practice'
     | '/read'
     | '/reset-password'
+    | '/robots.txt'
     | '/scan'
     | '/screen'
     | '/settings'
+    | '/sitemap.xml'
     | '/teacher'
     | '/tree'
     | '/vocabulary'
     | '/walk'
     | '/weekly'
     | '/write'
+    | '/api/passport-share'
+    | '/api/pronunciation-assess'
     | '/api/share-target'
+    | '/api/tutor-stream'
     | '/exchange/$matchId'
+    | '/games/wordquest'
+    | '/passport/$token'
     | '/exchange'
+    | '/passport'
+    | '/api/ai-provider-settings/bootstrap-admin'
+    | '/api/ai-provider-settings/models'
+    | '/api/ai-provider-settings/test'
+    | '/api/ai-provider-settings'
+    | '/api/games/wordquest/mission'
+    | '/api/games/wordquest/profile'
+    | '/api/games/wordquest/matches/$matchId'
+    | '/api/games/wordquest/matches/join'
+    | '/api/games/wordquest/matches'
   id:
     | '__root__'
     | '/'
@@ -272,23 +490,42 @@ export interface FileRouteTypes {
     | '/circles'
     | '/coach'
     | '/family'
+    | '/intelligence'
+    | '/lesson'
     | '/library'
     | '/missions'
     | '/practice'
     | '/read'
     | '/reset-password'
+    | '/robots.txt'
     | '/scan'
     | '/screen'
     | '/settings'
+    | '/sitemap.xml'
     | '/teacher'
     | '/tree'
     | '/vocabulary'
     | '/walk'
     | '/weekly'
     | '/write'
+    | '/api/passport-share'
+    | '/api/pronunciation-assess'
     | '/api/share-target'
+    | '/api/tutor-stream'
     | '/exchange/$matchId'
+    | '/games/wordquest'
+    | '/passport/$token'
     | '/exchange/'
+    | '/passport/'
+    | '/api/ai-provider-settings/bootstrap-admin'
+    | '/api/ai-provider-settings/models'
+    | '/api/ai-provider-settings/test'
+    | '/api/ai-provider-settings/'
+    | '/api/games/wordquest/mission'
+    | '/api/games/wordquest/profile'
+    | '/api/games/wordquest/matches/$matchId'
+    | '/api/games/wordquest/matches/join'
+    | '/api/games/wordquest/matches/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -297,23 +534,42 @@ export interface RootRouteChildren {
   CirclesRoute: typeof CirclesRoute
   CoachRoute: typeof CoachRoute
   FamilyRoute: typeof FamilyRoute
+  IntelligenceRoute: typeof IntelligenceRoute
+  LessonRoute: typeof LessonRoute
   LibraryRoute: typeof LibraryRoute
   MissionsRoute: typeof MissionsRoute
   PracticeRoute: typeof PracticeRoute
   ReadRoute: typeof ReadRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
+  RobotsDottxtRoute: typeof RobotsDottxtRoute
   ScanRoute: typeof ScanRoute
   ScreenRoute: typeof ScreenRoute
   SettingsRoute: typeof SettingsRoute
+  SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   TeacherRoute: typeof TeacherRoute
   TreeRoute: typeof TreeRoute
   VocabularyRoute: typeof VocabularyRoute
   WalkRoute: typeof WalkRoute
   WeeklyRoute: typeof WeeklyRoute
   WriteRoute: typeof WriteRoute
+  ApiPassportShareRoute: typeof ApiPassportShareRoute
+  ApiPronunciationAssessRoute: typeof ApiPronunciationAssessRoute
   ApiShareTargetRoute: typeof ApiShareTargetRoute
+  ApiTutorStreamRoute: typeof ApiTutorStreamRoute
   ExchangeMatchIdRoute: typeof ExchangeMatchIdRoute
+  GamesWordquestRoute: typeof GamesWordquestRoute
+  PassportTokenRoute: typeof PassportTokenRoute
   ExchangeIndexRoute: typeof ExchangeIndexRoute
+  PassportIndexRoute: typeof PassportIndexRoute
+  ApiAiProviderSettingsBootstrapAdminRoute: typeof ApiAiProviderSettingsBootstrapAdminRoute
+  ApiAiProviderSettingsModelsRoute: typeof ApiAiProviderSettingsModelsRoute
+  ApiAiProviderSettingsTestRoute: typeof ApiAiProviderSettingsTestRoute
+  ApiAiProviderSettingsIndexRoute: typeof ApiAiProviderSettingsIndexRoute
+  ApiGamesWordquestMissionRoute: typeof ApiGamesWordquestMissionRoute
+  ApiGamesWordquestProfileRoute: typeof ApiGamesWordquestProfileRoute
+  ApiGamesWordquestMatchesMatchIdRoute: typeof ApiGamesWordquestMatchesMatchIdRoute
+  ApiGamesWordquestMatchesJoinRoute: typeof ApiGamesWordquestMatchesJoinRoute
+  ApiGamesWordquestMatchesIndexRoute: typeof ApiGamesWordquestMatchesIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -353,6 +609,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof FamilyRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/intelligence': {
+      id: '/intelligence'
+      path: '/intelligence'
+      fullPath: '/intelligence'
+      preLoaderRoute: typeof IntelligenceRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/lesson': {
+      id: '/lesson'
+      path: '/lesson'
+      fullPath: '/lesson'
+      preLoaderRoute: typeof LessonRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/library': {
       id: '/library'
       path: '/library'
@@ -388,6 +658,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ResetPasswordRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/robots.txt': {
+      id: '/robots.txt'
+      path: '/robots.txt'
+      fullPath: '/robots.txt'
+      preLoaderRoute: typeof RobotsDottxtRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/scan': {
       id: '/scan'
       path: '/scan'
@@ -407,6 +684,13 @@ declare module '@tanstack/react-router' {
       path: '/settings'
       fullPath: '/settings'
       preLoaderRoute: typeof SettingsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sitemap.xml': {
+      id: '/sitemap.xml'
+      path: '/sitemap.xml'
+      fullPath: '/sitemap.xml'
+      preLoaderRoute: typeof SitemapDotxmlRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/teacher': {
@@ -451,11 +735,32 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof WriteRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/passport-share': {
+      id: '/api/passport-share'
+      path: '/api/passport-share'
+      fullPath: '/api/passport-share'
+      preLoaderRoute: typeof ApiPassportShareRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/pronunciation-assess': {
+      id: '/api/pronunciation-assess'
+      path: '/api/pronunciation-assess'
+      fullPath: '/api/pronunciation-assess'
+      preLoaderRoute: typeof ApiPronunciationAssessRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/share-target': {
       id: '/api/share-target'
       path: '/api/share-target'
       fullPath: '/api/share-target'
       preLoaderRoute: typeof ApiShareTargetRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/tutor-stream': {
+      id: '/api/tutor-stream'
+      path: '/api/tutor-stream'
+      fullPath: '/api/tutor-stream'
+      preLoaderRoute: typeof ApiTutorStreamRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/exchange/': {
@@ -472,6 +777,90 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ExchangeMatchIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/games/wordquest': {
+      id: '/games/wordquest'
+      path: '/games/wordquest'
+      fullPath: '/games/wordquest'
+      preLoaderRoute: typeof GamesWordquestRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/passport/': {
+      id: '/passport/'
+      path: '/passport'
+      fullPath: '/passport/'
+      preLoaderRoute: typeof PassportIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/passport/$token': {
+      id: '/passport/$token'
+      path: '/passport/$token'
+      fullPath: '/passport/$token'
+      preLoaderRoute: typeof PassportTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/ai-provider-settings/': {
+      id: '/api/ai-provider-settings/'
+      path: '/api/ai-provider-settings'
+      fullPath: '/api/ai-provider-settings/'
+      preLoaderRoute: typeof ApiAiProviderSettingsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/ai-provider-settings/bootstrap-admin': {
+      id: '/api/ai-provider-settings/bootstrap-admin'
+      path: '/api/ai-provider-settings/bootstrap-admin'
+      fullPath: '/api/ai-provider-settings/bootstrap-admin'
+      preLoaderRoute: typeof ApiAiProviderSettingsBootstrapAdminRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/ai-provider-settings/models': {
+      id: '/api/ai-provider-settings/models'
+      path: '/api/ai-provider-settings/models'
+      fullPath: '/api/ai-provider-settings/models'
+      preLoaderRoute: typeof ApiAiProviderSettingsModelsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/ai-provider-settings/test': {
+      id: '/api/ai-provider-settings/test'
+      path: '/api/ai-provider-settings/test'
+      fullPath: '/api/ai-provider-settings/test'
+      preLoaderRoute: typeof ApiAiProviderSettingsTestRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/games/wordquest/mission': {
+      id: '/api/games/wordquest/mission'
+      path: '/api/games/wordquest/mission'
+      fullPath: '/api/games/wordquest/mission'
+      preLoaderRoute: typeof ApiGamesWordquestMissionRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/games/wordquest/profile': {
+      id: '/api/games/wordquest/profile'
+      path: '/api/games/wordquest/profile'
+      fullPath: '/api/games/wordquest/profile'
+      preLoaderRoute: typeof ApiGamesWordquestProfileRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/games/wordquest/matches/': {
+      id: '/api/games/wordquest/matches/'
+      path: '/api/games/wordquest/matches'
+      fullPath: '/api/games/wordquest/matches/'
+      preLoaderRoute: typeof ApiGamesWordquestMatchesIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/games/wordquest/matches/$matchId': {
+      id: '/api/games/wordquest/matches/$matchId'
+      path: '/api/games/wordquest/matches/$matchId'
+      fullPath: '/api/games/wordquest/matches/$matchId'
+      preLoaderRoute: typeof ApiGamesWordquestMatchesMatchIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/games/wordquest/matches/join': {
+      id: '/api/games/wordquest/matches/join'
+      path: '/api/games/wordquest/matches/join'
+      fullPath: '/api/games/wordquest/matches/join'
+      preLoaderRoute: typeof ApiGamesWordquestMatchesJoinRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -481,23 +870,43 @@ const rootRouteChildren: RootRouteChildren = {
   CirclesRoute: CirclesRoute,
   CoachRoute: CoachRoute,
   FamilyRoute: FamilyRoute,
+  IntelligenceRoute: IntelligenceRoute,
+  LessonRoute: LessonRoute,
   LibraryRoute: LibraryRoute,
   MissionsRoute: MissionsRoute,
   PracticeRoute: PracticeRoute,
   ReadRoute: ReadRoute,
   ResetPasswordRoute: ResetPasswordRoute,
+  RobotsDottxtRoute: RobotsDottxtRoute,
   ScanRoute: ScanRoute,
   ScreenRoute: ScreenRoute,
   SettingsRoute: SettingsRoute,
+  SitemapDotxmlRoute: SitemapDotxmlRoute,
   TeacherRoute: TeacherRoute,
   TreeRoute: TreeRoute,
   VocabularyRoute: VocabularyRoute,
   WalkRoute: WalkRoute,
   WeeklyRoute: WeeklyRoute,
   WriteRoute: WriteRoute,
+  ApiPassportShareRoute: ApiPassportShareRoute,
+  ApiPronunciationAssessRoute: ApiPronunciationAssessRoute,
   ApiShareTargetRoute: ApiShareTargetRoute,
+  ApiTutorStreamRoute: ApiTutorStreamRoute,
   ExchangeMatchIdRoute: ExchangeMatchIdRoute,
+  GamesWordquestRoute: GamesWordquestRoute,
+  PassportTokenRoute: PassportTokenRoute,
   ExchangeIndexRoute: ExchangeIndexRoute,
+  PassportIndexRoute: PassportIndexRoute,
+  ApiAiProviderSettingsBootstrapAdminRoute:
+    ApiAiProviderSettingsBootstrapAdminRoute,
+  ApiAiProviderSettingsModelsRoute: ApiAiProviderSettingsModelsRoute,
+  ApiAiProviderSettingsTestRoute: ApiAiProviderSettingsTestRoute,
+  ApiAiProviderSettingsIndexRoute: ApiAiProviderSettingsIndexRoute,
+  ApiGamesWordquestMissionRoute: ApiGamesWordquestMissionRoute,
+  ApiGamesWordquestProfileRoute: ApiGamesWordquestProfileRoute,
+  ApiGamesWordquestMatchesMatchIdRoute: ApiGamesWordquestMatchesMatchIdRoute,
+  ApiGamesWordquestMatchesJoinRoute: ApiGamesWordquestMatchesJoinRoute,
+  ApiGamesWordquestMatchesIndexRoute: ApiGamesWordquestMatchesIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

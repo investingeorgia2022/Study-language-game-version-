@@ -17,6 +17,7 @@ import {
   Globe,
   Heart,
   KeyRound,
+  Lightbulb,
   Lock,
   LogOut,
   MapPin,
@@ -55,7 +56,9 @@ import {
 import type { SubmitMissionClientPayload } from "@/lib/wordquest-client";
 import {
   getAdaptiveWordProfile,
+  getWeakWordKeys,
   isWordSolved,
+  normWordKey,
   recordWordAttempt,
 } from "@/lib/wordquest-mastery";
 import {
@@ -110,6 +113,8 @@ type ActiveOverlay =
       options: Array<{ text: string; isCorrect: boolean }>;
       selectedIdx: number | null;
       status: "choosing" | "correct" | "wrong";
+      hintShown?: boolean;
+      isWeakWord?: boolean;
       lastReward?: { score: number; xp: number; coins: number; combo: number };
     }
   | {
@@ -295,7 +300,6 @@ export function WordQuest3DAdventure({
   soundRef.current = soundEnabled;
 
   const [qualityTier, setQualityTier] = useState<QualityTier>(loadQualityPref);
-  const autoRecoveredLossRef = useRef(false);
   const [webglFailed, setWebglFailed] = useState(false);
   const [contextLost, setContextLost] = useState(false);
   const [webglRetryKey, setWebglRetryKey] = useState(0);
@@ -317,6 +321,7 @@ export function WordQuest3DAdventure({
   const [wordPouchOpen, setWordPouchOpen] = useState(false);
   const [closeUpCam, setCloseUpCam] = useState(false);
   const [isBrowserFs, setIsBrowserFs] = useState(false);
+  const [isImmersiveFs, setIsImmersiveFs] = useState(true);
   const [wanderHint, setWanderHint] = useState<{
     angleDeg: number;
     targetKind: string;
@@ -324,6 +329,7 @@ export function WordQuest3DAdventure({
     distance: number;
   } | null>(null);
   const wanderSnoozeUntilRef = useRef(0);
+  const forceCompassUntilRef = useRef(0);
   const [adaptiveProfile, setAdaptiveProfile] = useState(() =>
     getAdaptiveWordProfile(learningLang, explanationLang),
   );
@@ -391,9 +397,24 @@ export function WordQuest3DAdventure({
     });
   };
 
+  const bannerTimerRef = useRef<number | null>(null);
+  const runeCloseTimerRef = useRef<number | null>(null);
+  const autoRecoveredLossCountRef = useRef(0);
+
+  useEffect(() => {
+    return () => {
+      if (bannerTimerRef.current !== null) window.clearTimeout(bannerTimerRef.current);
+      if (runeCloseTimerRef.current !== null) window.clearTimeout(runeCloseTimerRef.current);
+    };
+  }, []);
+
   const showBanner = useCallback((msg: string) => {
     setWorldBanner(msg);
-    window.setTimeout(() => {
+    if (bannerTimerRef.current !== null) {
+      window.clearTimeout(bannerTimerRef.current);
+    }
+    bannerTimerRef.current = window.setTimeout(() => {
+      bannerTimerRef.current = null;
       setWorldBanner((curr) => (curr === msg ? null : curr));
     }, 3200);
   }, []);
@@ -403,34 +424,75 @@ export function WordQuest3DAdventure({
     setCutsceneVisible(true);
   }, []);
 
+  const getFullscreenElement = useCallback((): Element | null => {
+    if (typeof document === "undefined") return null;
+    const doc = document as Document & { webkitFullscreenElement?: Element | null };
+    return doc.fullscreenElement ?? doc.webkitFullscreenElement ?? null;
+  }, []);
+
+  const exitNativeFullscreen = useCallback(() => {
+    if (typeof document === "undefined") return;
+    const doc = document as Document & { webkitExitFullscreen?: () => Promise<void> | void };
+    if (typeof doc.exitFullscreen === "function") {
+      void doc.exitFullscreen().catch(() => {});
+    } else if (typeof doc.webkitExitFullscreen === "function") {
+      void Promise.resolve(doc.webkitExitFullscreen()).catch(() => {});
+    }
+  }, []);
+
+  const requestNativeFullscreen = useCallback(() => {
+    const el = sectionRef.current as (HTMLElement & {
+      webkitRequestFullscreen?: () => Promise<void> | void;
+    }) | null;
+    if (!el) return;
+    if (typeof el.requestFullscreen === "function") {
+      void el.requestFullscreen().catch(() => {});
+    } else if (typeof el.webkitRequestFullscreen === "function") {
+      void Promise.resolve(el.webkitRequestFullscreen()).catch(() => {});
+    }
+  }, []);
+
   const toggleBrowserFullscreen = useCallback(() => {
     try {
       if (typeof document === "undefined") return;
-      if (document.fullscreenElement) {
-        void document.exitFullscreen?.().catch(() => {});
+      if (getFullscreenElement()) {
+        exitNativeFullscreen();
       } else {
-        void sectionRef.current?.requestFullscreen?.().catch(() => {});
+        setIsImmersiveFs(true);
+        requestNativeFullscreen();
       }
     } catch {
       // Ignore unsupported fullscreen API
     }
-  }, []);
+  }, [exitNativeFullscreen, getFullscreenElement, requestNativeFullscreen]);
 
   const handleFloatingExitFullscreen = useCallback(() => {
-    if (typeof document !== "undefined" && document.fullscreenElement) {
-      void document.exitFullscreen?.().catch(() => {});
-      return;
+    try {
+      if (getFullscreenElement()) {
+        exitNativeFullscreen();
+        return;
+      }
+      setIsImmersiveFs(false);
+    } catch {
+      setIsImmersiveFs(false);
     }
-    onOpenMissionHub?.();
-  }, [onOpenMissionHub]);
+  }, [exitNativeFullscreen, getFullscreenElement]);
 
   useEffect(() => {
     const onFsChange = () => {
-      setIsBrowserFs(Boolean(document.fullscreenElement));
+      const active = Boolean(getFullscreenElement());
+      setIsBrowserFs(active);
+      if (active) {
+        setIsImmersiveFs(true);
+      }
     };
     document.addEventListener("fullscreenchange", onFsChange);
-    return () => document.removeEventListener("fullscreenchange", onFsChange);
-  }, []);
+    document.addEventListener("webkitfullscreenchange", onFsChange);
+    return () => {
+      document.removeEventListener("fullscreenchange", onFsChange);
+      document.removeEventListener("webkitfullscreenchange", onFsChange);
+    };
+  }, [getFullscreenElement]);
 
   const toggleCloseUpCam = useCallback(() => {
     setCloseUpCam((prev) => {
@@ -459,12 +521,16 @@ export function WordQuest3DAdventure({
         return;
       }
       runePromptStartRef.current = Date.now();
+      const weakKeys = getWeakWordKeys(learningLang, explanationLang);
+      const isWeakWord = weakKeys.has(normWordKey(promptData.promptWord));
       setOverlay({
         kind: "word_rune",
         rune,
         options: promptData.options,
         selectedIdx: null,
         status: "choosing",
+        hintShown: false,
+        isWeakWord,
       });
       if (soundRef.current) {
         void sayWord(promptData.promptWord, localeForLang(learningLang));
@@ -577,8 +643,16 @@ export function WordQuest3DAdventure({
     }
   }, [cinemaCfg.npcPortraitUrls, onSelectIslandId, openWordRuneEncounter, persistCurrentWorld, showBanner, t, totalStars]);
 
-  // Keyboard Listeners (Desktop: WASD + Arrows + Space + E + F + Q/R + Shift)
+  // Keyboard + Focus/Blur Reset Listeners (prevents stuck movement keys or joystick on tab switch)
   useEffect(() => {
+    const resetActiveInputs = () => {
+      keysRef.current = {};
+      joystickVecRef.current = { x: 0, z: 0 };
+      joyRawMagRef.current = 0;
+      joyPointerIdRef.current = null;
+      setJoyKnob((prev) => (prev.active || prev.x !== 0 || prev.y !== 0 ? { x: 0, y: 0, active: false } : prev));
+    };
+
     const onKeyDown = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement | null)?.tagName;
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
@@ -592,6 +666,31 @@ export function WordQuest3DAdventure({
       if (pausedRef.current) {
         if (e.code === "Escape") setOverlay(null);
         return;
+      }
+
+      if (overlayRef.current?.kind === "word_rune") {
+        if (e.code === "Escape") {
+          e.preventDefault();
+          autoTriggeredRuneCooldownRef.current[overlayRef.current.rune.id] = Date.now() + 7000;
+          setOverlay(null);
+          return;
+        }
+        const digitMap: Record<string, number> = {
+          Digit1: 0,
+          Numpad1: 0,
+          Digit2: 1,
+          Numpad2: 1,
+          Digit3: 2,
+          Numpad3: 2,
+          Digit4: 3,
+          Numpad4: 3,
+        };
+        const choiceIdx = digitMap[e.code];
+        if (choiceIdx !== undefined && choiceIdx < overlayRef.current.options.length) {
+          e.preventDefault();
+          handleAnswerWordRuneRef.current(choiceIdx);
+          return;
+        }
       }
 
       if (e.code === "Space") {
@@ -610,13 +709,31 @@ export function WordQuest3DAdventure({
       keysRef.current[e.code] = false;
     };
 
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") resetActiveInputs();
+    };
+
     window.addEventListener("keydown", onKeyDown);
     window.addEventListener("keyup", onKeyUp);
+    window.addEventListener("blur", resetActiveInputs);
+    document.addEventListener("visibilitychange", onVisibility);
     return () => {
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("keyup", onKeyUp);
+      window.removeEventListener("blur", resetActiveInputs);
+      document.removeEventListener("visibilitychange", onVisibility);
     };
   }, [triggerInteract]);
+
+  useEffect(() => {
+    if (pausedRef.current) {
+      keysRef.current = {};
+      joystickVecRef.current = { x: 0, z: 0 };
+      joyRawMagRef.current = 0;
+      joyPointerIdRef.current = null;
+      setJoyKnob((prev) => (prev.active ? { x: 0, y: 0, active: false } : prev));
+    }
+  }, [overlay, islandDrawerOpen, heroDrawerOpen, wordPouchOpen]);
 
   // Main Cinema 3D WebGL Mount & 60fps Loop
   useEffect(() => {
@@ -863,38 +980,53 @@ export function WordQuest3DAdventure({
         camDistRef.current = THREE.MathUtils.clamp(camDistRef.current + e.deltaY * 0.008, 2.3, 16.5);
       };
 
+      const clearCanvasPointers = () => {
+        foxTouchPointerId = null;
+        foxTouchMoved = false;
+        foxSteerDeadzoneActive = true;
+        foxTouchSprint = false;
+        foxSteerRing.visible = false;
+        foxSteerTarget.visible = false;
+        camDragPointerId = null;
+      };
+
       renderer.domElement.addEventListener("pointerdown", onCanvasPointerDown);
       renderer.domElement.addEventListener("pointermove", onCanvasPointerMove);
       renderer.domElement.addEventListener("pointerup", onCanvasPointerUp);
       renderer.domElement.addEventListener("pointercancel", onCanvasPointerUp);
       renderer.domElement.addEventListener("wheel", onWheel, { passive: false });
+      window.addEventListener("blur", clearCanvasPointers);
 
       let isContextLost = false;
       let lostTimer: number | null = null;
       const onContextLost = (e: Event) => {
         e.preventDefault();
         isContextLost = true;
+        clearCanvasPointers();
         setContextLost(true);
         if (lostTimer !== null) window.clearTimeout(lostTimer);
         lostTimer = window.setTimeout(() => {
           if (disposed || !isContextLost) return;
-          if (!autoRecoveredLossRef.current && qualityTier !== "eco") {
-            autoRecoveredLossRef.current = true;
+          if (autoRecoveredLossCountRef.current < 2) {
+            autoRecoveredLossCountRef.current += 1;
             setContextLost(false);
-            setQualityTier("eco");
-            try {
-              window.localStorage.setItem(QUALITY_STORAGE_KEY, "eco");
-            } catch {
-              // Ignore storage errors
+            if (qualityTier !== "eco") {
+              setQualityTier("eco");
+              try {
+                window.localStorage.setItem(QUALITY_STORAGE_KEY, "eco");
+              } catch {
+                // Ignore storage errors
+              }
             }
             setWebglRetryKey((k) => k + 1);
             return;
           }
           setWebglFailed(true);
-        }, 2800);
+        }, 2400);
       };
       const onContextRestored = () => {
         isContextLost = false;
+        autoRecoveredLossCountRef.current = 0;
         if (lostTimer !== null) {
           window.clearTimeout(lostTimer);
           lostTimer = null;
@@ -1282,8 +1414,10 @@ export function WordQuest3DAdventure({
             }
           }
           for (const wm of worldHandles.waterMeshes) {
-            wm.texture.offset.x = (sim.elapsed * (wm.isLava ? 0.04 : 0.07)) % 1;
-            wm.texture.offset.y = (sim.elapsed * (wm.isLava ? 0.03 : 0.05)) % 1;
+            if (!wm.usesShader) {
+              wm.texture.offset.x = (sim.elapsed * (wm.isLava ? 0.04 : 0.07)) % 1;
+              wm.texture.offset.y = (sim.elapsed * (wm.isLava ? 0.03 : 0.05)) % 1;
+            }
           }
         }
 
@@ -1559,32 +1693,67 @@ export function WordQuest3DAdventure({
               );
             }
           }
-          setHud({
-            hearts: sim.player.hearts,
-            maxHearts: sim.player.maxHearts,
-            coins: sim.coinsCollected,
-            crystals: sim.crystalsCollected,
-            keys: sim.keysOwned,
-            wordScore: sim.wordScore,
-            wordCombo: sim.wordCombo,
-            solvedWordsCount: sim.solvedWordRuneSet.size,
-            totalWordsCount: sim.blueprint.wordRunes.length,
-            wordLevel: sim.getCurrentWordLevel(),
-            animState: sim.player.animState,
-            bossNameKey: sim.boss ? sim.boss.spec.nameKey : null,
-            bossHp: sim.boss ? sim.boss.hp : 0,
-            bossMaxHp: sim.boss ? sim.boss.maxHp : 0,
-            bossDefeated: sim.boss ? sim.boss.defeated : false,
-            nearby,
+          setHud((prev) => {
+            const nextCoins = sim.coinsCollected;
+            const nextCrystals = sim.crystalsCollected;
+            const nextKeys = sim.keysOwned;
+            const nextWordScore = sim.wordScore;
+            const nextWordCombo = sim.wordCombo;
+            const nextSolved = sim.solvedWordRuneSet.size;
+            const nextTotal = sim.blueprint.wordRunes.length;
+            const nextWordLevel = sim.getCurrentWordLevel();
+            const nextBossHp = sim.boss ? sim.boss.hp : 0;
+            const nextBossDefeated = sim.boss ? sim.boss.defeated : false;
+            const sameNearby =
+              prev.nearby?.id === nearby?.id &&
+              prev.nearby?.kind === nearby?.kind &&
+              prev.nearby?.solved === nearby?.solved &&
+              prev.nearby?.unlocked === nearby?.unlocked;
+            if (
+              sameNearby &&
+              prev.hearts === sim.player.hearts &&
+              prev.maxHearts === sim.player.maxHearts &&
+              prev.coins === nextCoins &&
+              prev.crystals === nextCrystals &&
+              prev.keys === nextKeys &&
+              prev.wordScore === nextWordScore &&
+              prev.wordCombo === nextWordCombo &&
+              prev.solvedWordsCount === nextSolved &&
+              prev.totalWordsCount === nextTotal &&
+              prev.wordLevel === nextWordLevel &&
+              prev.animState === sim.player.animState &&
+              prev.bossHp === nextBossHp &&
+              prev.bossDefeated === nextBossDefeated
+            ) {
+              return prev;
+            }
+            return {
+              hearts: sim.player.hearts,
+              maxHearts: sim.player.maxHearts,
+              coins: nextCoins,
+              crystals: nextCrystals,
+              keys: nextKeys,
+              wordScore: nextWordScore,
+              wordCombo: nextWordCombo,
+              solvedWordsCount: nextSolved,
+              totalWordsCount: nextTotal,
+              wordLevel: nextWordLevel,
+              animState: sim.player.animState,
+              bossNameKey: sim.boss ? sim.boss.spec.nameKey : null,
+              bossHp: nextBossHp,
+              bossMaxHp: sim.boss ? sim.boss.maxHp : 0,
+              bossDefeated: nextBossDefeated,
+              nearby,
+            };
           });
 
+          const compassForced = Date.now() < forceCompassUntilRef.current;
           if (
             !pausedRef.current &&
             overlayRef.current === null &&
             cutsceneTimerRef.current <= 0 &&
             navTarget &&
-            navTarget.distance >= 4.0 &&
-            wanderSeconds >= 6.8 &&
+            (compassForced || (navTarget.distance >= 4.0 && wanderSeconds >= 6.8)) &&
             Date.now() > wanderSnoozeUntilRef.current
           ) {
             const angleDeg = computeCompassDirectionAngleDeg(
@@ -1594,11 +1763,23 @@ export function WordQuest3DAdventure({
               navTarget.z,
               camYawRef.current,
             );
-            setWanderHint({
-              angleDeg,
-              targetKind: navTarget.kind,
-              labelKey: navTarget.labelKey,
-              distance: navTarget.distance,
+            setWanderHint((prev) => {
+              const roundedDist = Math.round(navTarget.distance);
+              if (
+                prev &&
+                prev.targetKind === navTarget.kind &&
+                prev.labelKey === navTarget.labelKey &&
+                Math.abs(prev.angleDeg - angleDeg) < 2 &&
+                Math.round(prev.distance) === roundedDist
+              ) {
+                return prev;
+              }
+              return {
+                angleDeg,
+                targetKind: navTarget.kind,
+                labelKey: navTarget.labelKey,
+                distance: navTarget.distance,
+              };
             });
           } else {
             setWanderHint((prev) => (prev ? null : prev));
@@ -1636,6 +1817,7 @@ export function WordQuest3DAdventure({
         window.cancelAnimationFrame(frameId);
         window.clearTimeout(frameId);
         resizeObserver?.disconnect();
+        window.removeEventListener("blur", clearCanvasPointers);
         renderer.domElement.removeEventListener("pointerdown", onCanvasPointerDown);
         renderer.domElement.removeEventListener("pointermove", onCanvasPointerMove);
         renderer.domElement.removeEventListener("pointerup", onCanvasPointerUp);
@@ -1829,6 +2011,7 @@ export function WordQuest3DAdventure({
       word: promptWord,
       correct: choice.isCorrect,
       responseMs,
+      usedHint: overlay.hintShown === true,
       itemDifficulty: overlay.rune.difficulty,
     });
     setAdaptiveProfile(getAdaptiveWordProfile(learningLang, explanationLang));
@@ -1867,9 +2050,12 @@ export function WordQuest3DAdventure({
           combo: result.combo,
         },
       });
-      window.setTimeout(() => {
+      if (runeCloseTimerRef.current !== null) window.clearTimeout(runeCloseTimerRef.current);
+      const solvedId = overlay.rune.id;
+      runeCloseTimerRef.current = window.setTimeout(() => {
+        runeCloseTimerRef.current = null;
         setOverlay((curr) =>
-          curr?.kind === "word_rune" && curr.rune.id === overlay.rune.id ? null : curr,
+          curr?.kind === "word_rune" && curr.rune.id === solvedId ? null : curr,
         );
       }, 1150);
     } else {
@@ -1881,6 +2067,37 @@ export function WordQuest3DAdventure({
         status: "wrong",
       });
     }
+  };
+
+  const handleAnswerWordRuneRef = useRef(handleAnswerWordRune);
+  handleAnswerWordRuneRef.current = handleAnswerWordRune;
+
+  const focusNextObjective = () => {
+    const sim = simRef.current;
+    if (!sim) return;
+    const target = sim.getNextObjectiveTarget(nextIslandReadyRef.current);
+    if (!target) return;
+    const dx = target.x - sim.player.x;
+    const dz = target.z - sim.player.z;
+    if (Math.hypot(dx, dz) > 0.25) {
+      // Face camera behind Lexi toward the objective (-sin(camYaw), -cos(camYaw))
+      camYawRef.current = Math.atan2(-dx, -dz);
+    }
+    wanderSnoozeUntilRef.current = 0;
+    forceCompassUntilRef.current = Date.now() + 8000;
+    setWanderHint({
+      angleDeg: computeCompassDirectionAngleDeg(
+        sim.player.x,
+        sim.player.z,
+        target.x,
+        target.z,
+        camYawRef.current,
+      ),
+      targetKind: target.kind,
+      labelKey: target.labelKey,
+      distance: target.distance,
+    });
+    playWordQuestTone("flip", soundRef.current);
   };
 
   const nearbyActionText = (item: NearbyInteractable | null): string | null => {
@@ -1928,7 +2145,11 @@ export function WordQuest3DAdventure({
       ref={sectionRef}
       data-testid="wordquest-3d-adventure"
       aria-label={t("WordQuest 3D სათავგადასავლო სამყარო")}
-      className="fixed inset-0 z-50 h-dvh w-screen overflow-hidden overscroll-none bg-slate-950 select-none"
+      className={
+        isBrowserFs || isImmersiveFs
+          ? "fixed inset-0 z-50 h-dvh w-screen overflow-hidden overscroll-none bg-slate-950 select-none"
+          : "relative z-20 mx-auto h-[calc(100dvh-11.5rem)] min-h-[440px] max-h-[780px] w-full overflow-hidden overscroll-none rounded-3xl border border-amber-400/35 bg-slate-950 shadow-2xl select-none"
+      }
     >
       {/* WebGL Cinema 3D Canvas Host OR Graceful Cinema-Artwork Fallback */}
       {webglFailed ? (
@@ -2021,7 +2242,7 @@ export function WordQuest3DAdventure({
         {/* Row 1: Left Hero/HP | Center Island | Right Treasures/Quality/Audio */}
         <div className="grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-1.5">
           {/* Left Capsule: Hero Switcher + Hearts + Level */}
-          <div className="pointer-events-auto flex h-8 shrink-0 items-center gap-1 rounded-full border border-amber-400/45 bg-slate-950/90 px-1.5 shadow-md backdrop-blur-md">
+          <div className="pointer-events-auto flex h-8 shrink-0 items-center gap-1 rounded-full border border-amber-400/45 bg-slate-950/94 px-1.5 shadow-md">
             <button
               type="button"
               data-testid="wq3d-hero-switcher-btn"
@@ -2066,7 +2287,7 @@ export function WordQuest3DAdventure({
               setHeroDrawerOpen(false);
               setWordPouchOpen(false);
             }}
-            className="press pointer-events-auto flex h-8 w-full max-w-[154px] justify-self-center items-center justify-center gap-1 rounded-full border border-amber-400/45 bg-slate-950/90 px-2 text-[10px] sm:max-w-[220px] sm:text-[11px] font-bold text-slate-100 shadow-md backdrop-blur-md hover:border-amber-300"
+            className="press pointer-events-auto flex h-8 w-full max-w-[154px] justify-self-center items-center justify-center gap-1 rounded-full border border-amber-400/45 bg-slate-950/94 px-2 text-[10px] sm:max-w-[220px] sm:text-[11px] font-bold text-slate-100 shadow-md hover:border-amber-300"
           >
             <span className="shrink-0 text-xs">{islandDef.emblem}</span>
             <span className="truncate">{t(islandDef.nameKey)}</span>
@@ -2074,7 +2295,7 @@ export function WordQuest3DAdventure({
           </button>
 
           {/* Right Capsule: Treasures + Quality + Sound (+ Desktop Quick Tools) */}
-          <div className="pointer-events-auto flex h-8 shrink-0 items-center gap-1 rounded-full border border-amber-400/45 bg-slate-950/90 px-1.5 shadow-md backdrop-blur-md">
+          <div className="pointer-events-auto flex h-8 shrink-0 items-center gap-1 rounded-full border border-amber-400/45 bg-slate-950/94 px-1.5 shadow-md">
             <div className="flex items-center gap-1 px-0.5 text-[10px] font-bold text-slate-100 tabular-nums">
               <span className="inline-flex items-center gap-0.5 text-amber-300">
                 <Coins className="h-2.5 w-2.5 text-amber-400" />
@@ -2125,7 +2346,7 @@ export function WordQuest3DAdventure({
               onClick={toggleBrowserFullscreen}
               title={isBrowserFs ? t("სრული ეკრანიდან გამოსვლა") : t("მთელი ეკრანი")}
               aria-label={isBrowserFs ? t("სრული ეკრანიდან გამოსვლა") : t("მთელი ეკრანი")}
-              className="hidden sm:grid h-6 w-6 shrink-0 place-items-center rounded-full bg-slate-900/90 text-slate-200 hover:bg-slate-800"
+              className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-slate-900/90 text-slate-200 hover:bg-slate-800"
             >
               {isBrowserFs ? <Minimize2 className="h-3 w-3 text-amber-300" /> : <Maximize2 className="h-3 w-3" />}
             </button>
@@ -2157,7 +2378,7 @@ export function WordQuest3DAdventure({
                 onClick={onOpenMissionHub}
                 title={t("თამაშიდან გამოსვლა")}
                 aria-label={t("თამაშიდან გამოსვლა")}
-                className="hidden sm:grid h-6 w-6 shrink-0 place-items-center rounded-full bg-rose-500/15 text-rose-200 hover:bg-rose-500/25"
+                className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-rose-500/15 text-rose-200 hover:bg-rose-500/25"
               >
                 <LogOut className="h-3 w-3" />
               </button>
@@ -2176,7 +2397,7 @@ export function WordQuest3DAdventure({
                 setHeroDrawerOpen(false);
                 setIslandDrawerOpen(false);
               }}
-              className="press pointer-events-auto flex h-7 shrink-0 items-center gap-1 rounded-full border border-emerald-400/45 bg-slate-950/90 px-2 text-[9.5px] sm:text-[10px] font-bold text-slate-100 shadow-md backdrop-blur-md hover:border-emerald-300 tabular-nums"
+              className="press pointer-events-auto flex h-7 shrink-0 items-center gap-1 rounded-full border border-emerald-400/45 bg-slate-950/94 px-2 text-[9.5px] sm:text-[10px] font-bold text-slate-100 shadow-md hover:border-emerald-300 tabular-nums"
             >
               <BookOpen className="h-3 w-3 shrink-0 text-emerald-400" />
               <span className="shrink-0 rounded-full bg-emerald-500/20 px-1.5 py-0.5 text-[9px] font-extrabold text-emerald-300">
@@ -2207,7 +2428,7 @@ export function WordQuest3DAdventure({
                   data-testid="wq3d-next-island-pill"
                   onClick={() => onSelectIslandId(nextIsland.id)}
                   title={t("ჩრდილოეთის ცის პორტალით ან აქ დაჭერით გადახვალ შემდეგ კუნძულზე")}
-                  className="press pointer-events-auto flex h-7 min-w-0 max-w-[116px] sm:max-w-[180px] items-center gap-1 rounded-full border border-emerald-400/55 bg-emerald-950/90 px-2 text-[9.5px] sm:text-[10px] font-extrabold text-emerald-200 shadow-md backdrop-blur-md hover:border-emerald-300"
+                  className="press pointer-events-auto flex h-7 min-w-0 max-w-[116px] sm:max-w-[180px] items-center gap-1 rounded-full border border-emerald-400/55 bg-emerald-950/90 px-2 text-[9.5px] sm:text-[10px] font-extrabold text-emerald-200 shadow-md hover:border-emerald-300"
                 >
                   <span className="shrink-0">{nextIsland.emblem}</span>
                   <span className="truncate">{t(nextIsland.nameKey)}</span>
@@ -2222,7 +2443,7 @@ export function WordQuest3DAdventure({
                       `${t("შემდეგი კუნძული")} (${t(nextIsland.nameKey)}) ${t("გაიხსნება")} ${nextIsland.starsRequired} ⭐-ზე — ${t("შეასრულე მისიები და გაემართე ჩრდილოეთის პორტალთან!")}`,
                     )
                   }
-                  className="press pointer-events-auto flex h-7 shrink-0 items-center gap-1 rounded-full border border-amber-400/35 bg-slate-950/90 px-2 text-[9.5px] sm:text-[10px] font-bold text-slate-300 shadow-md backdrop-blur-md tabular-nums"
+                  className="press pointer-events-auto flex h-7 shrink-0 items-center gap-1 rounded-full border border-amber-400/35 bg-slate-950/94 px-2 text-[9.5px] sm:text-[10px] font-bold text-slate-300 shadow-md tabular-nums"
                 >
                   <Lock className="h-2.5 w-2.5 text-amber-400" />
                   <span>
@@ -2233,8 +2454,19 @@ export function WordQuest3DAdventure({
             ) : null}
           </div>
 
-          {/* Right Utility Pair: Close-Up Camera + Textless Icon-Only Exit Fullscreen */}
+          {/* Right Utility Cluster: Active Compass + Close-Up Camera + Textless Icon-Only Exit Fullscreen */}
           <div className="pointer-events-auto flex shrink-0 items-center gap-1">
+            <button
+              type="button"
+              data-testid="wq3d-compass-btn"
+              onClick={focusNextObjective}
+              title={t("შემდეგი მიზნის ჩვენება")}
+              aria-label={t("შემდეგი მიზნის ჩვენება")}
+              className="press grid h-7 w-7 shrink-0 place-items-center rounded-full border border-emerald-400/50 bg-slate-950/94 text-emerald-300 shadow-md hover:border-emerald-300 hover:bg-slate-900"
+            >
+              <Compass className="h-3.5 w-3.5" />
+            </button>
+
             <button
               type="button"
               data-testid="wq3d-closeup-btn"
@@ -2242,23 +2474,23 @@ export function WordQuest3DAdventure({
               title={closeUpCam ? t("შორი კამერა") : t("ახლო ხედი მელაზე")}
               aria-label={closeUpCam ? t("შორი კამერა") : t("ახლო ხედი მელაზე")}
               className={cn(
-                "grid h-7 w-7 shrink-0 place-items-center rounded-full border shadow-md backdrop-blur-md",
+                "grid h-7 w-7 shrink-0 place-items-center rounded-full border shadow-md",
                 closeUpCam
                   ? "border-amber-400 bg-amber-500/25 text-amber-200"
-                  : "border-white/20 bg-slate-950/90 text-slate-200 hover:border-amber-400/50",
+                  : "border-white/20 bg-slate-950/94 text-slate-200 hover:border-amber-400/50",
               )}
             >
               {closeUpCam ? <ZoomOut className="h-3.5 w-3.5" /> : <ZoomIn className="h-3.5 w-3.5" />}
             </button>
 
-            {isBrowserFs || onOpenMissionHub ? (
+            {isBrowserFs || isImmersiveFs ? (
               <button
                 type="button"
                 data-testid="wq3d-floating-exit-fs"
                 onClick={handleFloatingExitFullscreen}
                 title={t("სრული ეკრანიდან გამოსვლა")}
                 aria-label={t("სრული ეკრანიდან გამოსვლა")}
-                className="press grid h-7 w-7 shrink-0 place-items-center rounded-full border border-amber-400/65 bg-slate-950/92 text-amber-300 shadow-lg backdrop-blur-md hover:border-amber-300 hover:bg-slate-900"
+                className="press grid h-7 w-7 shrink-0 place-items-center rounded-full border border-amber-400/65 bg-slate-950/92 text-amber-300 shadow-lg hover:border-amber-300 hover:bg-slate-900"
               >
                 <Minimize2 className="h-3.5 w-3.5" />
               </button>
@@ -2297,7 +2529,7 @@ export function WordQuest3DAdventure({
 
         {/* Ultra-Slim Symmetrical Boss Crest & Health Bar */}
         {hud.bossNameKey && !hud.bossDefeated && overlay === null ? (
-          <div className="pointer-events-none flex w-[min(290px,82%)] self-center items-center gap-2 rounded-full border border-rose-500/55 bg-slate-950/88 px-2.5 py-1 text-slate-100 shadow-lg backdrop-blur-md">
+          <div className="pointer-events-none flex w-[min(290px,82%)] self-center items-center gap-2 rounded-full border border-rose-500/55 bg-slate-950/88 px-2.5 py-1 text-slate-100 shadow-lg">
             <div className="grid h-6 w-6 shrink-0 place-items-center overflow-hidden rounded-full border border-amber-400 bg-slate-950 text-amber-300">
               {cinemaCfg.bossPortraitUrl ? (
                 <img
@@ -2808,15 +3040,63 @@ export function WordQuest3DAdventure({
                     {t(rune.labelKey)} — {t("აირჩიე სწორი მნიშვნელობა")}
                   </p>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => void sayWord(promptWord, localeForLang(learningLang))}
-                  aria-label={t("მოსმენა")}
-                  className="grid h-8 w-8 shrink-0 place-items-center rounded-xl border border-sky-400/40 bg-sky-500/15 text-sky-200 hover:bg-sky-500/25"
-                >
-                  <Volume2 className="h-3.5 w-3.5" />
-                </button>
+                <div className="flex shrink-0 items-center gap-1">
+                  {overlay.isWeakWord ? (
+                    <span className="rounded-full bg-amber-500/20 px-1.5 py-0.5 text-[9.5px] font-bold text-amber-300">
+                      {t("გამეორება სუსტ სიტყვაზე")}
+                    </span>
+                  ) : null}
+                  {overlay.status !== "correct" ? (
+                    <button
+                      type="button"
+                      data-testid="wq3d-rune-hint-btn"
+                      onClick={() =>
+                        setOverlay((curr) =>
+                          curr?.kind === "word_rune" ? { ...curr, hintShown: !curr.hintShown } : curr,
+                        )
+                      }
+                      title={t("მინიშნება")}
+                      aria-label={t("მინიშნება")}
+                      className={cn(
+                        "grid h-8 w-8 shrink-0 place-items-center rounded-xl border transition-colors",
+                        overlay.hintShown
+                          ? "border-amber-400 bg-amber-500/25 text-amber-200"
+                          : "border-white/15 bg-slate-800/80 text-amber-300 hover:border-amber-400/50",
+                      )}
+                    >
+                      <Lightbulb className="h-3.5 w-3.5" />
+                    </button>
+                  ) : null}
+                  <button
+                    type="button"
+                    onClick={() => void sayWord(promptWord, localeForLang(learningLang))}
+                    aria-label={t("მოსმენა")}
+                    className="grid h-8 w-8 shrink-0 place-items-center rounded-xl border border-sky-400/40 bg-sky-500/15 text-sky-200 hover:bg-sky-500/25"
+                  >
+                    <Volume2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
               </div>
+
+              {overlay.hintShown ? (() => {
+                const answerText = overlay.options.find((o) => o.isCorrect)?.text ?? "";
+                const chars = Array.from(answerText.trim());
+                const firstChar = chars[0] ?? "";
+                return (
+                  <div
+                    data-testid="wq3d-rune-hint-box"
+                    className="flex items-center justify-between gap-2 rounded-xl border border-amber-400/35 bg-amber-500/10 px-3 py-1 text-[11px] font-semibold text-amber-200"
+                  >
+                    <span>
+                      {t("მინიშნება: პირველი ასო")}{" "}
+                      <strong className="font-extrabold text-amber-100">{firstChar}</strong>
+                    </span>
+                    <span className="tabular-nums text-amber-300/90">
+                      {chars.length} {t("ასო")}
+                    </span>
+                  </div>
+                );
+              })() : null}
 
               <div className="grid grid-cols-2 gap-1.5">
                 {overlay.options.map((opt, idx) => {
@@ -2830,7 +3110,7 @@ export function WordQuest3DAdventure({
                       disabled={overlay.status === "correct"}
                       onClick={() => handleAnswerWordRune(idx)}
                       className={cn(
-                        "press flex min-h-9 items-center justify-center gap-1 rounded-xl border px-2.5 py-1.5 text-center text-xs font-bold leading-tight transition-all sm:text-[13px]",
+                        "press relative flex min-h-9 items-center justify-center gap-1 rounded-xl border px-2.5 py-1.5 text-center text-xs font-bold leading-tight transition-all sm:text-[13px]",
                         showCorrect
                           ? "border-emerald-400 bg-emerald-500/25 text-emerald-100 shadow-[0_0_12px_rgba(16,185,129,0.4)]"
                           : showWrong
@@ -2838,6 +3118,9 @@ export function WordQuest3DAdventure({
                             : "border-white/15 bg-slate-800/85 text-slate-100 hover:border-amber-400/60 hover:bg-slate-800",
                       )}
                     >
+                      <span className="hidden sm:inline-flex h-4 w-4 shrink-0 items-center justify-center rounded bg-white/10 text-[9px] font-bold text-slate-300 tabular-nums">
+                        {idx + 1}
+                      </span>
                       {showCorrect ? <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-300" /> : null}
                       {showWrong ? <XCircle className="h-3.5 w-3.5 shrink-0 text-rose-300" /> : null}
                       <span className="line-clamp-2">{opt.text}</span>

@@ -17,6 +17,7 @@ export interface WordMasteryEntry {
   lastResponseMs: number;
   solved: boolean;
   lastSeenAt: number;
+  missesCount?: number;
 }
 
 export interface CourseWordMasteryState {
@@ -233,6 +234,22 @@ export function getWordMasteryEntry(
   return course.entries[key] ?? null;
 }
 
+export function getWeakWordKeys(
+  learningLang: Lang,
+  explanationLang: Lang,
+): Set<string> {
+  const course = getCourseMastery(learningLang, explanationLang);
+  const weak = new Set<string>();
+  for (const [key, entry] of Object.entries(course.entries)) {
+    const misses = entry.missesCount ?? Math.max(0, entry.attempts - entry.correctCount);
+    const acc = entry.attempts > 0 ? entry.correctCount / entry.attempts : 1;
+    if (misses > 0 && (entry.streak === 0 || acc < 0.72)) {
+      weak.add(key);
+    }
+  }
+  return weak;
+}
+
 export function recordWordAttempt(input: WordAttemptInput): WordAttemptResult {
   const courseKey = getCourseKey(input.learningLang, input.explanationLang);
   const all = loadAllWordMastery();
@@ -288,12 +305,14 @@ export function recordWordAttempt(input: WordAttemptInput): WordAttemptResult {
       existing.correctCount > 0 ? Math.min(existing.bestResponseMs, responseMs) : responseMs;
     nextEntry.xp = existing.xp + xpEarned;
     nextEntry.level = computeEntryLevel(nextEntry.xp, nextEntry.streak);
+    nextEntry.missesCount = existing.missesCount ?? Math.max(0, existing.attempts - existing.correctCount);
 
     state.globalStreak += 1;
     state.courseXp += xpEarned;
     state.recentOutcomes = [...state.recentOutcomes.slice(-15), 1];
   } else {
     nextEntry.streak = 0;
+    nextEntry.missesCount = (existing.missesCount ?? Math.max(0, existing.attempts - existing.correctCount)) + 1;
     nextEntry.xp = Math.max(0, existing.xp - 4);
     nextEntry.level = computeEntryLevel(nextEntry.xp, 0);
 

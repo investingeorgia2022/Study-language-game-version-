@@ -1,3 +1,9 @@
+import { WORDQUEST_PHOTO_URLS } from "@/lib/wordquest3d/photoTextures";
+import {
+  animateFoxHero3D,
+  createFoxHero3D,
+  type FoxDisposableRegistry,
+} from "@/lib/wordquest3d/cinemaFox3D";
 import { beforeEach, describe, expect, it } from "vitest";
 import { WORDQUEST_ISLANDS } from "@/lib/wordquest";
 import {
@@ -328,6 +334,89 @@ describe("WordQuest 3D World & Simulation", () => {
     expect(getFoxHeroMeta("explorer").stance).toBe("quadruped");
   });
 
+  it("exports photorealistic scenery URLs including riverWater and woodlandBush and builds all 5 articulated fox hero rigs cleanly", () => {
+    expect(WORDQUEST_PHOTO_URLS.riverWater).toBeTruthy();
+    expect(WORDQUEST_PHOTO_URLS.woodlandBush).toBeTruthy();
+    expect(WORDQUEST_PHOTO_URLS.foxFur).toBeTruthy();
+    expect(WORDQUEST_PHOTO_URLS.oakBark).toBeTruthy();
+    expect(WORDQUEST_PHOTO_URLS.mossyGranite).toBeTruthy();
+
+    const origGetContext = HTMLCanvasElement.prototype.getContext;
+    const fakeCtx = {
+      fillStyle: "#ffffff",
+      strokeStyle: "#ffffff",
+      lineWidth: 1,
+      lineCap: "round",
+      globalAlpha: 1,
+      fillRect: () => {},
+      clearRect: () => {},
+      beginPath: () => {},
+      moveTo: () => {},
+      lineTo: () => {},
+      quadraticCurveTo: () => {},
+      bezierCurveTo: () => {},
+      arc: () => {},
+      ellipse: () => {},
+      fill: () => {},
+      stroke: () => {},
+      save: () => {},
+      restore: () => {},
+      translate: () => {},
+      rotate: () => {},
+      scale: () => {},
+      createLinearGradient: () => ({ addColorStop: () => {} }),
+      createRadialGradient: () => ({ addColorStop: () => {} }),
+      drawImage: () => {},
+      getImageData: () => ({ data: new Uint8ClampedArray(64 * 64 * 4) }),
+      putImageData: () => {},
+    } as unknown as CanvasRenderingContext2D;
+
+    HTMLCanvasElement.prototype.getContext = (() => fakeCtx) as typeof origGetContext;
+    try {
+      const geometries: { dispose: () => void }[] = [];
+      const materials: { dispose: () => void }[] = [];
+      const textures: { dispose: () => void }[] = [];
+      const reg: FoxDisposableRegistry = {
+        trackGeometry: (g) => {
+          geometries.push(g);
+          return g;
+        },
+        trackMaterial: (m) => {
+          materials.push(m);
+          return m;
+        },
+        trackTexture: (t) => {
+          textures.push(t);
+          return t;
+        },
+      };
+      const quality = resolveQualityProfile("high", false, false, 8);
+
+      for (const hero of FOX_HERO_ROSTER) {
+        const rig = createFoxHero3D(reg, quality, hero.id, 4);
+        expect(rig.heroId).toBe(hero.id);
+        expect(rig.stance).toBe(hero.stance);
+        expect(rig.root.children.length).toBeGreaterThanOrEqual(2);
+        if (hero.stance === "bipedal") {
+          expect(rig.bipedal).toBeDefined();
+          expect(rig.bipedal?.armL).toBeDefined();
+          expect(rig.bipedal?.armR).toBeDefined();
+          expect(rig.bipedal?.legL).toBeDefined();
+          expect(rig.bipedal?.legR).toBeDefined();
+        }
+        animateFoxHero3D(rig, 1 / 60, 0.5, "idle", 0, 0, 0, 0, 0, false);
+        animateFoxHero3D(rig, 1 / 60, 1.0, "running", 1, 0.2, 0, 0.5, 0, true);
+        animateFoxHero3D(rig, 1 / 60, 1.5, "victory", 0, 0, 0, 0, 0, false);
+      }
+
+      geometries.forEach((g) => g.dispose());
+      materials.forEach((m) => m.dispose());
+      textures.forEach((t) => t.dispose());
+    } finally {
+      HTMLCanvasElement.prototype.getContext = origGetContext;
+    }
+  });
+
   it("computes next objective targets and camera-relative compass angles for wandering hint arrow", () => {
     const sim = new WordQuestSimulation("welcome_island");
     const target = sim.getNextObjectiveTarget(false);
@@ -344,3 +433,4 @@ describe("WordQuest 3D World & Simulation", () => {
     expect(computeCompassDirectionAngleDeg(0, 0, -10, 0, 0)).toBeCloseTo(-90, 2);
   });
 });
+
