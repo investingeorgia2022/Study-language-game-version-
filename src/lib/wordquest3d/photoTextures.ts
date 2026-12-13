@@ -78,7 +78,8 @@ export function enhanceOpaquePBRFromPhoto(opts: {
     | "ground_lava"
     | "canopy"
     | "water"
-    | "water_gold";
+    | "water_gold"
+    | "riverbed";
   baseHex?: string;
   variant?: BotanicalBiomeVariant;
 }): void {
@@ -174,14 +175,21 @@ export function enhanceOpaquePBRFromPhoto(opts: {
         }
       } else if (opts.mode === "water") {
         // Real crystal mountain river & frothy sun-dappled wave surface
-        r = clampByte(r0 * 0.78 + 38);
-        g = clampByte(g0 * 0.9 + 46);
-        b = clampByte(Math.min(255, b0 * 0.98 + 56));
+        r = clampByte(r0 * 0.84 + 26);
+        g = clampByte(g0 * 0.94 + 34);
+        b = clampByte(Math.min(255, b0 * 1.0 + 42));
       } else if (opts.mode === "water_gold") {
         // Sunlit golden river reflections preserving photographic caustic detail
         r = clampByte(Math.min(255, lum * 0.88 + 68));
         g = clampByte(Math.min(255, lum * 0.78 + 46));
         b = clampByte(lum * 0.42 + 18);
+      } else if (opts.mode === "riverbed") {
+        // Submerged wet river pebbles with crisp contrast & rich deep emerald-slate saturation
+        const contrast = THREE.MathUtils.clamp((lumNorm - 0.34) * 1.24 + 0.44, 0.14, 0.95);
+        const warmTint = (r0 - b0) / 255;
+        r = clampByte(contrast * 145 + warmTint * 36 + 14);
+        g = clampByte(contrast * 168 + warmTint * 16 + 22);
+        b = clampByte(contrast * 150 - warmTint * 18 + 22);
       }
 
       data[i] = r;
@@ -192,10 +200,10 @@ export function enhanceOpaquePBRFromPhoto(opts: {
       if (bumpData) {
         const bVal = clampByte(
           opts.mode === "fur" || opts.mode === "fur_cream"
-            ? THREE.MathUtils.clamp((lumNorm - 0.18) * 310, 12, 252)
+            ? THREE.MathUtils.clamp((lumNorm - 0.14) * 335, 8, 255)
             : opts.mode === "bark"
-              ? 14 + lumNorm * 234
-              : 32 + lumNorm * 218,
+              ? THREE.MathUtils.clamp((lumNorm - 0.1) * 285, 6, 255)
+              : 28 + lumNorm * 224,
         );
         bumpData[i] = bVal;
         bumpData[i + 1] = bVal;
@@ -206,13 +214,43 @@ export function enhanceOpaquePBRFromPhoto(opts: {
       if (roughData) {
         const rVal = clampByte(
           opts.mode === "fur" || opts.mode === "fur_cream"
-            ? 240 - lumNorm * 82
-            : 238 - lumNorm * 42,
+            ? 242 - lumNorm * 88
+            : opts.mode === "water"
+              ? 42 + (1 - lumNorm) * 48
+              : 238 - lumNorm * 46,
         );
         roughData[i] = rVal;
         roughData[i + 1] = rVal;
         roughData[i + 2] = rVal;
         roughData[i + 3] = 255;
+      }
+    }
+
+    // Subtle photographic micro-contrast unsharp pass for close-up guard hairs, bark crevices & river ripples
+    if (
+      opts.mode === "fur" ||
+      opts.mode === "fur_cream" ||
+      opts.mode === "bark" ||
+      opts.mode === "water" ||
+      opts.mode === "granite" ||
+      opts.mode === "riverbed"
+    ) {
+      const snap = new Uint8ClampedArray(data);
+      const sharpStrength = opts.mode === "bark" ? 0.42 : opts.mode === "water" ? 0.32 : 0.36;
+      for (let y = 1; y < size - 1; y++) {
+        const row = y * size;
+        for (let x = 1; x < size - 1; x++) {
+          const p = (row + x) * 4;
+          for (let c = 0; c < 3; c++) {
+            const avg =
+              (snap[p - 4 + c]! +
+                snap[p + 4 + c]! +
+                snap[p - size * 4 + c]! +
+                snap[p + size * 4 + c]!) *
+              0.25;
+            data[p + c] = clampByte(snap[p + c]! + (snap[p + c]! - avg) * sharpStrength);
+          }
+        }
       }
     }
 
@@ -243,7 +281,8 @@ export function enhanceOpaquePBRFromPhoto(opts: {
 
 /**
  * Extracts crisp alpha-cutout botanical sprites (oak branch, pine bough, tall meadow grass,
- * woodland ferns & clover) isolated on `#FFFFFF` studio background with zero white halo.
+ * woodland ferns & clover) isolated on `#FFFFFF` studio background with aggressive defringing
+ * and crisp leaf-vein micro-contrast for close-up camera clarity.
  */
 export function enhanceBotanicalCutoutFromPhoto(opts: {
   photoUrl: string;
@@ -279,22 +318,23 @@ export function enhanceBotanicalCutoutFromPhoto(opts: {
       const distWhite = Math.hypot(255 - r, 255 - g, 255 - b);
 
       let alpha = 255;
-      if (minC > 228 && sat < 24 && distWhite < 38) {
+      if (minC > 222 && sat < 28 && distWhite < 48) {
         alpha = 0;
-      } else if (minC > 194 && sat < 42 && distWhite < 80) {
-        const t = THREE.MathUtils.clamp((distWhite - 38) / 42, 0, 1);
+      } else if (minC > 184 && sat < 48 && distWhite < 96) {
+        const t = THREE.MathUtils.clamp((distWhite - 48) / 48, 0, 1);
         alpha = clampByte(t * 255);
-        const denom = Math.max(0.32, t);
+        // Un-premultiply studio white so mipmapped alpha edges stay rich green, never white-haloed
+        const denom = Math.max(0.28, t);
         r = clampByte((r - 255 * (1 - t)) / denom);
         g = clampByte((g - 255 * (1 - t)) / denom);
         b = clampByte((b - 255 * (1 - t)) / denom);
       }
 
       if (alpha > 0 && opts.variant === "green") {
-        // Crisp natural chlorophyll contrast (preserve leaf veins & shadow depth)
-        r = clampByte(r * 0.98);
-        g = clampByte(g * 1.03 + 2);
-        b = clampByte(b * 0.9);
+        // Rich deep sunlit chlorophyll contrast (preserve leaf veins & deep interior leaf shadow)
+        r = clampByte(r * 0.96);
+        g = clampByte(g * 1.04 + 1);
+        b = clampByte(b * 0.88);
       }
 
       if (alpha > 0 && opts.variant !== "green") {
@@ -321,13 +361,40 @@ export function enhanceBotanicalCutoutFromPhoto(opts: {
       d[i + 3] = alpha;
     }
 
-    // Dilate neighboring leaf/needle RGB outward into transparent studio texels so mipmapping
-    // and bilinear filtering never bleed studio white onto foliage silhouettes.
+    // Subtle crisp leaf/needle vein sharpen on solid foliage pixels prior to RGB dilation
+    const snap = new Uint8ClampedArray(d);
+    for (let y = 1; y < size - 1; y++) {
+      const row = y * size;
+      for (let x = 1; x < size - 1; x++) {
+        const p = (row + x) * 4;
+        if (snap[p + 3]! < 160) continue;
+        if (
+          snap[p - 4 + 3]! < 120 ||
+          snap[p + 4 + 3]! < 120 ||
+          snap[p - size * 4 + 3]! < 120 ||
+          snap[p + size * 4 + 3]! < 120
+        ) {
+          continue;
+        }
+        for (let c = 0; c < 3; c++) {
+          const avg =
+            (snap[p - 4 + c]! +
+              snap[p + 4 + c]! +
+              snap[p - size * 4 + c]! +
+              snap[p + size * 4 + c]!) *
+            0.25;
+          d[p + c] = clampByte(snap[p + c]! + (snap[p + c]! - avg) * 0.34);
+        }
+      }
+    }
+
+    // Dilate neighboring leaf/needle RGB outward 6 passes into transparent studio texels so
+    // hardware mipmapping and bilinear filtering never bleed pale fringe on close-up foliage.
     const valid = new Uint8Array(size * size);
     for (let p = 0; p < size * size; p++) {
-      if (d[p * 4 + 3]! >= 96) valid[p] = 1;
+      if (d[p * 4 + 3]! >= 112) valid[p] = 1;
     }
-    for (let pass = 0; pass < 4; pass++) {
+    for (let pass = 0; pass < 6; pass++) {
       const nextValid = new Uint8Array(valid);
       for (let y = 0; y < size; y++) {
         const rowOff = y * size;
@@ -382,3 +449,4 @@ export function enhanceBotanicalCutoutFromPhoto(opts: {
     opts.tex.needsUpdate = true;
   });
 }
+

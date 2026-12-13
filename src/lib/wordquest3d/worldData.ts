@@ -2271,16 +2271,19 @@ export function riverCutMeander(
   cut: { x: number; z: number; width: number; depth: number },
   x: number,
 ): { centerZ: number; halfDepth: number; xEdgeFade: number } {
-  // Smooth S-curve meander tapering cleanly near x=0 so bridges cross squarely
-  const bridgeFade = Math.min(1, Math.abs(x) / 6.5);
-  const maxSwing = Math.min(1.42, cut.depth * 0.25);
+  // Smooth natural S-curve meander tapering cleanly at bridge crossing near x=0
+  const bridgeT = Math.max(0, Math.min(1, (Math.abs(x) - 1.5) / 4.2));
+  const bridgeFade = bridgeT * bridgeT * (3 - 2 * bridgeT);
+  const maxSwing = Math.min(2.65, cut.depth * 0.48);
   const swing =
-    (Math.sin(x * 0.16 + cut.z * 0.4) * 0.72 + Math.cos(x * 0.33 - cut.z * 0.25) * 0.28) *
+    (Math.sin(x * 0.17 + cut.z * 0.15) * 0.78 +
+      Math.sin(x * 0.31 - cut.z * 0.2) * 0.22) *
     maxSwing *
     bridgeFade;
   const widthWave =
     1.0 +
-    (Math.sin(x * 0.24 + cut.z * 0.7) * 0.14 + Math.cos(x * 0.47) * 0.08) * bridgeFade;
+    (Math.sin(x * 0.24 + cut.z * 0.55) * 0.16 + Math.cos(x * 0.43 - cut.z * 0.3) * 0.09) *
+      bridgeFade;
   const halfW = cut.width * 0.5;
   const dx = Math.abs(x - cut.x);
   // Upstream (-X) tapers smoothly into mossy mountain springhead rocks inside island rim;
@@ -2360,7 +2363,7 @@ export function groundHeightAt(
       const dz = Math.abs(z - centerZ);
       if (dz <= halfDepth) {
         const zNorm = 1 - dz / halfDepth;
-        const t = Math.min(1, zNorm * 1.38);
+        const t = Math.min(1, zNorm * 1.18);
         const smoothBank = t * t * (3 - 2 * t);
         h += cut.cut * smoothBank * xEdgeFade;
       }

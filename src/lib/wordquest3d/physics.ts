@@ -4,6 +4,7 @@ import type { IslandId } from "@/lib/wordquest";
 import {
   getIslandBlueprint,
   groundHeightAt,
+  riverCutMeander,
   type BossSpec,
   type ChestSpec,
   type GateSpec,
@@ -1031,3 +1032,85 @@ export function computeCompassDirectionAngleDeg(
   return Math.atan2(screenRight, screenForward) * (180 / Math.PI);
 }
 
+export interface WaterSurfaceQuery {
+  inWater: boolean;
+  isLava: boolean;
+  waterY: number;
+  bedY: number;
+  depth: number;
+}
+
+/**
+ * Queries whether `(x, z)` lies within an island river or spring pond and returns exact
+ * water surface height, riverbed elevation, and water depth for swimming buoyancy & splash VFX.
+ */
+export function queryWaterSurfaceAt(
+  islandId: IslandId,
+  x: number,
+  z: number,
+  unlockedBridges: ReadonlySet<string> = new Set(),
+): WaterSurfaceQuery {
+  const bp = getIslandBlueprint(islandId);
+  const bedY = groundHeightAt(islandId, x, z, unlockedBridges);
+
+  // If standing on an active bridge, player is above water
+  for (const br of bp.bridges) {
+    if (br.requiresUnlock && !unlockedBridges.has(br.id)) continue;
+    const halfW = (br.axis === "z" ? br.width : br.length) * 0.52;
+    const halfD = (br.axis === "z" ? br.length : br.width) * 0.52;
+    if (Math.abs(x - br.x) <= halfW && Math.abs(z - br.z) <= halfD) {
+      return { inWater: false, isLava: false, waterY: -0.14, bedY, depth: 0 };
+    }
+  }
+
+  for (const wz of bp.waterZones) {
+    if (wz.kind === "lava") {
+      if (Math.abs(x - wz.x) <= wz.width * 0.48 && Math.abs(z - wz.z) <= wz.depth * 0.48) {
+        const depth = Math.max(0, wz.y - bedY);
+        return { inWater: true, isLava: true, waterY: wz.y, bedY, depth };
+      }
+      continue;
+    }
+
+    const isPondNoCut = wz.kind === "pond" && bp.riverCuts.length === 0;
+    const waterY = isPondNoCut ? 0.54 : -0.14;
+    if (isPondNoCut) {
+      const nx = (x - wz.x) / Math.max(0.5, wz.width * 0.48);
+      const nz = (z - wz.z) / Math.max(0.5, wz.depth * 0.48);
+      if (nx * nx + nz * nz <= 1.0 && bedY < waterY - 0.04) {
+        return {
+          inWater: true,
+          isLava: false,
+          waterY,
+          bedY,
+          depth: Math.max(0, waterY - bedY),
+        };
+      }
+    } else if (Math.abs(x - wz.x) <= wz.width * 0.49) {
+      const matchCut =
+        bp.riverCuts.find((c) => Math.abs(c.z - wz.z) < 2.5) ?? bp.riverCuts[0];
+      if (matchCut) {
+        const { centerZ, halfDepth, xEdgeFade } = riverCutMeander(matchCut, x);
+        if (xEdgeFade > 0.08 && Math.abs(z - centerZ) <= halfDepth * 0.96 && bedY < waterY - 0.03) {
+          return {
+            inWater: true,
+            isLava: false,
+            waterY,
+            bedY,
+            depth: Math.max(0, waterY - bedY),
+          };
+        }
+      } else if (Math.abs(z - wz.z) <= wz.depth * 0.48 && bedY < waterY - 0.03) {
+        return {
+          inWater: true,
+          isLava: false,
+          waterY,
+          bedY,
+          depth: Math.max(0, waterY - bedY),
+        };
+      }
+    }
+  }
+
+  return { inWater: false, isLava: false, waterY: -0.14, bedY, depth: 0 };
+}

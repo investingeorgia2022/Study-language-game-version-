@@ -10,6 +10,7 @@ import {
   ISLAND_BLUEPRINTS,
   getIslandBlueprint,
   groundHeightAt,
+  riverCutMeander,
 } from "@/lib/wordquest3d/worldData";
 import { resolveQualityProfile } from "@/lib/wordquest3d/materials";
 import {
@@ -22,6 +23,7 @@ import {
   WordQuestSimulation,
   computeCompassDirectionAngleDeg,
   loadPersistedWorldState,
+  queryWaterSurfaceAt,
   savePersistedWorldState,
   type PlayerInputState,
 } from "@/lib/wordquest3d/physics";
@@ -404,9 +406,14 @@ describe("WordQuest 3D World & Simulation", () => {
           expect(rig.bipedal?.legL).toBeDefined();
           expect(rig.bipedal?.legR).toBeDefined();
         }
-        animateFoxHero3D(rig, 1 / 60, 0.5, "idle", 0, 0, 0, 0, 0, false);
-        animateFoxHero3D(rig, 1 / 60, 1.0, "running", 1, 0.2, 0, 0.5, 0, true);
-        animateFoxHero3D(rig, 1 / 60, 1.5, "victory", 0, 0, 0, 0, 0, false);
+        animateFoxHero3D(rig, 1 / 60, 0.5, "idle", 0, 0, 0, 0, 0, false, 0);
+        animateFoxHero3D(rig, 1 / 60, 1.0, "running", 1, 0.2, 0, 0.5, 0, true, 0);
+        animateFoxHero3D(rig, 1 / 60, 1.5, "victory", 0, 0, 0, 0, 0, false, 0);
+        if (hero.id === "explorer" || hero.id === "knight") {
+          animateFoxHero3D(rig, 1 / 60, 2.0, "walking", 0.6, -0.82, -0.85, 0, 0, false, 1);
+          expect(Number.isFinite(rig.headPivot.rotation.x)).toBe(true);
+          expect(rig.headPivot.rotation.x).toBeLessThan(0.05);
+        }
       }
 
       geometries.forEach((g) => g.dispose());
@@ -431,6 +438,27 @@ describe("WordQuest 3D World & Simulation", () => {
     expect(Math.abs(computeCompassDirectionAngleDeg(0, 0, 0, 10, 0))).toBeCloseTo(180, 2);
     // Target directly west (-X) with camYaw=0 -> -90 deg (left)
     expect(computeCompassDirectionAngleDeg(0, 0, -10, 0, 0)).toBeCloseTo(-90, 2);
+  });
+
+  it("queries river water surface vs bridge decks and dry ground for swimming buoyancy", () => {
+    const bp = getIslandBlueprint("welcome_island");
+    const spawnWater = queryWaterSurfaceAt("welcome_island", bp.spawn.x, bp.spawn.z);
+    expect(spawnWater.inWater).toBe(false);
+
+    const bridgeWater = queryWaterSurfaceAt("welcome_island", 0, 3);
+    expect(bridgeWater.inWater).toBe(false);
+
+    const cut = bp.riverCuts[0]!;
+    const bridgeMeander = riverCutMeander(cut, 0);
+    const eastMeander = riverCutMeander(cut, 12);
+    expect(bridgeMeander.centerZ).toBeCloseTo(cut.z, 2);
+    expect(Math.abs(eastMeander.centerZ - cut.z)).toBeGreaterThan(0.25);
+
+    const riverWater = queryWaterSurfaceAt("welcome_island", 12, eastMeander.centerZ);
+    expect(riverWater.inWater).toBe(true);
+    expect(riverWater.isLava).toBe(false);
+    expect(riverWater.waterY).toBeCloseTo(-0.14, 2);
+    expect(riverWater.depth).toBeGreaterThan(0.25);
   });
 });
 

@@ -84,6 +84,7 @@ import {
 import {
   computeCompassDirectionAngleDeg,
   loadPersistedWorldState,
+  queryWaterSurfaceAt,
   savePersistedWorldState,
   wordLevelForDifficulty,
   WordQuestSimulation,
@@ -822,12 +823,12 @@ export function WordQuest3DAdventure({
       const camera = new THREE.PerspectiveCamera(46, width / height, 0.2, 260);
 
       let envRT: THREE.WebGLRenderTarget | null = null;
-      if (!compact && !isSoftwareGl) {
+      if (!isSoftwareGl) {
         const pmrem = new THREE.PMREMGenerator(renderer);
         const roomEnv = new RoomEnvironment();
-        envRT = pmrem.fromScene(roomEnv, 0.04);
+        envRT = pmrem.fromScene(roomEnv, compact ? 0.06 : 0.04);
         scene.environment = envRT.texture;
-        scene.environmentIntensity = 0.42;
+        scene.environmentIntensity = compact ? 0.34 : 0.44;
         roomEnv.dispose();
         pmrem.dispose();
       }
@@ -1062,6 +1063,8 @@ export function WordQuest3DAdventure({
 
       let hudSyncAccum = 0;
       let footstepAccum = 0;
+      let swimSplashAccum = 0;
+      let visualSwimFactor = 0;
       let wanderSeconds = 0;
       let lastProgressSnapshot = `${sim.solvedWordRuneSet.size}:${sim.openedChestSet.size}:${sim.unlockedGateSet.size}:${sim.coinsCollected}:${sim.crystalsCollected}`;
       let minTargetDist = Number.POSITIVE_INFINITY;
@@ -1367,43 +1370,82 @@ export function WordQuest3DAdventure({
           }
         }
 
-        if (speedNorm > 0.18 && sim.player.grounded && !isReduced) {
-          footstepAccum += dt * (0.8 + speedNorm * 1.4);
-          if (footstepAccum >= 0.28) {
-            footstepAccum = 0;
-            worldHandles.burstSystem.spawnBurst(
-              sim.player.x,
-              sim.player.y + 0.08,
-              sim.player.z,
-              3,
-            );
+        const waterInfo = queryWaterSurfaceAt(
+          bp.islandId,
+          sim.player.x,
+          sim.player.z,
+          sim.unlockedBridgeSet,
+        );
+        const inSwimWater =
+          !waterInfo.isLava &&
+          waterInfo.inWater &&
+          waterInfo.depth > 0.22 &&
+          sim.player.y <= waterInfo.waterY + 0.16;
+        const targetSwim = inSwimWater
+          ? THREE.MathUtils.clamp((waterInfo.depth - 0.16) / 0.22, 0.65, 1)
+          : 0;
+        visualSwimFactor = THREE.MathUtils.damp(visualSwimFactor, targetSwim, 10, dt);
+
+        // Keep head, snout, eyes and ears cleanly above water surface while chest & torso submerge naturally
+        const swimDraft = activeHeroRef.current === "explorer" ? 0.74 : 0.98;
+        const swimBodyY = waterInfo.waterY - swimDraft;
+        const visualPlayerY =
+          visualSwimFactor > 0.01
+            ? THREE.MathUtils.lerp(sim.player.y, swimBodyY, visualSwimFactor)
+            : sim.player.y;
+
+        if (!isReduced) {
+          if (inSwimWater && (speedNorm > 0.08 || sim.player.vy < -0.4)) {
+            swimSplashAccum += dt * (1.2 + speedNorm * 2.6);
+            if (swimSplashAccum >= 0.22) {
+              swimSplashAccum = 0;
+              worldHandles.burstSystem.spawnBurst(
+                sim.player.x,
+                waterInfo.waterY + 0.04,
+                sim.player.z,
+                speedNorm > 0.35 ? 6 : 3,
+              );
+            }
+          } else if (speedNorm > 0.18 && sim.player.grounded && !inSwimWater) {
+            footstepAccum += dt * (0.8 + speedNorm * 1.4);
+            if (footstepAccum >= 0.28) {
+              footstepAccum = 0;
+              worldHandles.burstSystem.spawnBurst(
+                sim.player.x,
+                sim.player.y + 0.08,
+                sim.player.z,
+                3,
+              );
+            }
           }
         }
 
-        worldHandles.lexiRig.root.position.set(sim.player.x, sim.player.y, sim.player.z);
+        worldHandles.lexiRig.root.position.set(sim.player.x, visualPlayerY, sim.player.z);
         updateCinemaLexiVisuals(
           worldHandles,
           dt,
           sim.elapsed,
           sim.player.animState,
           speedNorm,
-          sim.player.y,
+          visualPlayerY,
           groundY,
           sim.player.yaw,
           sim.player.invulnTimer,
           sim.player.strikeCooldown > 0.14,
+          visualSwimFactor,
         );
 
         // Keep directional key light & shadow frustum centered around Lexi
-        worldHandles.keyLight.position.set(sim.player.x + 14, sim.player.y + 22, sim.player.z + 12);
-        worldHandles.keyLight.target.position.set(sim.player.x, sim.player.y, sim.player.z);
+        worldHandles.keyLight.position.set(sim.player.x + 14, visualPlayerY + 22, sim.player.z + 12);
+        worldHandles.keyLight.target.position.set(sim.player.x, visualPlayerY, sim.player.z);
 
         // Live wind ripple & fox proximity parting across tall grasses, ferns, reeds & tree crowns
         worldHandles.updateEnvironment(
           isReduced ? 0 : sim.elapsed,
           sim.player.x,
-          sim.player.y,
+          visualPlayerY,
           sim.player.z,
+          visualSwimFactor,
         );
 
         // Subtle wind sway on 3D trees & pines
@@ -1620,10 +1662,10 @@ export function WordQuest3DAdventure({
           const sweepHeight = THREE.MathUtils.lerp(5.8, 3.0, p);
           desiredCamPos.set(
             sim.player.x + Math.sin(sweepYaw) * sweepDist,
-            sim.player.y + sweepHeight,
+            visualPlayerY + sweepHeight,
             sim.player.z + Math.cos(sweepYaw) * sweepDist,
           );
-          desiredLookAt.set(sim.player.x, sim.player.y + 1.4 - p * 0.4, sim.player.z - 4 * (1 - p));
+          desiredLookAt.set(sim.player.x, visualPlayerY + 1.4 - p * 0.4, sim.player.z - 4 * (1 - p));
         } else {
           const dist = camDistRef.current;
           const pitch = camPitchRef.current;
@@ -1641,12 +1683,12 @@ export function WordQuest3DAdventure({
           const closeBlend = THREE.MathUtils.clamp((4.1 - dist) / 1.8, 0, 1);
           desiredCamPos.set(
             sim.player.x + Math.sin(yaw) * horizDist,
-            sim.player.y + THREE.MathUtils.lerp(1.2, 0.92, closeBlend) + Math.sin(pitch) * dist + camBob,
+            visualPlayerY + THREE.MathUtils.lerp(1.2, 0.92, closeBlend) + Math.sin(pitch) * dist + camBob,
             sim.player.z + Math.cos(yaw) * horizDist,
           );
           desiredLookAt.set(
             sim.player.x,
-            sim.player.y + THREE.MathUtils.lerp(0.95, 0.84, closeBlend) + (sim.player.animState === "jumping" ? 0.35 : 0),
+            visualPlayerY + THREE.MathUtils.lerp(0.95, 0.84, closeBlend) + (sim.player.animState === "jumping" ? 0.35 : 0),
             sim.player.z,
           );
         }
