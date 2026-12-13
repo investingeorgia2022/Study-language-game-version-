@@ -1,7 +1,6 @@
 // WordQuest — 3D Fantasy Adventure Language Learning Game (12 integrated screens, Single Player + Multiplayer).
 import { Component, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { ClientOnly, createFileRoute, Link } from "@tanstack/react-router";
-import { fallback, zodValidator } from "@tanstack/zod-adapter";
 import {
   ArrowLeft,
   Award,
@@ -111,13 +110,11 @@ const VALID_SCREENS = new Set<WordQuestScreen>([
 ]);
 
 export const Route = createFileRoute("/games/wordquest")({
-  validateSearch: zodValidator(
-    z.object({
-      screen: fallback(z.string(), "home").default("home"),
-      matchId: z.string().optional(),
-      invite: z.string().optional(),
-    }),
-  ),
+  validateSearch: z.object({
+    screen: z.string().catch("home"),
+    matchId: z.string().optional(),
+    invite: z.string().optional(),
+  }),
   head: ({ match }) =>
     buildRouteSeoHead({
       title: translate(match.context.uiLang, "WordQuest — 3D სათავგადასავლო ენის თამაში"),
