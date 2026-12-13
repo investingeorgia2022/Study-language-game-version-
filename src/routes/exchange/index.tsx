@@ -1,5 +1,4 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { fallback, zodValidator } from "@tanstack/zod-adapter";
 import { z } from "zod";
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -23,7 +22,7 @@ import {
 
 const TABS = ["match", "browse", "chats"] as const;
 export const Route = createFileRoute("/exchange/")({
-  validateSearch: zodValidator(z.object({ tab: fallback(z.string(), "match").default("match") })),
+  validateSearch: z.object({ tab: z.string().catch("match") }),
   head: () => ({ meta: [{ title: "ენობრივი გაცვლა — LinguaVision" }, { name: "description", content: "იპოვე მეწყვილე ენის გასაცვლელად: ქართული, ინგლისური, ებრაული." }, { property: "og:title", content: "Language exchange — LinguaVision" }, { property: "og:description", content: "Find a partner to practise Hebrew, Georgian and English." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
   component: ExchangePage,
 });
